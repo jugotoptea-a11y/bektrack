@@ -9,13 +9,31 @@
 
 ---
 
-## 2. Capturas por Rol (`docs/img/`)
+## 2. Galería Visual y Arquitectura de Seguridad (`docs/img/`)
 
-* `docs/img/01-landing.png` — Landing page pública con cobranding institucional CUC (`/`).
-* `docs/img/02-login.png` — Login obligatorio validado con Auth.js v5 y Zod (`/login`).
-* `docs/img/03-admin-crm.png` — Vista **ADMIN** (CRM de becarios, dependencias, aprobación de horas, staff y tareas en semáforo).
-* `docs/img/04-becario-horas.png` — Vista **BECARIO** (`Conteo de horas`, `Asistencia y QR`, `Mis asignaciones de Staff`).
-* `docs/img/05-dependencia-registro.png` — Vista **DEPENDENCIA** (`Registro de horas sociales`).
+### 2.1. Identidad Institucional, Acceso y Panel Principal (`ADMIN`)
+
+#### Portada Institucional (`/`)
+Landing page pública renderizada en el servidor (**React Server Components**) bajo el **Manual Normativo de Marca CUC**:
+* **Tipografía auto-hospedada (`next/font/local`):** Carga `RedHatDisplay-Variable.woff2` (`400..800`) desde el propio repositorio en `src/app/layout.tsx`, eliminando peticiones externas a Google Fonts durante el build en CI/CD y garantizando **CLS (Cumulative Layout Shift) = 0**.
+* **Tokens de diseño institucionales (`src/app/globals.css`):** Variables CSS nativas sobre **Tailwind CSS v4** (`--cuc-auburn: #a3161a`, `--cuc-satin-gold: #c9a227`, `--cuc-gold: #fcd116`, `--cuc-forest-green: #078930`).
+
+![Landing Page Institucional BECATRACK](docs/img/01-landing.jpg)
+
+#### Autenticación Multicapa y Protección Anti-Fuerza Bruta (`/login`)
+El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.ts`, `src/lib/acceso.ts` y `src/lib/limite-intentos.ts`:
+* **Rate Limiting en Memoria (`MAX_FALLOS = 5`, `BLOQUEO_MS = 15 min`):** Bloquea temporalmente el identificador tras 5 intentos fallidos consecutivos y purga entradas expiradas al alcanzar `MAX_ENTRADAS = 2000` para prevenir agotamiento de memoria (DoS).
+* **Mitigación de enumeración y ataques de tiempo:** `buscarUsuario()` agrupa los hashes únicos de `bcryptjs` y los evalúa en paralelo antes de filtrar candidatos, manteniendo una sesión **JWT firmada de 8 horas** con `AUTH_SECRET`.
+* **Resolución polimórfica de credenciales:** Permite acceso unificado para el administrador único (`login === 'admin'`, garantizado por índice parcial `Usuario_admin_activo` en PostgreSQL), becarios (`Usuario.email`) y las 70 dependencias activas (`Dependencia.email`).
+
+![Inicio de Sesión BECATRACK](docs/img/02-login.jpg)
+
+#### Panel Principal del Administrador y Guardas RBAC (`/dashboard`)
+Doble barrera de autorización (**Edge Middleware + Server Guards**):
+1. **Capa Edge (`src/middleware.ts` + `src/auth.config.ts`):** Intercepta toda ruta `/dashboard/:path*`, traduce el `pathname` al módulo mediante `moduloDeRuta()` y verifica `puede(rol, modulo)` antes de renderizar.
+2. **Capa Servidor (`src/lib/guards.ts` + `src/lib/estado-usuario.ts`):** Cada página y Server Action invoca `requireModule(modulo)`, que valida en vivo el estado de la cuenta (`activo`, `debeCambiarClave`, `dependenciaActiva`) con una **caché en memoria de 60 segundos (`TTL_MS = 60_000`) y deduplicación de promesas en vuelo (`enVuelo`)** para evitar consultas redundantes a PostgreSQL.
+
+![Panel Principal Administrador](docs/img/03-dashboard-admin.jpg)
 
 ---
 
