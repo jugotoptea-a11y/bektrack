@@ -29,6 +29,7 @@ El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.
 * **Mitigación de enumeración y ataques de tiempo:** `buscarUsuario()` agrupa los hashes únicos de `bcryptjs` y los evalúa en paralelo antes de filtrar candidatos, manteniendo una sesión **JWT firmada de 8 horas** con `AUTH_SECRET`.
 * **Resolución polimórfica de credenciales:** Permite acceso unificado para el administrador único (`login === 'admin'`, garantizado por índice parcial `Usuario_admin_activo` en PostgreSQL), becarios (`Usuario.email`) y las 70 dependencias activas (`Dependencia.email`).
 
+
 ![Inicio de Sesión BECATRACK](docs/img/02-login.jpg)
 
 
