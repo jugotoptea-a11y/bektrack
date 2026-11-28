@@ -28,6 +28,7 @@ El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.
 
 ![Inicio de Sesión BECATRACK](docs/img/02-login.jpg)
 
+
 #### Panel Principal del Administrador y Guardas RBAC (`/dashboard`)
 Doble barrera de autorización (**Edge Middleware + Server Guards**):
 1. **Capa Edge (`src/middleware.ts` + `src/auth.config.ts`):** Intercepta toda ruta `/dashboard/:path*`, traduce el `pathname` al módulo mediante `moduloDeRuta()` y verifica `puede(rol, modulo)` antes de renderizar.
