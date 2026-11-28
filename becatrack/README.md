@@ -79,6 +79,30 @@ sequenceDiagram
 
 ---
 
+### 2.3. Navegación RBAC, Eliminación de Consultas N+1 y Motor de Semáforo de Tareas
+
+#### Menú Lateral Dinámico Filtrado por Rol (`src/components/layout/Sidebar.tsx`)
+El componente `Sidebar` y su contenedor cliente `SidebarShell.tsx` proyectan en tiempo de renderizado únicamente las rutas autorizadas en la fuente única de verdad `PERMISOS[rol]` (`src/lib/permissions.ts`):
+* **`ADMIN` (9 módulos):** Acceso total a `crm`, `horario`, `asistencia`, `conteoHoras`, `registroHoras`, `dependencias`, `staff`, `solicitudesStaff` y `tareas`.
+* **`BECARIO` (3 módulos):** Menú reducido exclusivamente a `conteoHoras`, `asistencia` y `staff`.
+* **`DEPENDENCIA` (2 módulos):** Menú restringido a `registroHoras` (acotado por `AsignacionDependencia`) y `solicitudesStaff`.
+* **Agregación sin N+1 en Conteo de Horas (`src/modules/horas/queries.ts`):** En lugar de ejecutar $3 \times N$ consultas por cada becario del padrón, `resumenHorasListado()` ejecuta exactamente **3 consultas en paralelo (`Promise.all`)** usando `db.registroHoras.groupBy({ by: ['becarioId'], _sum: { horas: true } })` y `db.asignacionStaff.groupBy({ by: ['becarioId'], _sum: { horas: true } })`, cruzando los totales en memoria con mapas Hash $\mathcal{O}(1)$.
+
+<p align="center">
+  <img src="docs/img/07-sidebar-rbac.png" alt="Sidebar Institucional RBAC" width="280" />
+</p>
+
+#### Tablero de Tareas con Algoritmo de Semáforo Determinista (`/dashboard/tareas`)
+Función pura y testeada unitariamente en `src/modules/tareas/semaforo.ts` (`colorSemaforo(fechaLimite, estado, hoy)`):
+* **Regla de evaluación temporal ($\Delta t = \lceil (\text{fechaLimite} - \text{hoy}) / 86\,400\,000 \rceil$):**
+  * 🟢 **Verde (`#078930` — Forest Green CUC):** `estado === 'COMPLETADA'` o $\Delta t > 3$ días restantes.
+  * 🟡 **Amarillo (`#FCD116` — Gold CUC):** Tarea activa con $0 \le \Delta t \le 3$ días hasta el vencimiento.
+  * 🔴 **Rojo (`#A3161A` — Auburn CUC):** Tarea vencida ($\Delta t < 0$) aún no completada.
+
+![Tablero de Tareas Pendientes en Semáforo](docs/img/08-tareas-semaforo.png)
+
+---
+
 ## 3. Getting Started
 
 ### Requisitos
@@ -222,11 +246,61 @@ becatrack/
 | **Registro de horas sociales** | Sí | No | Sí | Construido |
 | **Dependencias activas** | Sí | No | No | Construido |
 | **Asignación a Staff y eventos** | Sí | Sí (ve sus asignaciones) | No | Construido |
+| **Solicitudes de Apoyo Staff** | Sí | No | Sí (envía solicitudes) | Construido |
 | **Tareas pendientes (semáforo)** | Sí | No | No | Construido |
 
 ---
 
-## 7. Flujo de Contribución (Gitflow y Conventional Commits)
+## 7. Modelo Entidad-Relación (PostgreSQL 16 + Prisma 6) y Suite de Calidad
+
+### 7.1. Diagrama Entidad-Relación (`prisma/schema.prisma`)
+
+El esquema relacional consta de **15 modelos** y **5 enumeraciones** (`Rol`, `EstadoRegistro`, `TipoEscaneo`, `EstadoTarea`, `EstadoSolicitudStaff`), protegido con índices compuestos B-Tree e índices parciales en PostgreSQL 16:
+
+```mermaid
+erDiagram
+    Usuario ||--o| Becario : "1:1 perfil academico"
+    Usuario ||--o| Dependencia : "1:1 cuenta unidad"
+    Becario ||--o{ Seguimiento : "bitacora CRM"
+    Becario ||--o{ RegistroHoras : "reporta"
+    Dependencia ||--o{ RegistroHoras : "certifica"
+    Dependencia ||--o{ AsignacionDependencia : "habilita"
+    Becario ||--o{ AsignacionDependencia : "asignado a"
+    Dependencia ||--o{ SolicitudStaff : "solicita apoyo"
+    SolicitudStaff ||--|{ SolicitudStaffJornada : "contiene jornadas"
+    SolicitudStaff ||--o{ SolicitudStaffBecario : "vincula"
+    SolicitudStaffJornada ||--o{ SolicitudStaffBecario : "por bloque"
+    Becario ||--o{ SolicitudStaffBecario : "cubre jornada"
+    Evento ||--o{ AsignacionStaff : "convoca"
+    Becario ||--o{ AsignacionStaff : "participa"
+    Becario ||--o{ Tarea : "compromiso semaforo"
+    Reunion ||--o{ Escaneo : "registra INICIO/FIN"
+    Becario ||--o{ Escaneo : "presenta QR HMAC"
+    Student ||--o{ Schedule : "bloques horarios"
+```
+
+### 7.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
+
+La suite automatizada en `tests/` se ejecuta en cada Pull Request dentro del job `CI` (`.github/workflows/ci.yml`):
+
+| Suite de Prueba (`tests/`) | Módulo Bajo Prueba | Casos Verificados |
+| :--- | :--- | :--- |
+| `tests/permissions.test.ts` | `src/lib/permissions.ts` | Matriz RBAC para `ADMIN`, `BECARIO`, `DEPENDENCIA` y resolución `moduloDeRuta()`. |
+| `tests/limite-intentos.test.ts` | `src/lib/limite-intentos.ts` | Bloqueo tras `MAX_FALLOS = 5`, liberación por expiración (`BLOQUEO_MS`) y purga de memoria (`MAX_ENTRADAS`). |
+| `tests/dependencias.test.ts` | `src/modules/dependencias/actions.ts` | Hashing `bcryptjs` de claves individuales/masivas y rechazo ante falta de permisos. |
+| `tests/semaforo.test.ts` | `src/modules/tareas/semaforo.ts` | Transiciones deterministas entre estados `rojo` (vencida), `amarillo` ($\le 3$ días) y `verde`. |
+| `tests/asistencia.test.ts` | `src/modules/asistencia/{token,resumen}.ts` | Firma y expiración HMAC-SHA256 del QR, rechazo de tokens alterados y redondeo de horas a `0.5h`. |
+
+Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en todas las rutas (`/:path*`):
+* `X-Frame-Options: DENY` (mitigación de Clickjacking)
+* `X-Content-Type-Options: nosniff` (prevención de MIME-sniffing)
+* `Referrer-Policy: strict-origin-when-cross-origin`
+* `Permissions-Policy: camera=(self), microphone=(), geolocation=()` (habilita cámara exclusivamente en el propio origen para el lector QR de asistencia)
+* `poweredByHeader: false` (oculta la huella `X-Powered-By: Next.js`)
+
+---
+
+## 8. Flujo de Contribución (Gitflow y Conventional Commits)
 
 * **Ramas:** `main` (producción), `develop` (integración), `feature/<modulo>-<descripcion>`, `fix/<descripcion>`, `release/v1.0.0`, `hotfix/<descripcion>`.
 * **Conventional Commits:** `feat(crm): listar becarios con buscador`, `feat(tareas): calcular color del semaforo por fecha limite`, `test(permisos): cubrir accesos del rol dependencia`.
@@ -234,16 +308,19 @@ becatrack/
 
 ---
 
-## 8. Equipo
+## 9. Equipo de Desarrollo y Distribución Modular
 
-* **Líder e Infraestructura:** [@SearchGabx](https://github.com/SearchGabx)
-* **Autenticación y Base:** [@integrante-1](https://github.com/integrante-1)
-* **CRM y Dependencias:** [@integrante-2](https://github.com/integrante-2)
-* **Horas, Staff y Tareas:** [@integrante-3](https://github.com/integrante-3)
+| Integrante | Rol en el Proyecto | Módulos y Subsistemas a Cargo |
+| :--- | :--- | :--- |
+| **Sebastián** | **Arquitectura, Base de Datos (Prisma) & DevOps (CI/CD)** | Configuración raíz (`next.config.ts`, `package.json`, `vitest.config.ts`), modelo relacional PostgreSQL (`prisma/schema.prisma`, 6 migraciones SQL, `seed.ts`) y pipelines GitHub Actions (`ci.yml`, `deploy.yml`). |
+| **Gabriel** | **Seguridad, Autenticación (Auth.js v5) & Layout CUC** | Autenticación JWT (`src/auth*`, `src/middleware.ts`), guardas RBAC (`permissions.ts`, `guards.ts`, `acceso.ts`), rate limiting (`limite-intentos.ts`), `Sidebar`, `/login`, `/dashboard/cuenta` y pruebas de seguridad. |
+| **Leandro** | **Módulos de CRM de Becarios & Dependencias CUC** | Directorio y ficha individual del becario (`/dashboard/crm`, bitácora de seguimientos), administración de las 70 dependencias CUC (`/dashboard/dependencias`), asignación de becarios y pruebas unitarias de dependencias. |
+| **Jesús** | **Módulos de Horas Sociales, Staff, Solicitudes & Tareas** | Consultas agregadas sin N+1 y flujo de aprobación de horas (`modules/horas`), convocatorias de eventos (`modules/staff`), solicitudes multijornada (`modules/solicitudes-staff`) y tablero en semáforo (`modules/tareas`). |
+| **Laura** | **Módulos de Horario/Disponibilidad & Asistencia QR** | Motor de disponibilidad e ingesta CSV/PDF (`modules/horario`), tokens QR firmados con HMAC-SHA256 (`modules/asistencia`), escáner en vivo, exportación `.xlsx` con ExcelJS y pruebas unitarias de firma QR. |
 
 ---
 
-## 9. Recursos
+## 10. Recursos
 
 * [Next.js 15 Documentation](https://nextjs.org/docs)
 * [Prisma ORM Documentation](https://www.prisma.io/docs)
