@@ -79,6 +79,30 @@ sequenceDiagram
 
 ---
 
+### 2.3. Navegación RBAC, Eliminación de Consultas N+1 y Motor de Semáforo de Tareas
+
+#### Menú Lateral Dinámico Filtrado por Rol (`src/components/layout/Sidebar.tsx`)
+El componente `Sidebar` y su contenedor cliente `SidebarShell.tsx` proyectan en tiempo de renderizado únicamente las rutas autorizadas en la fuente única de verdad `PERMISOS[rol]` (`src/lib/permissions.ts`):
+* **`ADMIN` (9 módulos):** Acceso total a `crm`, `horario`, `asistencia`, `conteoHoras`, `registroHoras`, `dependencias`, `staff`, `solicitudesStaff` y `tareas`.
+* **`BECARIO` (3 módulos):** Menú reducido exclusivamente a `conteoHoras`, `asistencia` y `staff`.
+* **`DEPENDENCIA` (2 módulos):** Menú restringido a `registroHoras` (acotado por `AsignacionDependencia`) y `solicitudesStaff`.
+* **Agregación sin N+1 en Conteo de Horas (`src/modules/horas/queries.ts`):** En lugar de ejecutar $3 \times N$ consultas por cada becario del padrón, `resumenHorasListado()` ejecuta exactamente **3 consultas en paralelo (`Promise.all`)** usando `db.registroHoras.groupBy({ by: ['becarioId'], _sum: { horas: true } })` y `db.asignacionStaff.groupBy({ by: ['becarioId'], _sum: { horas: true } })`, cruzando los totales en memoria con mapas Hash $\mathcal{O}(1)$.
+
+<p align="center">
+  <img src="docs/img/07-sidebar-rbac.png" alt="Sidebar Institucional RBAC" width="280" />
+</p>
+
+#### Tablero de Tareas con Algoritmo de Semáforo Determinista (`/dashboard/tareas`)
+Función pura y testeada unitariamente en `src/modules/tareas/semaforo.ts` (`colorSemaforo(fechaLimite, estado, hoy)`):
+* **Regla de evaluación temporal ($\Delta t = \lceil (\text{fechaLimite} - \text{hoy}) / 86\,400\,000 \rceil$):**
+  * 🟢 **Verde (`#078930` — Forest Green CUC):** `estado === 'COMPLETADA'` o $\Delta t > 3$ días restantes.
+  * 🟡 **Amarillo (`#FCD116` — Gold CUC):** Tarea activa con $0 \le \Delta t \le 3$ días hasta el vencimiento.
+  * 🔴 **Rojo (`#A3161A` — Auburn CUC):** Tarea vencida ($\Delta t < 0$) aún no completada.
+
+![Tablero de Tareas Pendientes en Semáforo](docs/img/08-tareas-semaforo.png)
+
+---
+
 ## 3. Getting Started
 
 ### Requisitos
@@ -234,12 +258,15 @@ becatrack/
 
 ---
 
-## 8. Equipo
+## 8. Equipo de Desarrollo y Distribución Modular
 
-* **Líder e Infraestructura:** [@SearchGabx](https://github.com/SearchGabx)
-* **Autenticación y Base:** [@integrante-1](https://github.com/integrante-1)
-* **CRM y Dependencias:** [@integrante-2](https://github.com/integrante-2)
-* **Horas, Staff y Tareas:** [@integrante-3](https://github.com/integrante-3)
+| Integrante | Rol en el Proyecto | Módulos y Subsistemas a Cargo |
+| :--- | :--- | :--- |
+| **Sebastián** | **Arquitectura, Base de Datos (Prisma) & DevOps (CI/CD)** | Configuración raíz (`next.config.ts`, `package.json`, `vitest.config.ts`), modelo relacional PostgreSQL (`prisma/schema.prisma`, 6 migraciones SQL, `seed.ts`) y pipelines GitHub Actions (`ci.yml`, `deploy.yml`). |
+| **Gabriel** | **Seguridad, Autenticación (Auth.js v5) & Layout CUC** | Autenticación JWT (`src/auth*`, `src/middleware.ts`), guardas RBAC (`permissions.ts`, `guards.ts`, `acceso.ts`), rate limiting (`limite-intentos.ts`), `Sidebar`, `/login`, `/dashboard/cuenta` y pruebas de seguridad. |
+| **Leandro** | **Módulos de CRM de Becarios & Dependencias CUC** | Directorio y ficha individual del becario (`/dashboard/crm`, bitácora de seguimientos), administración de las 70 dependencias CUC (`/dashboard/dependencias`), asignación de becarios y pruebas unitarias de dependencias. |
+| **Jesús** | **Módulos de Horas Sociales, Staff, Solicitudes & Tareas** | Consultas agregadas sin N+1 y flujo de aprobación de horas (`modules/horas`), convocatorias de eventos (`modules/staff`), solicitudes multijornada (`modules/solicitudes-staff`) y tablero en semáforo (`modules/tareas`). |
+| **Laura** | **Módulos de Horario/Disponibilidad & Asistencia QR** | Motor de disponibilidad e ingesta CSV/PDF (`modules/horario`), tokens QR firmados con HMAC-SHA256 (`modules/asistencia`), escáner en vivo, exportación `.xlsx` con ExcelJS y pruebas unitarias de firma QR. |
 
 ---
 
