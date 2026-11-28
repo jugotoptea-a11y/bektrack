@@ -246,11 +246,61 @@ becatrack/
 | **Registro de horas sociales** | Sí | No | Sí | Construido |
 | **Dependencias activas** | Sí | No | No | Construido |
 | **Asignación a Staff y eventos** | Sí | Sí (ve sus asignaciones) | No | Construido |
+| **Solicitudes de Apoyo Staff** | Sí | No | Sí (envía solicitudes) | Construido |
 | **Tareas pendientes (semáforo)** | Sí | No | No | Construido |
 
 ---
 
-## 7. Flujo de Contribución (Gitflow y Conventional Commits)
+## 7. Modelo Entidad-Relación (PostgreSQL 16 + Prisma 6) y Suite de Calidad
+
+### 7.1. Diagrama Entidad-Relación (`prisma/schema.prisma`)
+
+El esquema relacional consta de **15 modelos** y **5 enumeraciones** (`Rol`, `EstadoRegistro`, `TipoEscaneo`, `EstadoTarea`, `EstadoSolicitudStaff`), protegido con índices compuestos B-Tree e índices parciales en PostgreSQL 16:
+
+```mermaid
+erDiagram
+    Usuario ||--o| Becario : "1:1 perfil academico"
+    Usuario ||--o| Dependencia : "1:1 cuenta unidad"
+    Becario ||--o{ Seguimiento : "bitacora CRM"
+    Becario ||--o{ RegistroHoras : "reporta"
+    Dependencia ||--o{ RegistroHoras : "certifica"
+    Dependencia ||--o{ AsignacionDependencia : "habilita"
+    Becario ||--o{ AsignacionDependencia : "asignado a"
+    Dependencia ||--o{ SolicitudStaff : "solicita apoyo"
+    SolicitudStaff ||--|{ SolicitudStaffJornada : "contiene jornadas"
+    SolicitudStaff ||--o{ SolicitudStaffBecario : "vincula"
+    SolicitudStaffJornada ||--o{ SolicitudStaffBecario : "por bloque"
+    Becario ||--o{ SolicitudStaffBecario : "cubre jornada"
+    Evento ||--o{ AsignacionStaff : "convoca"
+    Becario ||--o{ AsignacionStaff : "participa"
+    Becario ||--o{ Tarea : "compromiso semaforo"
+    Reunion ||--o{ Escaneo : "registra INICIO/FIN"
+    Becario ||--o{ Escaneo : "presenta QR HMAC"
+    Student ||--o{ Schedule : "bloques horarios"
+```
+
+### 7.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
+
+La suite automatizada en `tests/` se ejecuta en cada Pull Request dentro del job `CI` (`.github/workflows/ci.yml`):
+
+| Suite de Prueba (`tests/`) | Módulo Bajo Prueba | Casos Verificados |
+| :--- | :--- | :--- |
+| `tests/permissions.test.ts` | `src/lib/permissions.ts` | Matriz RBAC para `ADMIN`, `BECARIO`, `DEPENDENCIA` y resolución `moduloDeRuta()`. |
+| `tests/limite-intentos.test.ts` | `src/lib/limite-intentos.ts` | Bloqueo tras `MAX_FALLOS = 5`, liberación por expiración (`BLOQUEO_MS`) y purga de memoria (`MAX_ENTRADAS`). |
+| `tests/dependencias.test.ts` | `src/modules/dependencias/actions.ts` | Hashing `bcryptjs` de claves individuales/masivas y rechazo ante falta de permisos. |
+| `tests/semaforo.test.ts` | `src/modules/tareas/semaforo.ts` | Transiciones deterministas entre estados `rojo` (vencida), `amarillo` ($\le 3$ días) y `verde`. |
+| `tests/asistencia.test.ts` | `src/modules/asistencia/{token,resumen}.ts` | Firma y expiración HMAC-SHA256 del QR, rechazo de tokens alterados y redondeo de horas a `0.5h`. |
+
+Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en todas las rutas (`/:path*`):
+* `X-Frame-Options: DENY` (mitigación de Clickjacking)
+* `X-Content-Type-Options: nosniff` (prevención de MIME-sniffing)
+* `Referrer-Policy: strict-origin-when-cross-origin`
+* `Permissions-Policy: camera=(self), microphone=(), geolocation=()` (habilita cámara exclusivamente en el propio origen para el lector QR de asistencia)
+* `poweredByHeader: false` (oculta la huella `X-Powered-By: Next.js`)
+
+---
+
+## 8. Flujo de Contribución (Gitflow y Conventional Commits)
 
 * **Ramas:** `main` (producción), `develop` (integración), `feature/<modulo>-<descripcion>`, `fix/<descripcion>`, `release/v1.0.0`, `hotfix/<descripcion>`.
 * **Conventional Commits:** `feat(crm): listar becarios con buscador`, `feat(tareas): calcular color del semaforo por fecha limite`, `test(permisos): cubrir accesos del rol dependencia`.
@@ -258,7 +308,7 @@ becatrack/
 
 ---
 
-## 8. Equipo de Desarrollo y Distribución Modular
+## 9. Equipo de Desarrollo y Distribución Modular
 
 | Integrante | Rol en el Proyecto | Módulos y Subsistemas a Cargo |
 | :--- | :--- | :--- |
@@ -270,7 +320,7 @@ becatrack/
 
 ---
 
-## 9. Recursos
+## 10. Recursos
 
 * [Next.js 15 Documentation](https://nextjs.org/docs)
 * [Prisma ORM Documentation](https://www.prisma.io/docs)
