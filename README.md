@@ -153,15 +153,15 @@ npm start        # Inicia el servidor de producción de Next.js en el puerto 300
 
 ```mermaid
 flowchart TD
-    U["Usuario (Navegador)"] -->|HTTPS 443| DNS["Dominio Propio (.tech / name.com)<br/>Registro A -> Elastic IP"]
-    DNS --> EIP["AWS Elastic IP"]
-    subgraph AWS["AWS Academy · VPC us-east-1"]
-        subgraph EC2["EC2 t3.micro (Amazon Linux 2023 · sg-web: 80, 443, 22)"]
-            NGINX["Nginx + Certbot<br/>Puertos 80 y 443 · SSL Let's Encrypt"] -->|proxy_pass 127.0.0.1:3000| APP["Next.js 15 + Node.js 20 (PM2)<br/>Puerto 3000 local · Login, roles y módulos"]
+    U["Usuario (Navegador)"] -->|"HTTPS 443"| DNS["Dominio Propio (bktrack.tech) - Registro A a Elastic IP"]
+    DNS --> EIP["AWS Elastic IP (52.3.255.28)"]
+    subgraph AWS["AWS Academy - VPC us-east-1"]
+        subgraph EC2["EC2 t3.micro (Amazon Linux 2023 - sg-web: 80, 443, 22)"]
+            NGINX["Nginx + Certbot (Puertos 80 y 443 - SSL Let's Encrypt)"] -->|"proxy_pass 127.0.0.1:3000"| APP["Next.js 15 + Node.js 20 (PM2) - Puerto 3000 local"]
         end
-        APP -->|Puerto 5432 interno| RDS[("RDS PostgreSQL 16 (db.t3.micro)<br/>Sin acceso público<br/>sg-db: solo 5432 desde sg-web")]
+        APP -->|"Puerto 5432 interno"| RDS[("RDS PostgreSQL 16 (db.t3.micro) - sg-db: solo 5432 desde sg-web")]
     end
-    GH["GitHub Actions (ci.yml & deploy.yml)"] -->|SSH :22 (git, build, pm2 reload)| EC2
+    GH["GitHub Actions (ci.yml y deploy.yml)"] -->|"SSH :22 (git, build, pm2 reload)"| EC2
 ```
 
 ### Servicios de Infraestructura y Justificación
