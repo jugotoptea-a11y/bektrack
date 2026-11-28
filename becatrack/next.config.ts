@@ -1,16 +1,31 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
+import path from 'node:path';
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
+  outputFileTracingRoot: path.join(__dirname),
+  serverExternalPackages: ['pdf-parse'],
+  poweredByHeader: false, // no anuncia "X-Powered-By: Next.js"
+  reactStrictMode: true,
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self), microphone=(), geolocation=()',
+          },
+        ],
       },
-    },
+    ];
+  },
+  // Los PDF de horario y los CSV superan el límite de 1 MB por defecto de los Server Actions
+  experimental: {
+    serverActions: { bodySizeLimit: '10mb' },
+    optimizePackageImports: ['lucide-react'],
   },
 };
 
