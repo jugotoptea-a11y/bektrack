@@ -13,12 +13,14 @@
 
 ### 1.1. Identidad Institucional, Acceso y Panel Principal (`ADMIN`)
 
+
 #### Portada Institucional (`/`)
 Landing page pública renderizada en el servidor (**React Server Components**) bajo el **Manual Normativo de Marca CUC**:
 * **Tipografía auto-hospedada (`next/font/local`):** Carga `RedHatDisplay-Variable.woff2` (`400..800`) desde el propio repositorio en `src/app/layout.tsx`, eliminando peticiones externas a Google Fonts durante el build en CI/CD y garantizando **CLS (Cumulative Layout Shift) = 0**.
 * **Tokens de diseño institucionales (`src/app/globals.css`):** Variables CSS nativas sobre **Tailwind CSS v4** (`--cuc-auburn: #a3161a`, `--cuc-satin-gold: #c9a227`, `--cuc-gold: #fcd116`, `--cuc-forest-green: #078930`).
 
 ![Landing Page Institucional BECATRACK](docs/img/01-landing.jpg)
+
 
 #### Autenticación Multicapa y Protección Anti-Fuerza Bruta (`/login`)
 El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.ts`, `src/lib/acceso.ts` y `src/lib/limite-intentos.ts`:
