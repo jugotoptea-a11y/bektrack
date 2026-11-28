@@ -45,6 +45,7 @@ Doble barrera de autorización (**Edge Middleware + Server Guards**):
 
 ### 1.2. Módulos Operativos: Motor de Disponibilidad, Asistencia QR Criptográfica y Cruce de Staff
 
+
 #### Motor de Horario y Disponibilidad (`/dashboard/horario`)
 Subsistemas de ingesta documental y consulta de intersección de intervalos en `src/modules/horario/actions.ts`:
 * **Indexación numérica de intervalos (`hora_inicio_min`, `hora_fin_min`):** Cada bloque académico se normaliza a minutos desde la medianoche (ej. `06:30` → `390`, `08:30` → `510`) y se indexa mediante el índice compuesto B-Tree `@@index([dia, hora_inicio_min, hora_fin_min])` en PostgreSQL (`Schedule`), permitiendo evaluar colisiones de horario $\mathcal{O}(\log N)$ con la condición `hora_inicio_min < finSolicitado AND hora_fin_min > inicioSolicitado`.
