@@ -11,7 +11,9 @@
 
 ## 1. Galería Visual y Arquitectura de Seguridad (`docs/img/`)
 
+
 ### 1.1. Identidad Institucional, Acceso y Panel Principal (`ADMIN`)
+
 
 #### Portada Institucional (`/`)
 Landing page pública renderizada en el servidor (**React Server Components**) bajo el **Manual Normativo de Marca CUC**:
@@ -20,24 +22,29 @@ Landing page pública renderizada en el servidor (**React Server Components**) b
 
 ![Landing Page Institucional BECATRACK](docs/img/01-landing.jpg)
 
+
 #### Autenticación Multicapa y Protección Anti-Fuerza Bruta (`/login`)
 El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.ts`, `src/lib/acceso.ts` y `src/lib/limite-intentos.ts`:
 * **Rate Limiting en Memoria (`MAX_FALLOS = 5`, `BLOQUEO_MS = 15 min`):** Bloquea temporalmente el identificador tras 5 intentos fallidos consecutivos y purga entradas expiradas al alcanzar `MAX_ENTRADAS = 2000` para prevenir agotamiento de memoria (DoS).
 * **Mitigación de enumeración y ataques de tiempo:** `buscarUsuario()` agrupa los hashes únicos de `bcryptjs` y los evalúa en paralelo antes de filtrar candidatos, manteniendo una sesión **JWT firmada de 8 horas** con `AUTH_SECRET`.
 * **Resolución polimórfica de credenciales:** Permite acceso unificado para el administrador único (`login === 'admin'`, garantizado por índice parcial `Usuario_admin_activo` en PostgreSQL), becarios (`Usuario.email`) y las 70 dependencias activas (`Dependencia.email`).
 
+
 ![Inicio de Sesión BECATRACK](docs/img/02-login.jpg)
+
 
 #### Panel Principal del Administrador y Guardas RBAC (`/dashboard`)
 Doble barrera de autorización (**Edge Middleware + Server Guards**):
 1. **Capa Edge (`src/middleware.ts` + `src/auth.config.ts`):** Intercepta toda ruta `/dashboard/:path*`, traduce el `pathname` al módulo mediante `moduloDeRuta()` y verifica `puede(rol, modulo)` antes de renderizar.
 2. **Capa Servidor (`src/lib/guards.ts` + `src/lib/estado-usuario.ts`):** Cada página y Server Action invoca `requireModule(modulo)`, que valida en vivo el estado de la cuenta (`activo`, `debeCambiarClave`, `dependenciaActiva`) con una **caché en memoria de 60 segundos (`TTL_MS = 60_000`) y deduplicación de promesas en vuelo (`enVuelo`)** para evitar consultas redundantes a PostgreSQL.
 
+
 ![Panel Principal Administrador](docs/img/03-dashboard-admin.jpg)
 
 ---
 
 ### 1.2. Módulos Operativos: Motor de Disponibilidad, Asistencia QR Criptográfica y Cruce de Staff
+
 
 #### Motor de Horario y Disponibilidad (`/dashboard/horario`)
 Subsistemas de ingesta documental y consulta de intersección de intervalos en `src/modules/horario/actions.ts`:
