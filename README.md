@@ -38,6 +38,7 @@ Doble barrera de autorización (**Edge Middleware + Server Guards**):
 1. **Capa Edge (`src/middleware.ts` + `src/auth.config.ts`):** Intercepta toda ruta `/dashboard/:path*`, traduce el `pathname` al módulo mediante `moduloDeRuta()` y verifica `puede(rol, modulo)` antes de renderizar.
 2. **Capa Servidor (`src/lib/guards.ts` + `src/lib/estado-usuario.ts`):** Cada página y Server Action invoca `requireModule(modulo)`, que valida en vivo el estado de la cuenta (`activo`, `debeCambiarClave`, `dependenciaActiva`) con una **caché en memoria de 60 segundos (`TTL_MS = 60_000`) y deduplicación de promesas en vuelo (`enVuelo`)** para evitar consultas redundantes a PostgreSQL.
 
+
 ![Panel Principal Administrador](docs/img/03-dashboard-admin.jpg)
 
 ---
