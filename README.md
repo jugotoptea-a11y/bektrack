@@ -1,7 +1,7 @@
 # BECATRACK: SaaS de Gestión de Becarios CUC
 
-![CI](https://github.com/SearchGabx/becatrack/actions/workflows/ci.yml/badge.svg)
-![Deploy](https://github.com/SearchGabx/becatrack/actions/workflows/deploy.yml/badge.svg)
+![CI](https://github.com/SearchGabx/bektrack/actions/workflows/ci.yml/badge.svg)
+![Deploy](https://github.com/SearchGabx/bektrack/actions/workflows/deploy.yml/badge.svg)
 
 **BECATRACK** es un SaaS de gestión de becarios de la **Universidad de la Costa (CUC)** construido en **Next.js 15 (App Router) + React 19 + TypeScript + Prisma 6 + Auth.js v5** sobre **PostgreSQL 16** (Neon en desarrollo local y Amazon RDS en producción), con tres roles (**ADMIN**, **BECARIO**, **DEPENDENCIA**), diseño inspirado en **Atomic CRM** aplicando el **Manual Normativo de Marca CUC**, y desplegado en **AWS Academy (EC2 + RDS)** con **Node.js 20, PM2, Nginx/Certbot** y **CI/CD en GitHub Actions**.
 
@@ -9,9 +9,9 @@
 
 ---
 
-## 2. Galería Visual y Arquitectura de Seguridad (`docs/img/`)
+## 1. Galería Visual y Arquitectura de Seguridad (`docs/img/`)
 
-### 2.1. Identidad Institucional, Acceso y Panel Principal (`ADMIN`)
+### 1.1. Identidad Institucional, Acceso y Panel Principal (`ADMIN`)
 
 #### Portada Institucional (`/`)
 Landing page pública renderizada en el servidor (**React Server Components**) bajo el **Manual Normativo de Marca CUC**:
@@ -37,7 +37,7 @@ Doble barrera de autorización (**Edge Middleware + Server Guards**):
 
 ---
 
-### 2.2. Módulos Operativos: Motor de Disponibilidad, Asistencia QR Criptográfica y Cruce de Staff
+### 1.2. Módulos Operativos: Motor de Disponibilidad, Asistencia QR Criptográfica y Cruce de Staff
 
 #### Motor de Horario y Disponibilidad (`/dashboard/horario`)
 Subsistemas de ingesta documental y consulta de intersección de intervalos en `src/modules/horario/actions.ts`:
@@ -79,7 +79,7 @@ sequenceDiagram
 
 ---
 
-### 2.3. Navegación RBAC, Eliminación de Consultas N+1 y Motor de Semáforo de Tareas
+### 1.3. Navegación RBAC, Eliminación de Consultas N+1 y Motor de Semáforo de Tareas
 
 #### Menú Lateral Dinámico Filtrado por Rol (`src/components/layout/Sidebar.tsx`)
 El componente `Sidebar` y su contenedor cliente `SidebarShell.tsx` proyectan en tiempo de renderizado únicamente las rutas autorizadas en la fuente única de verdad `PERMISOS[rol]` (`src/lib/permissions.ts`):
@@ -103,7 +103,7 @@ Función pura y testeada unitariamente en `src/modules/tareas/semaforo.ts` (`col
 
 ---
 
-## 3. Getting Started
+## 2. Getting Started
 
 ### Requisitos
 * **Node.js 20 LTS** o superior, **Git**, **VS Code** y una cuenta gratuita en **Neon** ([neon.tech](https://neon.tech)) con PostgreSQL 16 (región `AWS US East / N. Virginia`).
@@ -111,8 +111,8 @@ Función pura y testeada unitariamente en `src/modules/tareas/semaforo.ts` (`col
 ### Instalación paso a paso
 
 ```bash
-git clone https://github.com/SearchGabx/becatrack.git
-cd becatrack
+git clone https://github.com/SearchGabx/bektrack.git
+cd bektrack
 git checkout develop
 cp .env.example .env      # completar DATABASE_URL (Neon, ?sslmode=require) y AUTH_SECRET
 npm install
@@ -133,7 +133,7 @@ Para ejecutar `npm run db:seed`, configura `DATABASE_URL` con la base de destino
 
 ---
 
-## 4. Build y Despliegue con Node.js, PM2 y GitHub Actions
+## 3. Build y Despliegue con Node.js, PM2 y GitHub Actions
 
 ```bash
 npm run lint     # ESLint (next/core-web-vitals + next/typescript)
@@ -149,7 +149,7 @@ npm start        # Inicia el servidor de producción de Next.js en el puerto 300
 
 ---
 
-## 5. Arquitectura en AWS Academy (Criterio 9)
+## 4. Arquitectura en AWS Academy (Criterio 9)
 
 ```mermaid
 flowchart TD
@@ -180,58 +180,69 @@ flowchart TD
 
 ---
 
-## 6. Estructura del Proyecto, Matriz de Roles y Flujo (Criterio 8)
+## 5. Estructura del Proyecto, Matriz de Roles y Flujo (Criterio 8)
 
 ```text
-becatrack/
+bektrack/
 ├─ .github/
 │  ├─ workflows/ci.yml              # lint, pruebas y build en cada PR
 │  ├─ workflows/deploy.yml          # despliegue a AWS al hacer merge a main
 │  ├─ pull_request_template.md
 │  └─ CODEOWNERS
+├─ docs/img/                        # capturas de pantalla de la plataforma
 ├─ prisma/
-│  ├─ schema.prisma                 # modelo de datos (8 tablas)
-│  ├─ migrations/                   # generadas por Prisma, se suben al repo
-│  └─ seed.ts                       # usuarios de prueba por rol
-├─ public/                          # estáticos: logos, imágenes, favicon
+│  ├─ schema.prisma                 # modelo relacional PostgreSQL 16 (15 modelos y 5 enums)
+│  ├─ migrations/                   # 6 migraciones SQL incrementales versionadas
+│  └─ seed.ts                       # sincronización idempotente de padrón, horarios y dependencias
+├─ public/                          # estáticos: logo institucional CUC / Opción Atlántico
 ├─ src/
 │  ├─ app/
-│  │  ├─ layout.tsx                 # componente raíz (html, body, fuente Red Hat Display CUC)
-│  │  ├─ globals.css                # Tailwind y paleta institucional CUC (#A3161A)
+│  │  ├─ layout.tsx                 # componente raíz (html, body, fuente local Red Hat Display)
+│  │  ├─ globals.css                # Tailwind v4 y tokens del Manual de Marca CUC (#A3161A)
 │  │  ├─ page.tsx                   # landing page pública
-│  │  ├─ login/page.tsx             # formulario de acceso
+│  │  ├─ login/                     # formulario de acceso + Server Action
 │  │  ├─ api/auth/[...nextauth]/route.ts
 │  │  └─ (dashboard)/
-│  │     ├─ layout.tsx              # Sidebar + verificación de sesión
+│  │     ├─ layout.tsx              # Sidebar + verificación de sesión en servidor
 │  │     └─ dashboard/
-│  │        ├─ page.tsx             # inicio según el rol
-│  │        ├─ crm/                 # directorio CRM + ficha [id]/page.tsx
-│  │        ├─ horario/             # horario y disponibilidad (integrado desde horario-app)
-│  │        ├─ asistencia/          # reuniones, escáner QR y reporte (integrado desde QROA)
-│  │        ├─ conteo-horas/
-│  │        ├─ registro-horas/
-│  │        ├─ dependencias/
-│  │        ├─ staff/
-│  │        └─ tareas/
+│  │        ├─ page.tsx             # panel principal filtrado según el rol
+│  │        ├─ cuenta/              # cambio seguro de contraseña personal
+│  │        ├─ crm/                 # directorio CRM + ficha individual [id]/page.tsx
+│  │        ├─ horario/             # motor de disponibilidad + carga CSV/PDF (/gestion)
+│  │        ├─ asistencia/          # reuniones, escáner QR en vivo y exportación Excel (.xlsx)
+│  │        ├─ conteo-horas/        # progreso acumulado sin consultas N+1
+│  │        ├─ registro-horas/      # reporte de horas por dependencia y aprobación admin
+│  │        ├─ dependencias/        # administración de las 70 dependencias CUC
+│  │        ├─ staff/               # convocatorias de eventos y cupos Staff
+│  │        ├─ solicitudes-staff/   # solicitudes de apoyo multijornada y panel de aprobación
+│  │        └─ tareas/              # tablero de compromisos con semáforo automático
 │  ├─ components/
 │  │  ├─ ui/                        # BarraProgreso.tsx y CucLogo.tsx
-│  │  └─ layout/Sidebar.tsx         # menú filtrado por rol
-│  ├─ modules/                      # lógica de negocio y Server Actions por módulo
+│  │  └─ layout/                    # Sidebar.tsx y SidebarShell.tsx
+│  ├─ modules/                      # lógica de negocio, consultas y Server Actions por módulo
 │  │  ├─ crm/actions.ts
-│  │  ├─ horas/actions.ts + queries.ts
+│  │  ├─ cuenta/actions.ts
 │  │  ├─ dependencias/actions.ts
+│  │  ├─ horario/                   # actions.ts, constants.ts, horario.css y 7 componentes
+│  │  ├─ asistencia/                # token.ts (HMAC), resumen.ts, queries.ts, actions.ts y 5 componentes
+│  │  ├─ horas/                     # actions.ts + queries.ts (agregación groupBy)
 │  │  ├─ staff/actions.ts
-│  │  └─ tareas/actions.ts + semaforo.ts
+│  │  ├─ solicitudes-staff/         # actions.ts, queries.ts y becario.ts
+│  │  └─ tareas/                    # actions.ts + semaforo.ts
 │  ├─ lib/
-│  │  ├─ db.ts                      # cliente Prisma único
-│  │  ├─ permissions.ts             # matriz rol -> módulos
-│  │  └─ guards.ts                  # requireModule() para páginas y acciones
+│  │  ├─ db.ts                      # singleton PrismaClient
+│  │  ├─ permissions.ts             # matriz única de verdad rol -> 9 módulos
+│  │  ├─ guards.ts                  # requireModule() con validación de estado
+│  │  ├─ acceso.ts                  # verificación polimórfica de credenciales
+│  │  ├─ estado-usuario.ts          # caché TTL 60s con deduplicación en vuelo
+│  │  └─ limite-intentos.ts         # protección anti-fuerza bruta en memoria
 │  ├─ auth.config.ts                # configuración Auth.js compatible con Edge
-│  ├─ auth.ts                       # configuración Auth.js con Prisma y bcrypt
-│  └─ middleware.ts                 # bloquea rutas sin sesión o sin permiso
-├─ tests/                           # pruebas unitarias Vitest
-├─ .env.example                     # plantilla de variables (URL de Neon)
-├─ next.config.ts
+│  ├─ auth.ts                       # proveedor Credentials con Prisma y bcrypt
+│  └─ middleware.ts                 # protección Edge en /dashboard/:path*
+├─ tests/                           # 5 suites de pruebas unitarias Vitest
+├─ .env.example                     # plantilla de variables de entorno
+├─ next.config.ts                   # cabeceras de seguridad HTTP y bodySizeLimit 10MB
+├─ vitest.config.ts                 # configuración del runner de pruebas unitarias
 └─ README.md
 ```
 
@@ -251,9 +262,9 @@ becatrack/
 
 ---
 
-## 7. Modelo Entidad-Relación (PostgreSQL 16 + Prisma 6) y Suite de Calidad
+## 6. Modelo Entidad-Relación (PostgreSQL 16 + Prisma 6) y Suite de Calidad
 
-### 7.1. Diagrama Entidad-Relación (`prisma/schema.prisma`)
+### 6.1. Diagrama Entidad-Relación (`prisma/schema.prisma`)
 
 El esquema relacional consta de **15 modelos** y **5 enumeraciones** (`Rol`, `EstadoRegistro`, `TipoEscaneo`, `EstadoTarea`, `EstadoSolicitudStaff`), protegido con índices compuestos B-Tree e índices parciales en PostgreSQL 16:
 
@@ -279,7 +290,7 @@ erDiagram
     Student ||--o{ Schedule : "bloques horarios"
 ```
 
-### 7.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
+### 6.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
 
 La suite automatizada en `tests/` se ejecuta en cada Pull Request dentro del job `CI` (`.github/workflows/ci.yml`):
 
@@ -300,27 +311,27 @@ Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en tod
 
 ---
 
-## 8. Flujo de Contribución (Gitflow y Conventional Commits)
+## 7. Flujo de Contribución (Gitflow y Conventional Commits)
 
-* **Ramas:** `main` (producción), `develop` (integración), `feature/<modulo>-<descripcion>`, `fix/<descripcion>`, `release/v1.0.0`, `hotfix/<descripcion>`.
+* **Ramas:** `main` (producción), `develop` (integración), `work/<integrante>`, `feature/<modulo>-<descripcion>`, `fix/<descripcion>`.
 * **Conventional Commits:** `feat(crm): listar becarios con buscador`, `feat(tareas): calcular color del semaforo por fecha limite`, `test(permisos): cubrir accesos del rol dependencia`.
 * **Pull Requests:** Plantilla obligatoria en `.github/pull_request_template.md`, validación de `lint`, `test` y `build` en GitHub Actions y aprobación por otro integrante del equipo.
 
 ---
 
-## 9. Equipo de Desarrollo y Distribución Modular
+## 8. Equipo de Desarrollo y Distribución Modular
 
-| Integrante | Rol en el Proyecto | Módulos y Subsistemas a Cargo |
-| :--- | :--- | :--- |
-| **Sebastián** | **Arquitectura, Base de Datos (Prisma) & DevOps (CI/CD)** | Configuración raíz (`next.config.ts`, `package.json`, `vitest.config.ts`), modelo relacional PostgreSQL (`prisma/schema.prisma`, 6 migraciones SQL, `seed.ts`) y pipelines GitHub Actions (`ci.yml`, `deploy.yml`). |
-| **Gabriel** | **Seguridad, Autenticación (Auth.js v5) & Layout CUC** | Autenticación JWT (`src/auth*`, `src/middleware.ts`), guardas RBAC (`permissions.ts`, `guards.ts`, `acceso.ts`), rate limiting (`limite-intentos.ts`), `Sidebar`, `/login`, `/dashboard/cuenta` y pruebas de seguridad. |
-| **Leandro** | **Módulos de CRM de Becarios & Dependencias CUC** | Directorio y ficha individual del becario (`/dashboard/crm`, bitácora de seguimientos), administración de las 70 dependencias CUC (`/dashboard/dependencias`), asignación de becarios y pruebas unitarias de dependencias. |
-| **Jesús** | **Módulos de Horas Sociales, Staff, Solicitudes & Tareas** | Consultas agregadas sin N+1 y flujo de aprobación de horas (`modules/horas`), convocatorias de eventos (`modules/staff`), solicitudes multijornada (`modules/solicitudes-staff`) y tablero en semáforo (`modules/tareas`). |
-| **Laura** | **Módulos de Horario/Disponibilidad & Asistencia QR** | Motor de disponibilidad e ingesta CSV/PDF (`modules/horario`), tokens QR firmados con HMAC-SHA256 (`modules/asistencia`), escáner en vivo, exportación `.xlsx` con ExcelJS y pruebas unitarias de firma QR. |
+| Integrante | Usuario GitHub | Rol en el Proyecto | Módulos y Subsistemas a Cargo |
+| :--- | :--- | :--- | :--- |
+| **Sebastián Barrios** | [@jugotoptea-a11y](https://github.com/jugotoptea-a11y) | **Arquitectura, Base de Datos (Prisma) & DevOps (CI/CD)** | Configuración raíz (`next.config.ts`, `package.json`, `vitest.config.ts`), modelo relacional PostgreSQL (`prisma/schema.prisma`, 6 migraciones SQL, `seed.ts`) y pipelines GitHub Actions (`ci.yml`, `deploy.yml`). |
+| **Gabriel Arenas** | [@SearchGabx](https://github.com/SearchGabx) | **Seguridad, Autenticación (Auth.js v5) & Layout CUC** | Autenticación JWT (`src/auth*`, `src/middleware.ts`), guardas RBAC (`permissions.ts`, `guards.ts`, `acceso.ts`), rate limiting (`limite-intentos.ts`), `Sidebar`, `/login`, `/dashboard/cuenta` y pruebas de seguridad. |
+| **Leandro Mendoza** | [@maruchan38](https://github.com/maruchan38) | **Módulos de CRM de Becarios & Dependencias CUC** | Directorio y ficha individual del becario (`/dashboard/crm`, bitácora de seguimientos), administración de las 70 dependencias CUC (`/dashboard/dependencias`), asignación de becarios y pruebas unitarias de dependencias. |
+| **Jesús Estrada** | [@jestradam211](https://github.com/jestradam211) | **Módulos de Horas Sociales, Staff, Solicitudes & Tareas** | Consultas agregadas sin N+1 y flujo de aprobación de horas (`modules/horas`), convocatorias de eventos (`modules/staff`), solicitudes multijornada (`modules/solicitudes-staff`) y tablero en semáforo (`modules/tareas`). |
+| **Laura Truyol** | [@Laura-Truyol](https://github.com/Laura-Truyol) | **Módulos de Horario/Disponibilidad & Asistencia QR** | Motor de disponibilidad e ingesta CSV/PDF (`modules/horario`), tokens QR firmados con HMAC-SHA256 (`modules/asistencia`), escáner en vivo, exportación `.xlsx` con ExcelJS y pruebas unitarias de firma QR. |
 
 ---
 
-## 10. Recursos
+## 9. Recursos
 
 * [Next.js 15 Documentation](https://nextjs.org/docs)
 * [Prisma ORM Documentation](https://www.prisma.io/docs)

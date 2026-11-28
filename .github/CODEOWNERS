@@ -1,5 +1,13 @@
-*                   @SearchGabx
-/src/modules/crm/   @integrante-1
-/src/modules/horas/ @integrante-2
-/src/modules/staff/ @integrante-3
-/.github/           @integrante-4
+*                               @jugotoptea-a11y @SearchGabx
+/prisma/                        @jugotoptea-a11y
+/.github/                       @jugotoptea-a11y
+/src/lib/                       @SearchGabx @jugotoptea-a11y
+/src/components/                @SearchGabx
+/src/modules/crm/               @maruchan38
+/src/modules/dependencias/      @maruchan38
+/src/modules/horas/             @jestradam211
+/src/modules/staff/             @jestradam211
+/src/modules/solicitudes-staff/ @jestradam211
+/src/modules/tareas/            @jestradam211
+/src/modules/horario/           @Laura-Truyol
+/src/modules/asistencia/        @Laura-Truyol
