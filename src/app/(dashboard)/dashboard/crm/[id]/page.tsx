@@ -118,7 +118,7 @@ export default async function FichaBecario({
                             horasLlevadas={resumen.total}
                             horasRequeridas={becario.horasRequeridas}
                         />
-                        <SelectorPeriodoLectivo
+                        <SelectorPeriodoLectivogit
                             becarioId={becario.id}
                             estadoInicial={becario.servicioPeriodoLectivo}
                         />
