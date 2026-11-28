@@ -37,6 +37,48 @@ Doble barrera de autorización (**Edge Middleware + Server Guards**):
 
 ---
 
+### 2.2. Módulos Operativos: Motor de Disponibilidad, Asistencia QR Criptográfica y Cruce de Staff
+
+#### Motor de Horario y Disponibilidad (`/dashboard/horario`)
+Subsistemas de ingesta documental y consulta de intersección de intervalos en `src/modules/horario/actions.ts`:
+* **Indexación numérica de intervalos (`hora_inicio_min`, `hora_fin_min`):** Cada bloque académico se normaliza a minutos desde la medianoche (ej. `06:30` → `390`, `08:30` → `510`) y se indexa mediante el índice compuesto B-Tree `@@index([dia, hora_inicio_min, hora_fin_min])` en PostgreSQL (`Schedule`), permitiendo evaluar colisiones de horario $\mathcal{O}(\log N)$ con la condición `hora_inicio_min < finSolicitado AND hora_fin_min > inicioSolicitado`.
+* **Ingesta masiva CSV y parsing de PDFs (`csv-parse` + `pdf-parse`):** Soporta cargas de hasta `10 MB` (`experimental.serverActions.bodySizeLimit: '10mb'` en `next.config.ts`) con normalización Unicode NFD sin diacríticos (`nombre_norm`) para cruce difuso contra el padrón de becarios.
+
+![Horario y Disponibilidad de Becarios CUC](docs/img/04-horario-disponibilidad.jpg)
+
+#### Asistencia con Código QR Dinámico Firmado con HMAC-SHA256 (`/dashboard/asistencia`)
+Implementación de credenciales efímeras anti-suplantación en `src/modules/asistencia/token.ts` y `resumen.ts`:
+* **Firma criptográfica y ventana de validez (`VIGENCIA_TOKEN_MS`):** El código QR del becario no expone únicamente el documento; serializa `<becarioId>.<timestampMs>.<hmacSha256>` firmado con `AUTH_SECRET` y validado con comparación en tiempo constante (`crypto.timingSafeEqual`), rechazando tokens alterados (`motivo: 'firma'`) o capturas de pantalla expiradas (`motivo: 'vencido'`).
+* **Idempotencia e integridad referencial:** La restricción única compuesta `@@unique([reunionId, becarioId, tipo])` garantiza a nivel de motor PostgreSQL que cada becario registre como máximo un evento `INICIO` y un evento `FIN` por reunión, calculando automáticamente el estado (`COMPLETA`, `PARCIAL`, `AUSENTE`), las horas redondeadas a media hora (`horasEntre()`) y el reporte descargable en `.xlsx` vía `ExcelJS` (`/dashboard/asistencia/[id]/exportar`).
+
+![Módulo de Asistencia y Escáner QR](docs/img/05-asistencia-qr.png)
+
+#### Solicitudes de Apoyo Staff Multijornada (`/dashboard/solicitudes-staff`)
+Flujo transaccional entre las 70 dependencias CUC y la coordinación de becas (`src/modules/solicitudes-staff/`):
+* **Modelado maestro-detalle por jornadas (`SolicitudStaff` → `SolicitudStaffJornada` → `SolicitudStaffBecario`):** Permite que una dependencia estructure múltiples bloques de fecha y hora en una misma solicitud y que el administrador asigne becarios verificados desde el motor de disponibilidad bajo la restricción `@@unique([solicitudId, jornadaId, becarioId])`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Dep as Dependencia CUC
+    participant SA as Server Actions (Next.js 15)
+    participant PG as PostgreSQL 16 (Prisma)
+    participant Adm as Coordinación (ADMIN)
+    participant Bec as Becario
+
+    Dep->>SA: Crea SolicitudStaff con N jornadas (fecha, horaInicio, horaFin, cupos)
+    SA->>PG: INSERT SolicitudStaff + SolicitudStaffJornada (estado: PENDIENTE)
+    Adm->>SA: Consulta disponibilidad en /dashboard/horario (día + rango en minutos)
+    SA->>PG: SELECT Student WHERE NOT EXISTS Schedule solapado (índice B-Tree)
+    Adm->>SA: Aprueba solicitud pegando becarios seleccionados por jornada
+    SA->>PG: Transacción: UPDATE EstadoSolicitudStaff=APROBADA + INSERT SolicitudStaffBecario
+    Bec->>SA: Consulta /dashboard/staff y /dashboard/asistencia (QR HMAC-SHA256)
+```
+
+![Solicitudes de Apoyo Staff por Dependencias](docs/img/06-solicitudes-staff.jpg)
+
+---
+
 ## 3. Getting Started
 
 ### Requisitos
