@@ -11,6 +11,7 @@
 
 ## 1. Galería Visual y Arquitectura de Seguridad (`docs/img/`)
 
+
 ### 1.1. Identidad Institucional, Acceso y Panel Principal (`ADMIN`)
 
 
