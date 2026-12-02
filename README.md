@@ -3,7 +3,7 @@
 ![CI](https://github.com/SearchGabx/bektrack/actions/workflows/ci.yml/badge.svg)
 ![Deploy](https://github.com/SearchGabx/bektrack/actions/workflows/deploy.yml/badge.svg)
 
-**BECATRACK** es un SaaS de gestión de becarios de la **Universidad de la Costa (CUC)** construido en **Next.js 15 (App Router) + React 19 + TypeScript + Prisma 6 + Auth.js v5** sobre **PostgreSQL 16** (Neon en desarrollo local y Amazon RDS en producción), con tres roles (**ADMIN**, **BECARIO**, **DEPENDENCIA**), diseño inspirado en **Atomic CRM** aplicando el **Manual Normativo de Marca CUC**, y desplegado en **AWS Academy (EC2 + RDS)** con **Node.js 20, PM2, Nginx/Certbot** y **CI/CD en GitHub Actions**.
+**BECATRACK** es un SaaS de gestión de becarios de la **Universidad de la Costa (CUC)** construido en **Next.js 15 (App Router) + React 19 + TypeScript + Prisma 6 + Auth.js v5** sobre **PostgreSQL 16** (Neon en desarrollo local y Amazon RDS en producción), con tres roles (**ADMIN**, **BECARIO**, **DEPENDENCIA**), diseño inspirado en **Atomic CRM** aplicando el **Manual Normativo de Marca CUC**, y desplegado en **AWS Academy (EC2 + RDS)** con **Node.js 20, PM2, Nginx/Certbot** y **CI/CD en GitHub Actions** .
 
 🌐 **Dominio público:** [https://bktrack.tech](https://bktrack.tech)
 
@@ -160,15 +160,15 @@ npm start        # Inicia el servidor de producción de Next.js en el puerto 300
 
 ```mermaid
 flowchart TD
-    U["Usuario (Navegador)"] -->|HTTPS 443| DNS["Dominio Propio (.tech / name.com)<br/>Registro A -> Elastic IP"]
-    DNS --> EIP["AWS Elastic IP"]
-    subgraph AWS["AWS Academy · VPC us-east-1"]
-        subgraph EC2["EC2 t3.micro (Amazon Linux 2023 · sg-web: 80, 443, 22)"]
-            NGINX["Nginx + Certbot<br/>Puertos 80 y 443 · SSL Let's Encrypt"] -->|proxy_pass 127.0.0.1:3000| APP["Next.js 15 + Node.js 20 (PM2)<br/>Puerto 3000 local · Login, roles y módulos"]
+    U["Usuario (Navegador)"] -->|"HTTPS 443"| DNS["Dominio Propio (bktrack.tech) - Registro A a Elastic IP"]
+    DNS --> EIP["AWS Elastic IP (52.3.255.28)"]
+    subgraph AWS["AWS Academy - VPC us-east-1"]
+        subgraph EC2["EC2 t3.micro (Amazon Linux 2023 - sg-web: 80, 443, 22)"]
+            NGINX["Nginx + Certbot (Puertos 80 y 443 - SSL Let's Encrypt)"] -->|"proxy_pass 127.0.0.1:3000"| APP["Next.js 15 + Node.js 20 (PM2) - Puerto 3000 local"]
         end
-        APP -->|Puerto 5432 interno| RDS[("RDS PostgreSQL 16 (db.t3.micro)<br/>Sin acceso público<br/>sg-db: solo 5432 desde sg-web")]
+        APP -->|"Puerto 5432 interno"| RDS[("RDS PostgreSQL 16 (db.t3.micro) - sg-db: solo 5432 desde sg-web")]
     end
-    GH["GitHub Actions (ci.yml & deploy.yml)"] -->|SSH :22 (git, build, pm2 reload)| EC2
+    GH["GitHub Actions (ci.yml y deploy.yml)"] -->|"SSH :22 (git, build, pm2 reload)"| EC2
 ```
 
 ### Servicios de Infraestructura y Justificación
