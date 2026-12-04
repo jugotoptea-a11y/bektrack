@@ -1,10 +1,12 @@
 'use server';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
-import { firmarToken, verificarToken } from './token';
+import { firmarToken } from './token';
+import { procesarEscaneoQr, type RespuestaEscaneo } from './procesar-escaneo';
+
+export type { RespuestaEscaneo };
 
 const ruta = '/dashboard/asistencia';
 
@@ -56,64 +58,15 @@ export async function obtenerTokenQr() {
   return firmarToken(becario.id);
 }
 
-export type RespuestaEscaneo =
-  | { estado: 'ok'; nombre: string; documento: string }
-  | { estado: 'duplicado' | 'error'; mensaje: string };
-
-const EscaneoSchema = z.object({
-  reunionId: z.string().min(1),
-  token: z.string().min(1).max(300),
-  tipo: z.enum(['INICIO', 'FIN']),
-});
-
 export async function registrarEscaneo(entrada: {
   reunionId: string;
   token: string;
   tipo: 'INICIO' | 'FIN';
 }): Promise<RespuestaEscaneo> {
   await soloAdmin();
-  const datos = EscaneoSchema.safeParse(entrada);
-  if (!datos.success) return { estado: 'error', mensaje: 'Datos de escaneo inválidos.' };
-  const { reunionId, token, tipo } = datos.data;
-
-  const verificado = verificarToken(token);
-  if (!verificado.ok) {
-    const mensajes = {
-      formato: 'El código no es un QR de BECATRACK.',
-      firma: 'El código no es válido.',
-      vencido: 'El código venció. Pide al becario que muestre el QR actualizado.',
-    } as const;
-    return { estado: 'error', mensaje: mensajes[verificado.motivo] };
+  const resultado = await procesarEscaneoQr(entrada);
+  if (resultado.estado === 'ok') {
+    revalidatePath(`${ruta}/${entrada.reunionId}`);
   }
-
-  const [reunion, becario] = await Promise.all([
-    db.reunion.findUnique({ where: { id: reunionId }, select: { id: true } }),
-    db.becario.findFirst({
-      where: { id: verificado.becarioId, usuario: { activo: true } },
-      select: {
-        id: true,
-        documento: true,
-        usuario: { select: { nombre: true } },
-        escaneos: { where: { reunionId }, select: { tipo: true } },
-      },
-    }),
-  ]);
-  if (!reunion) return { estado: 'error', mensaje: 'La reunión no existe.' };
-  if (!becario) return { estado: 'error', mensaje: 'Becario no encontrado o inactivo.' };
-
-  const nombre = becario.usuario.nombre;
-  if (tipo === 'FIN' && !becario.escaneos.some((e) => e.tipo === 'INICIO')) {
-    return { estado: 'error', mensaje: `${nombre} no tiene registro de INICIO.` };
-  }
-
-  try {
-    await db.escaneo.create({ data: { reunionId, becarioId: becario.id, tipo } });
-  } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      return { estado: 'duplicado', mensaje: `${nombre} ya tiene ${tipo} en esta reunión.` };
-    }
-    throw e;
-  }
-  revalidatePath(`${ruta}/${reunionId}`);
-  return { estado: 'ok', nombre, documento: becario.documento };
+  return resultado;
 }
