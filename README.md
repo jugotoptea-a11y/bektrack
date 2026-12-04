@@ -335,14 +335,3 @@ Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en tod
 | **Leandro Mendoza** | [@maruchan38](https://github.com/maruchan38) | **Módulos de CRM de Becarios & Dependencias CUC** | Directorio y ficha individual del becario (`/dashboard/crm`, bitácora de seguimientos), administración de las 70 dependencias CUC (`/dashboard/dependencias`), asignación de becarios y pruebas unitarias de dependencias. |
 | **Jesús Estrada** | [@jestradam211](https://github.com/jestradam211) | **Módulos de Horas Sociales, Staff, Solicitudes & Tareas** | Consultas agregadas sin N+1 y flujo de aprobación de horas (`modules/horas`), convocatorias de eventos (`modules/staff`), solicitudes multijornada (`modules/solicitudes-staff`) y tablero en semáforo (`modules/tareas`). |
 | **Laura Truyol** | [@Laura-Truyol](https://github.com/Laura-Truyol) | **Módulos de Horario/Disponibilidad & Asistencia QR** | Motor de disponibilidad e ingesta CSV/PDF (`modules/horario`), tokens QR firmados con HMAC-SHA256 (`modules/asistencia`), escáner en vivo, exportación `.xlsx` con ExcelJS y pruebas unitarias de firma QR. |
-
----
-
-## 9. Recursos
-
-* [Next.js 15 Documentation](https://nextjs.org/docs)
-* [Prisma ORM Documentation](https://www.prisma.io/docs)
-* [Auth.js v5 Documentation](https://authjs.dev/)
-* [Tailwind CSS Documentation](https://tailwindcss.com/docs)
-* [PM2 Process Manager Documentation](https://pm2.keymetrics.io/docs/usage/quick-start/)
-* [Manual de Identidad Visual — Universidad de la Costa (CUC)](https://www.cuc.edu.co/)
