@@ -1,12 +1,13 @@
 'use server';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
 import { requireModule } from '@/lib/guards';
+
+const CLAVE_INICIAL_DEPENDENCIA = 'dependencia2026';
 
 const perfil = z.object({
     nombre: z.string().trim().min(1),
@@ -24,8 +25,7 @@ export async function guardarDependencia(
     const datos = perfil.safeParse(Object.fromEntries(form));
     if (!datos.success) return 'Revisa el nombre, el responsable y el correo.';
     const { nombre } = datos.data;
-    // Clave inicial aleatoria: se muestra una sola vez al admin y se pide cambiarla al ingresar.
-    const claveInicial = id ? null : randomBytes(6).toString('base64url');
+    const claveInicial = id ? null : CLAVE_INICIAL_DEPENDENCIA;
     try {
         await db.$transaction(async (tx) => {
             const anterior = id ? await tx.dependencia.findUniqueOrThrow({ where: { id } }) : null;
@@ -38,7 +38,7 @@ export async function guardarDependencia(
                     data: {
                         nombre,
                         rol: 'DEPENDENCIA',
-                        passwordHash: await bcrypt.hash(claveInicial ?? randomBytes(12).toString('hex'), 10),
+                        passwordHash: await bcrypt.hash(CLAVE_INICIAL_DEPENDENCIA, 10),
                         debeCambiarClave: true,
                     },
                 });
@@ -54,7 +54,7 @@ export async function guardarDependencia(
     invalidarEstadoUsuarios();
     revalidatePath(ruta);
     return claveInicial
-        ? `Dependencia creada. Clave inicial: ${claveInicial} (cópiala ahora, no se volverá a mostrar).`
+        ? `Dependencia creada. Acceso con el correo registrado y clave inicial: ${claveInicial}.`
         : 'Perfil actualizado.';
 }
 
