@@ -2,7 +2,9 @@ import { PrismaClient, Prisma, type Usuario, type Schedule } from '@prisma/clien
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
-const db = new PrismaClient();
+const db = new PrismaClient({
+  datasourceUrl: process.env.DIRECT_URL || process.env.DATABASE_URL,
+});
 type Tx = Prisma.TransactionClient;
 
 async function guardarUsuario(
@@ -46,27 +48,32 @@ async function main() {
     )
     .finally(() => source.$disconnect());
   if (!students.length) throw new Error('El padrón de origen está vacío.');
+
   const emailCounts = new Map<string, number>();
   for (const s of students) {
     const email = s.correo?.trim().toLowerCase() ?? '';
     emailCounts.set(email, (emailCounts.get(email) ?? 0) + 1);
   }
+
+  // 1. Crear o actualizar cuenta ADMIN
+  const admin = await db.usuario.findFirst({
+    where: { rol: 'ADMIN' },
+    orderBy: [{ activo: 'desc' }, { creadoEn: 'asc' }],
+  });
+  await guardarUsuario(
+    db,
+    admin,
+    'Administrador',
+    adminPassword,
+    'ADMIN',
+    admin?.email ?? null,
+  );
+
+  // 2. Migrar cada estudiante + ficha de becario + horarios de forma idempotente
   let pendientes = 0;
-  await db.$transaction(
-    async (tx) => {
-      const admin = await tx.usuario.findFirst({
-        where: { rol: 'ADMIN' },
-        orderBy: [{ activo: 'desc' }, { creadoEn: 'asc' }],
-      });
-      await guardarUsuario(
-        tx,
-        admin,
-        'Administrador',
-        adminPassword,
-        'ADMIN',
-        admin?.email ?? null,
-      );
-      for (const { schedules, ...s } of students) {
+  for (const { schedules, ...s } of students) {
+    await db.$transaction(
+      async (tx) => {
         await tx.student.upsert({ where: { id: s.id }, create: s, update: s });
         const ficha = await tx.becario.findUnique({
           where: { documento: s.id },
@@ -97,6 +104,7 @@ async function main() {
         );
         const data = {
           programa: s.programa ?? ficha?.programa ?? '',
+          promocion: s.promo ?? ficha?.promocion ?? null,
           telefono: s.contacto ?? ficha?.telefono,
         };
         await tx.becario.upsert({
@@ -121,10 +129,11 @@ async function main() {
             return campos;
           });
         if (nuevos.length) await tx.schedule.createMany({ data: nuevos });
-      }
-    },
-    { isolationLevel: 'Serializable', timeout: 180000 },
-  );
+      },
+      { timeout: 30000 },
+    );
+  }
+
   console.log({
     estudiantes: students.length,
     horarios: students.reduce((n, s) => n + s.schedules.length, 0),
@@ -135,7 +144,7 @@ async function main() {
 
 main()
   .catch((e) => {
-    console.error(e.code ?? e.name, 'No se completó la carga.');
+    console.error(e.code ?? e.name, e.message, 'No se completó la carga.');
     process.exitCode = 1;
   })
   .finally(() => db.$disconnect());
