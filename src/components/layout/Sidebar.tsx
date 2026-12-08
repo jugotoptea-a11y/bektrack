@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {
   LayoutDashboard,
+  BarChart3,
   Users,
   CalendarClock,
   QrCode,
@@ -24,6 +25,7 @@ import { CucLogo } from '@/components/ui/CucLogo';
 import { SidebarShell, NavLink } from './SidebarShell';
 
 const ICONOS_MODULO: Record<Modulo, React.ReactNode> = {
+  dashboardMetricas: <BarChart3 className="h-4 w-4" />,
   crm: <Users className="h-4 w-4" />,
   horario: <CalendarClock className="h-4 w-4" />,
   eventos: <QrCode className="h-4 w-4" />,

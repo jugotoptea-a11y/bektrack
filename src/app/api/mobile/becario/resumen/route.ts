@@ -71,7 +71,7 @@ export async function GET(request: Request) {
     },
     horas: {
       horasRegistro: resumen.horasRegistro,
-      horasStaff: resumen.horasStaff,
+      cantidadStaff: resumen.cantidadStaff,
       horasPendientes: Number(pendientesAgg._sum.horas ?? 0),
       total: resumen.total,
       requeridas: resumen.requeridas,

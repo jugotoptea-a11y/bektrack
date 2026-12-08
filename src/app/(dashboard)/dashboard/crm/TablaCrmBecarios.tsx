@@ -3,17 +3,19 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   Eye,
   Filter,
   GraduationCap,
   RotateCcw,
   Search,
+  X,
 } from 'lucide-react';
 import { SelectorHorasMeta, SelectorPeriodoLectivo } from './CeldaAjustableCrm';
 import { GestionBecario } from './GestionBecario';
+import {
+  FiltroColumnaExcel,
+  type OpcionFiltroColumna,
+} from './FiltroColumnaExcel';
 
 export type FilaBecarioCrm = {
   id: string;
@@ -43,10 +45,24 @@ type ColumnaOrden =
 
 type DireccionOrden = 'asc' | 'desc';
 
-type FiltroProgreso = 'TODOS' | 'CERO' | 'EN_PROGRESO' | 'CUMPLIDA';
-type FiltroEstadoCuenta = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
+function categoriaProgreso(f: FilaBecarioCrm): string {
+  if (f.horasLlevadas <= 0) return 'Sin horas (0 h)';
+  if (f.horasLlevadas >= f.horasRequeridas) return 'Meta cumplida (100%)';
+  return 'En progreso';
+}
 
-const ESTADOS_PERIODO = ['En curso', 'Cumplido', 'Pendiente', 'Exonerado'] as const;
+function contarOpciones(
+  valores: string[],
+  ordenNumerico = false,
+): OpcionFiltroColumna[] {
+  const mapa = new Map<string, number>();
+  for (const v of valores) {
+    mapa.set(v, (mapa.get(v) ?? 0) + 1);
+  }
+  return Array.from(mapa.entries())
+    .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: ordenNumerico }))
+    .map(([value, count]) => ({ value, label: value, count }));
+}
 
 export function TablaCrmBecarios({
   filas,
@@ -56,51 +72,97 @@ export function TablaCrmBecarios({
   busquedaInicial?: string;
 }) {
   const [busqueda, setBusqueda] = useState(busquedaInicial);
-  const [filtroPromocion, setFiltroPromocion] = useState('TODAS');
-  const [filtroPrograma, setFiltroPrograma] = useState('TODOS');
-  const [filtroPeriodo, setFiltroPeriodo] = useState('TODOS');
-  const [filtroCuenta, setFiltroCuenta] = useState<FiltroEstadoCuenta>('TODOS');
-  const [filtroProgreso, setFiltroProgreso] = useState<FiltroProgreso>('TODOS');
+  const [selPromociones, setSelPromociones] = useState<string[]>([]);
+  const [selProgramas, setSelProgramas] = useState<string[]>([]);
+  const [selPeriodos, setSelPeriodos] = useState<string[]>([]);
+  const [selCuentas, setSelCuentas] = useState<string[]>([]);
+  const [selProgresos, setSelProgresos] = useState<string[]>([]);
 
   const [columnaOrden, setColumnaOrden] = useState<ColumnaOrden>('nombre');
   const [direccionOrden, setDireccionOrden] = useState<DireccionOrden>('asc');
 
-  const opcionesPromocion = useMemo(() => {
-    const unicas = Array.from(new Set(filas.map((f) => f.promocion).filter(Boolean)));
-    return unicas.sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
-  }, [filas]);
+  const opcionesPromocion = useMemo(
+    () => contarOpciones(filas.map((f) => f.promocion), true),
+    [filas],
+  );
+  const opcionesPrograma = useMemo(
+    () =>
+      contarOpciones(
+        filas.map((f) => f.programa || 'Sin programa registrado'),
+      ),
+    [filas],
+  );
+  const opcionesPeriodo = useMemo(
+    () => contarOpciones(filas.map((f) => f.servicioPeriodoLectivo)),
+    [filas],
+  );
+  const opcionesCuenta = useMemo(
+    () => contarOpciones(filas.map((f) => (f.activo ? 'Activo' : 'Inactivo'))),
+    [filas],
+  );
+  const opcionesProgreso = useMemo(
+    () => contarOpciones(filas.map(categoriaProgreso)),
+    [filas],
+  );
 
-  const opcionesPrograma = useMemo(() => {
-    const unicos = Array.from(
-      new Set(filas.map((f) => f.programa || 'Sin programa registrado')),
-    );
-    return unicos.sort((a, b) => a.localeCompare(b, 'es'));
-  }, [filas]);
+  const chipsActivos = useMemo(() => {
+    const chips: { clave: string; texto: string; limpiar: () => void }[] = [];
+    if (selPromociones.length > 0) {
+      chips.push({
+        clave: 'promocion',
+        texto: `Promoción: ${selPromociones.join(', ')}`,
+        limpiar: () => setSelPromociones([]),
+      });
+    }
+    if (selCuentas.length > 0) {
+      chips.push({
+        clave: 'cuenta',
+        texto: `Cuenta: ${selCuentas.join(', ')}`,
+        limpiar: () => setSelCuentas([]),
+      });
+    }
+    if (selProgramas.length > 0) {
+      chips.push({
+        clave: 'programa',
+        texto:
+          selProgramas.length <= 2
+            ? `Programa: ${selProgramas.join(', ')}`
+            : `Programas: ${selProgramas.length} seleccionados`,
+        limpiar: () => setSelProgramas([]),
+      });
+    }
+    if (selProgresos.length > 0) {
+      chips.push({
+        clave: 'progreso',
+        texto: `Avance: ${selProgresos.join(', ')}`,
+        limpiar: () => setSelProgresos([]),
+      });
+    }
+    if (selPeriodos.length > 0) {
+      chips.push({
+        clave: 'periodo',
+        texto: `Periodo: ${selPeriodos.join(', ')}`,
+        limpiar: () => setSelPeriodos([]),
+      });
+    }
+    return chips;
+  }, [selPromociones, selCuentas, selProgramas, selProgresos, selPeriodos]);
 
   const hayFiltrosActivos =
-    busqueda.trim() !== '' ||
-    filtroPromocion !== 'TODAS' ||
-    filtroPrograma !== 'TODOS' ||
-    filtroPeriodo !== 'TODOS' ||
-    filtroCuenta !== 'TODOS' ||
-    filtroProgreso !== 'TODOS';
+    busqueda.trim() !== '' || chipsActivos.length > 0;
 
-  function limpiarFiltros() {
+  function limpiarTodo() {
     setBusqueda('');
-    setFiltroPromocion('TODAS');
-    setFiltroPrograma('TODOS');
-    setFiltroPeriodo('TODOS');
-    setFiltroCuenta('TODOS');
-    setFiltroProgreso('TODOS');
+    setSelPromociones([]);
+    setSelProgramas([]);
+    setSelPeriodos([]);
+    setSelCuentas([]);
+    setSelProgresos([]);
   }
 
-  function alternarOrden(col: ColumnaOrden) {
-    if (columnaOrden === col) {
-      setDireccionOrden((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setColumnaOrden(col);
-      setDireccionOrden('asc');
-    }
+  function ordenar(col: ColumnaOrden, dir: DireccionOrden) {
+    setColumnaOrden(col);
+    setDireccionOrden(dir);
   }
 
   const filasFiltradasYOrdenadas = useMemo(() => {
@@ -117,30 +179,27 @@ export function TablaCrmBecarios({
         if (!coincide) return false;
       }
 
-      if (filtroPromocion !== 'TODAS' && f.promocion !== filtroPromocion) {
+      if (selPromociones.length > 0 && !selPromociones.includes(f.promocion)) {
         return false;
       }
-
-      const programaMostrar = f.programa || 'Sin programa registrado';
-      if (filtroPrograma !== 'TODOS' && programaMostrar !== filtroPrograma) {
+      const prog = f.programa || 'Sin programa registrado';
+      if (selProgramas.length > 0 && !selProgramas.includes(prog)) {
         return false;
       }
-
-      if (filtroPeriodo !== 'TODOS' && f.servicioPeriodoLectivo !== filtroPeriodo) {
-        return false;
-      }
-
-      if (filtroCuenta === 'ACTIVOS' && !f.activo) return false;
-      if (filtroCuenta === 'INACTIVOS' && f.activo) return false;
-
-      if (filtroProgreso === 'CERO' && f.horasLlevadas > 0) return false;
       if (
-        filtroProgreso === 'EN_PROGRESO' &&
-        (f.horasLlevadas <= 0 || f.horasLlevadas >= f.horasRequeridas)
+        selPeriodos.length > 0 &&
+        !selPeriodos.includes(f.servicioPeriodoLectivo)
       ) {
         return false;
       }
-      if (filtroProgreso === 'CUMPLIDA' && f.horasLlevadas < f.horasRequeridas) {
+      const estadoCuenta = f.activo ? 'Activo' : 'Inactivo';
+      if (selCuentas.length > 0 && !selCuentas.includes(estadoCuenta)) {
+        return false;
+      }
+      if (
+        selProgresos.length > 0 &&
+        !selProgresos.includes(categoriaProgreso(f))
+      ) {
         return false;
       }
 
@@ -179,216 +238,154 @@ export function TablaCrmBecarios({
   }, [
     filas,
     busqueda,
-    filtroPromocion,
-    filtroPrograma,
-    filtroPeriodo,
-    filtroCuenta,
-    filtroProgreso,
+    selPromociones,
+    selProgramas,
+    selPeriodos,
+    selCuentas,
+    selProgresos,
     columnaOrden,
     direccionOrden,
   ]);
 
-  function IconoOrden({ col }: { col: ColumnaOrden }) {
-    if (columnaOrden !== col) {
-      return <ArrowUpDown className="h-3.5 w-3.5 text-[#A5A5A5]" />;
-    }
-    return direccionOrden === 'asc' ? (
-      <ArrowUp className="h-3.5 w-3.5 text-[#A3161A]" />
-    ) : (
-      <ArrowDown className="h-3.5 w-3.5 text-[#A3161A]" />
-    );
-  }
-
   return (
-    <div className="space-y-4">
-      {/* Barra de búsqueda instantánea y filtros estilo Excel */}
-      <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70 space-y-3">
+    <div className="space-y-3">
+      {/* Barra superior compacta: buscador global + contador + chips de filtros activos */}
+      <div className="rounded-xl bg-white p-3.5 shadow-sm border border-[#CCCCCC]/70 space-y-2.5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="h-4 w-4 text-[#595959] absolute left-3.5 top-3" />
+            <Search className="h-4 w-4 text-[#595959] absolute left-3.5 top-2.5" />
             <input
               type="text"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Filtrar en tiempo real por nombre, correo, documento, programa o promoción..."
+              placeholder="Buscar becario por nombre, correo, documento, programa o promoción..."
               className="w-full rounded-lg border border-[#CCCCCC] pl-10 pr-4 py-2 text-sm focus:border-[#A3161A] focus:outline-none"
             />
           </div>
 
           <div className="flex items-center gap-2 text-xs font-bold text-[#595959]">
-            <Filter className="h-4 w-4 text-[#A3161A]" />
+            <Filter className="h-3.5 w-3.5 text-[#A3161A]" />
             <span>
-              Mostrando <strong className="text-[#262626]">{filasFiltradasYOrdenadas.length}</strong> de{' '}
-              <strong className="text-[#262626]">{filas.length}</strong> becarios
+              Mostrando{' '}
+              <strong className="text-[#262626]">
+                {filasFiltradasYOrdenadas.length}
+              </strong>{' '}
+              de <strong className="text-[#262626]">{filas.length}</strong> becarios
             </span>
           </div>
 
           {hayFiltrosActivos && (
             <button
               type="button"
-              onClick={limpiarFiltros}
+              onClick={limpiarTodo}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#A3161A] px-3 py-1.5 text-xs font-bold text-[#A3161A] hover:bg-[#A3161A] hover:text-white cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>Limpiar filtros</span>
+              <span>Limpiar todo</span>
             </button>
           )}
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-[#595959] mb-1">
-              Promoción
-            </label>
-            <select
-              value={filtroPromocion}
-              onChange={(e) => setFiltroPromocion(e.target.value)}
-              className="w-full rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs focus:border-[#A3161A] focus:outline-none"
-            >
-              <option value="TODAS">Todas las promociones</option>
-              {opcionesPromocion.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+        {chipsActivos.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#CCCCCC]/50">
+            <span className="text-[11px] font-bold text-[#595959] mr-1">
+              Filtros activos:
+            </span>
+            {chipsActivos.map((c) => (
+              <span
+                key={c.clave}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#A3161A]/10 px-2.5 py-0.5 text-xs font-bold text-[#A3161A]"
+              >
+                <span>{c.texto}</span>
+                <button
+                  type="button"
+                  onClick={c.limpiar}
+                  aria-label={`Quitar filtro ${c.clave}`}
+                  className="rounded-full p-0.5 hover:bg-[#A3161A] hover:text-white cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
           </div>
-
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-[#595959] mb-1">
-              Programa
-            </label>
-            <select
-              value={filtroPrograma}
-              onChange={(e) => setFiltroPrograma(e.target.value)}
-              className="w-full rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs focus:border-[#A3161A] focus:outline-none"
-            >
-              <option value="TODOS">Todos los programas</option>
-              {opcionesPrograma.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-[#595959] mb-1">
-              Servicio Social (Periodo)
-            </label>
-            <select
-              value={filtroPeriodo}
-              onChange={(e) => setFiltroPeriodo(e.target.value)}
-              className="w-full rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs focus:border-[#A3161A] focus:outline-none"
-            >
-              <option value="TODOS">Todos los estados</option>
-              {ESTADOS_PERIODO.map((e) => (
-                <option key={e} value={e}>
-                  {e}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-[#595959] mb-1">
-              Avance de Horas
-            </label>
-            <select
-              value={filtroProgreso}
-              onChange={(e) => setFiltroProgreso(e.target.value as FiltroProgreso)}
-              className="w-full rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs focus:border-[#A3161A] focus:outline-none"
-            >
-              <option value="TODOS">Cualquier avance</option>
-              <option value="CERO">Sin horas (0 h)</option>
-              <option value="EN_PROGRESO">En progreso (&gt; 0 h)</option>
-              <option value="CUMPLIDA">Meta cumplida (100%)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-[#595959] mb-1">
-              Estado de Cuenta
-            </label>
-            <select
-              value={filtroCuenta}
-              onChange={(e) => setFiltroCuenta(e.target.value as FiltroEstadoCuenta)}
-              className="w-full rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs focus:border-[#A3161A] focus:outline-none"
-            >
-              <option value="TODOS">Activos e inactivos</option>
-              <option value="ACTIVOS">Solo activos</option>
-              <option value="INACTIVOS">Solo inactivos</option>
-            </select>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Tabla CRM con encabezados ordenables estilo Excel */}
+      {/* Tabla CRM con autofiltros estilo Excel en cada encabezado */}
       <div className="rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#F7F7F7] border-b border-[#CCCCCC]/70 text-xs font-bold uppercase text-[#595959]">
+          <thead className="bg-[#F7F7F7] border-b border-[#CCCCCC]/70">
             <tr>
-              <th className="p-3.5">
-                <button
-                  type="button"
-                  onClick={() => alternarOrden('promocion')}
-                  className="inline-flex items-center gap-1 hover:text-[#A3161A] cursor-pointer uppercase"
-                >
-                  <span>Promoción</span>
-                  <IconoOrden col="promocion" />
-                </button>
+              <th className="p-2.5">
+                <FiltroColumnaExcel
+                  titulo="Promoción"
+                  numerico
+                  ordenActivo={columnaOrden === 'promocion' ? direccionOrden : null}
+                  onOrdenar={(d) => ordenar('promocion', d)}
+                  opciones={opcionesPromocion}
+                  seleccionados={selPromociones}
+                  onAplicarFiltro={setSelPromociones}
+                />
               </th>
-              <th className="p-3.5">
-                <button
-                  type="button"
-                  onClick={() => alternarOrden('documento')}
-                  className="inline-flex items-center gap-1 hover:text-[#A3161A] cursor-pointer uppercase"
-                >
-                  <span>Documento</span>
-                  <IconoOrden col="documento" />
-                </button>
+              <th className="p-2.5">
+                <FiltroColumnaExcel
+                  titulo="Documento"
+                  numerico
+                  ordenActivo={columnaOrden === 'documento' ? direccionOrden : null}
+                  onOrdenar={(d) => ordenar('documento', d)}
+                />
               </th>
-              <th className="p-3.5">
-                <button
-                  type="button"
-                  onClick={() => alternarOrden('nombre')}
-                  className="inline-flex items-center gap-1 hover:text-[#A3161A] cursor-pointer uppercase"
-                >
-                  <span>Becario</span>
-                  <IconoOrden col="nombre" />
-                </button>
+              <th className="p-2.5">
+                <FiltroColumnaExcel
+                  titulo="Becario"
+                  ordenActivo={columnaOrden === 'nombre' ? direccionOrden : null}
+                  onOrdenar={(d) => ordenar('nombre', d)}
+                  opciones={opcionesCuenta}
+                  seleccionados={selCuentas}
+                  onAplicarFiltro={setSelCuentas}
+                />
               </th>
-              <th className="p-3.5">
-                <button
-                  type="button"
-                  onClick={() => alternarOrden('programa')}
-                  className="inline-flex items-center gap-1 hover:text-[#A3161A] cursor-pointer uppercase"
-                >
-                  <span>Programa</span>
-                  <IconoOrden col="programa" />
-                </button>
+              <th className="p-2.5">
+                <FiltroColumnaExcel
+                  titulo="Programa"
+                  ordenActivo={columnaOrden === 'programa' ? direccionOrden : null}
+                  onOrdenar={(d) => ordenar('programa', d)}
+                  opciones={opcionesPrograma}
+                  seleccionados={selProgramas}
+                  onAplicarFiltro={setSelProgramas}
+                />
               </th>
-              <th className="p-3.5">
-                <button
-                  type="button"
-                  onClick={() => alternarOrden('horasLlevadas')}
-                  className="inline-flex items-center gap-1 hover:text-[#A3161A] cursor-pointer uppercase"
-                >
-                  <span>Horas de Servicio Social</span>
-                  <IconoOrden col="horasLlevadas" />
-                </button>
+              <th className="p-2.5">
+                <FiltroColumnaExcel
+                  titulo="Horas de Servicio Social"
+                  numerico
+                  ordenActivo={
+                    columnaOrden === 'horasLlevadas' ? direccionOrden : null
+                  }
+                  onOrdenar={(d) => ordenar('horasLlevadas', d)}
+                  opciones={opcionesProgreso}
+                  seleccionados={selProgresos}
+                  onAplicarFiltro={setSelProgresos}
+                />
               </th>
-              <th className="p-3.5">
-                <button
-                  type="button"
-                  onClick={() => alternarOrden('servicioPeriodoLectivo')}
-                  className="inline-flex items-center gap-1 hover:text-[#A3161A] cursor-pointer uppercase"
-                >
-                  <span>Servicio Social del Periodo Lectivo</span>
-                  <IconoOrden col="servicioPeriodoLectivo" />
-                </button>
+              <th className="p-2.5">
+                <FiltroColumnaExcel
+                  titulo="Periodo Lectivo"
+                  ordenActivo={
+                    columnaOrden === 'servicioPeriodoLectivo'
+                      ? direccionOrden
+                      : null
+                  }
+                  onOrdenar={(d) => ordenar('servicioPeriodoLectivo', d)}
+                  opciones={opcionesPeriodo}
+                  seleccionados={selPeriodos}
+                  onAplicarFiltro={setSelPeriodos}
+                  alinearDerecha
+                />
               </th>
-              <th className="p-3.5 text-right">Acciones</th>
+              <th className="p-2.5 text-right text-xs font-bold uppercase text-[#595959]">
+                Acciones
+              </th>
             </tr>
           </thead>
           <tbody>

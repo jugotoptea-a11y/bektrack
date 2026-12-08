@@ -297,10 +297,13 @@ export async function guardarEvaluacionesJornada(
       mensaje: 'Solo se pueden evaluar becarios en solicitudes aprobadas.',
     };
   }
-  if (
-    usuario.rol !== 'ADMIN' &&
-    solicitud.dependencia.usuarioId !== usuario.id
-  ) {
+  if (usuario.rol !== 'DEPENDENCIA') {
+    return {
+      ok: false,
+      mensaje: 'Solo la dependencia solicitante puede calificar el desempeño del Staff.',
+    };
+  }
+  if (solicitud.dependencia.usuarioId !== usuario.id) {
     return {
       ok: false,
       mensaje: 'No tienes permisos para evaluar esta solicitud.',

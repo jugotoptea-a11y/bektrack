@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { Star, CheckCircle2 } from 'lucide-react';
+import { useMemo, useState, useTransition } from 'react';
+import { AlertCircle, CheckCircle2, Save, Star } from 'lucide-react';
 import { guardarEvaluacionesJornada } from '@/modules/solicitudes-staff/actions';
 import type { BecarioDisponibleDTO } from '@/modules/solicitudes-staff/queries';
 
@@ -13,30 +13,59 @@ type Props = {
 
 const ESCALA = [1, 2, 3, 4, 5] as const;
 
+type MapaValoraciones = Record<
+  string,
+  { calificacion: number | null; observacion: string }
+>;
+
+function mapaInicial(asignados: BecarioDisponibleDTO[]): MapaValoraciones {
+  return Object.fromEntries(
+    asignados.map((b) => [
+      b.id,
+      {
+        calificacion: b.calificacion ?? null,
+        observacion: b.observacion ?? '',
+      },
+    ]),
+  );
+}
+
 export function TablaEvaluacionStaff({
   solicitudId,
   jornadaId,
   asignados,
 }: Props) {
-  const [valores, setValores] = useState<
-    Record<string, { calificacion: number | null; observacion: string }>
-  >(() =>
-    Object.fromEntries(
-      asignados.map((b) => [
-        b.id,
-        {
-          calificacion: b.calificacion ?? null,
-          observacion: b.observacion ?? '',
-        },
-      ]),
-    ),
+  const [guardados, setGuardados] = useState<MapaValoraciones>(() =>
+    mapaInicial(asignados),
+  );
+  const [valores, setValores] = useState<MapaValoraciones>(() =>
+    mapaInicial(asignados),
   );
   const [feedback, setFeedback] = useState<{ ok: boolean; texto: string } | null>(
     null,
   );
   const [pendiente, iniciarTransicion] = useTransition();
 
+  const hayCambios = useMemo(() => {
+    return asignados.some((b) => {
+      const a = valores[b.id];
+      const g = guardados[b.id];
+      return (
+        (a?.calificacion ?? null) !== (g?.calificacion ?? null) ||
+        (a?.observacion ?? '').trim() !== (g?.observacion ?? '').trim()
+      );
+    });
+  }, [asignados, valores, guardados]);
+
+  const totalCalificados = useMemo(
+    () =>
+      asignados.filter((b) => typeof valores[b.id]?.calificacion === 'number')
+        .length,
+    [asignados, valores],
+  );
+
   function setCalificacion(becarioId: string, nota: number) {
+    setFeedback(null);
     setValores((prev) => ({
       ...prev,
       [becarioId]: {
@@ -47,6 +76,7 @@ export function TablaEvaluacionStaff({
   }
 
   function setObservacion(becarioId: string, observacion: string) {
+    setFeedback(null);
     setValores((prev) => ({
       ...prev,
       [becarioId]: {
@@ -65,7 +95,9 @@ export function TablaEvaluacionStaff({
         observacion: valores[b.id]?.observacion ?? '',
       }))
       .filter(
-        (e): e is { becarioId: string; calificacion: number; observacion: string } =>
+        (
+          e,
+        ): e is { becarioId: string; calificacion: number; observacion: string } =>
           typeof e.calificacion === 'number',
       );
 
@@ -84,25 +116,38 @@ export function TablaEvaluacionStaff({
         evaluaciones,
       });
       setFeedback({ ok: res.ok, texto: res.mensaje });
+      if (res.ok) {
+        setGuardados(
+          Object.fromEntries(
+            asignados.map((b) => [
+              b.id,
+              {
+                calificacion: valores[b.id]?.calificacion ?? null,
+                observacion: (valores[b.id]?.observacion ?? '').trim(),
+              },
+            ]),
+          ),
+        );
+      }
     });
   }
 
   return (
-    <div className="mt-3 border-t border-[#078930]/20 pt-3 space-y-2.5">
+    <div className="mt-3 border-t border-[#078930]/20 pt-3 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-bold text-[#262626] flex items-center gap-1.5">
-          <Star className="h-3.5 w-3.5 text-[#C9A227]" />
-          <span>Valoración de desempeño (1 a 5)</span>
+          <Star className="h-4 w-4 text-[#C9A227]" />
+          <span>
+            Valoración de desempeño (1 a 5) · {totalCalificados}/{asignados.length}{' '}
+            calificado(s)
+          </span>
         </p>
-        <button
-          type="button"
-          disabled={pendiente}
-          onClick={onGuardar}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#078930] px-3 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
-        >
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>{pendiente ? 'Guardando...' : 'Guardar valoraciones'}</span>
-        </button>
+        {hayCambios && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#FCD116]/35 border border-[#C9A227]/60 px-2.5 py-0.5 text-[11px] font-extrabold text-[#7A5E00]">
+            <AlertCircle className="h-3.5 w-3.5" />
+            Cambios sin guardar
+          </span>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-lg bg-white border border-[#CCCCCC]/70">
@@ -161,15 +206,55 @@ export function TablaEvaluacionStaff({
         </table>
       </div>
 
-      {feedback && (
-        <p
-          className={`text-xs font-bold ${
-            feedback.ok ? 'text-[#078930]' : 'text-[#A3161A]'
+      {/* Pie destacado para confirmar el guardado de las valoraciones */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${
+          hayCambios
+            ? 'border-[#078930] bg-[#078930]/10'
+            : 'border-[#CCCCCC]/70 bg-white'
+        }`}
+      >
+        <div className="text-xs">
+          {hayCambios ? (
+            <p className="font-bold text-[#078930]">
+              Paso final: presiona el botón para guardar las valoraciones de esta jornada.
+            </p>
+          ) : feedback ? (
+            <p
+              className={`font-bold flex items-center gap-1.5 ${
+                feedback.ok ? 'text-[#078930]' : 'text-[#A3161A]'
+              }`}
+            >
+              {feedback.ok && <CheckCircle2 className="h-4 w-4" />}
+              <span>{feedback.texto}</span>
+            </p>
+          ) : (
+            <p className="text-[#595959]">
+              Selecciona una nota del 1 al 5 para cada becario y luego guarda tus cambios.
+            </p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          disabled={pendiente || (!hayCambios && totalCalificados === 0)}
+          onClick={onGuardar}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-extrabold transition-all cursor-pointer disabled:opacity-50 ${
+            hayCambios
+              ? 'bg-[#078930] text-white shadow-md ring-2 ring-[#078930]/35 hover:opacity-95'
+              : 'bg-[#262626] text-white hover:bg-black'
           }`}
         >
-          {feedback.texto}
-        </p>
-      )}
+          <Save className="h-4 w-4" />
+          <span>
+            {pendiente
+              ? 'Guardando valoraciones...'
+              : hayCambios
+                ? 'Confirmar y Guardar valoraciones'
+                : 'Guardar valoraciones'}
+          </span>
+        </button>
+      </div>
     </div>
   );
 }

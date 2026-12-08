@@ -2,35 +2,38 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, X } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 
 /**
- * En pantallas grandes el menú queda fijo a la izquierda.
+ * En pantallas grandes el menú queda fijo a la izquierda y puede ocultarse con un botón.
  * En el celular se oculta y se abre como cajón con el botón de menú.
  */
 export function SidebarShell({ children }: { children: React.ReactNode }) {
-  const [abierto, setAbierto] = useState(false);
+  const [abiertoMovil, setAbiertoMovil] = useState(false);
+  const [ocultoDesktop, setOcultoDesktop] = useState(false);
   const pathname = usePathname();
 
   useEffect(() => {
-    setAbierto(false); // cerrar al navegar
+    setAbiertoMovil(false); // cerrar cajón móvil al navegar
   }, [pathname]);
 
   useEffect(() => {
-    if (!abierto) return;
-    const alTeclear = (e: KeyboardEvent) => e.key === 'Escape' && setAbierto(false);
+    if (!abiertoMovil) return;
+    const alTeclear = (e: KeyboardEvent) =>
+      e.key === 'Escape' && setAbiertoMovil(false);
     window.addEventListener('keydown', alTeclear);
     return () => window.removeEventListener('keydown', alTeclear);
-  }, [abierto]);
+  }, [abiertoMovil]);
 
   return (
     <>
+      {/* Cabecera móvil */}
       <header className="lg:hidden fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between bg-[#A3161A] px-4 text-white shadow">
         <button
           type="button"
-          onClick={() => setAbierto(true)}
+          onClick={() => setAbiertoMovil(true)}
           aria-label="Abrir menú"
-          aria-expanded={abierto}
+          aria-expanded={abiertoMovil}
           className="rounded-lg p-2 hover:bg-[#7A1013] cursor-pointer"
         >
           <Menu className="h-5 w-5" />
@@ -41,27 +44,60 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
         <span className="w-9" />
       </header>
 
-      {abierto && (
+      {/* Botón flotante para reabrir la barra lateral en escritorio cuando está oculta */}
+      {ocultoDesktop && (
+        <button
+          type="button"
+          onClick={() => setOcultoDesktop(false)}
+          title="Mostrar menú lateral"
+          aria-label="Mostrar menú lateral"
+          className="hidden lg:inline-flex fixed left-4 top-4 z-40 items-center gap-1.5 rounded-xl bg-[#A3161A] px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-[#7A1013] transition-colors cursor-pointer"
+        >
+          <PanelLeftOpen className="h-4 w-4" />
+          <span>Menú</span>
+        </button>
+      )}
+
+      {abiertoMovil && (
         <div
           className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-          onClick={() => setAbierto(false)}
+          onClick={() => setAbiertoMovil(false)}
           aria-hidden
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:shrink-0 ${
-          abierto ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ${
+          abiertoMovil ? 'translate-x-0' : '-translate-x-full'
+        } ${
+          ocultoDesktop
+            ? 'lg:w-0 lg:-translate-x-full lg:overflow-hidden'
+            : 'lg:w-72 lg:translate-x-0'
         }`}
       >
+        {/* Cerrar en móvil */}
         <button
           type="button"
-          onClick={() => setAbierto(false)}
+          onClick={() => setAbiertoMovil(false)}
           aria-label="Cerrar menú"
           className="lg:hidden absolute right-3 top-3 z-10 rounded-lg p-1.5 text-white hover:bg-[#7A1013] cursor-pointer"
         >
           <X className="h-5 w-5" />
         </button>
+
+        {/* Ocultar en escritorio */}
+        {!ocultoDesktop && (
+          <button
+            type="button"
+            onClick={() => setOcultoDesktop(true)}
+            title="Ocultar menú lateral"
+            aria-label="Ocultar menú lateral"
+            className="hidden lg:inline-flex absolute right-3 top-3 z-10 items-center justify-center rounded-lg p-1.5 text-white/80 hover:bg-white/15 hover:text-white transition-colors cursor-pointer"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        )}
+
         {children}
       </aside>
     </>
@@ -79,14 +115,18 @@ export function NavLink({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const activo = exacto ? pathname === href : pathname === href || pathname.startsWith(href + '/');
+  const activo = exacto
+    ? pathname === href
+    : pathname === href || pathname.startsWith(href + '/');
   return (
     <Link
       href={href}
       prefetch={false}
       aria-current={activo ? 'page' : undefined}
       className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-        activo ? 'bg-white text-[#A3161A] shadow-sm' : 'text-white/95 hover:bg-[#7A1013]'
+        activo
+          ? 'bg-white text-[#A3161A] shadow-sm'
+          : 'text-white/95 hover:bg-[#7A1013]'
       }`}
     >
       {children}

@@ -168,7 +168,8 @@ export default async function FichaBecario({
             </div>
             <BarraProgreso porcentaje={resumen.porcentaje} />
             <p className="mt-2 text-xs text-[#595959]">
-              Dependencias: {resumen.horasRegistro} h · Staff: {resumen.horasStaff} h
+              Servicio social: <strong>{resumen.horasRegistro} h</strong> · Apoyos Staff:{' '}
+              <strong>{resumen.cantidadStaff}</strong>
             </p>
           </div>
           <div className="pt-2 border-t border-[#CCCCCC]/60 flex flex-wrap items-center justify-between gap-2 text-xs">

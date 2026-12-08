@@ -7,6 +7,7 @@ export const ETIQUETA_ROL: Record<Rol, string> = {
 };
 
 export const MODULOS = {
+  dashboardMetricas: { nombre: 'Dashboard', ruta: '/dashboard/metricas' },
   crm: { nombre: 'CRM', ruta: '/dashboard/crm' },
   horario: { nombre: 'Horario y Disponibilidad', ruta: '/dashboard/horario' },
   eventos: { nombre: 'Reuniones, Eventos y QR', ruta: '/dashboard/eventos' },
@@ -22,6 +23,7 @@ export type Modulo = keyof typeof MODULOS;
 
 export const PERMISOS: Record<Rol, Modulo[]> = {
   ADMIN: [
+    'dashboardMetricas',
     'crm',
     'horario',
     'eventos',
