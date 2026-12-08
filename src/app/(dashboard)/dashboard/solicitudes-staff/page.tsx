@@ -101,7 +101,7 @@ export default async function SolicitudesStaffPage() {
 
               {sol.observacionAdmin && (
                 <p className="mt-2 rounded-lg bg-[#F7F7F7] px-3 py-2 text-xs text-[#262626] border-l-4 border-l-[#A3161A]">
-                  <strong>Observación Admin:</strong> {sol.observacionAdmin}
+                  <strong>Observación Directiva OP-A:</strong> {sol.observacionAdmin}
                 </p>
               )}
 

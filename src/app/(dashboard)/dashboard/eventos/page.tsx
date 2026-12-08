@@ -17,8 +17,6 @@ import {
 } from '@/modules/asistencia/resumen';
 import { MiQr } from '@/modules/asistencia/components/MiQr';
 import { BotonEliminar } from '@/modules/asistencia/components/BotonEliminar';
-import { solicitudesAsignadasBecario } from '@/modules/solicitudes-staff/becario';
-import { MisSolicitudesStaff } from '@/app/(dashboard)/dashboard/staff/MisSolicitudesStaff';
 import { FormEvento } from './FormEvento';
 
 export const dynamic = 'force-dynamic';
@@ -33,49 +31,37 @@ export default async function EventosPage() {
   const usuario = await requireModule('eventos');
 
   if (usuario.rol === 'BECARIO') {
-    const [becario, historial, solicitudesStaff] = await Promise.all([
+    const [becario, historial] = await Promise.all([
       db.becario.findUnique({
         where: { usuarioId: usuario.id },
-        select: {
-          id: true,
-          documento: true,
-          asignaciones: {
-            orderBy: { evento: { fecha: 'desc' } },
-            select: {
-              id: true,
-              funcion: true,
-              horas: true,
-              evento: {
-                select: {
-                  id: true,
-                  nombre: true,
-                  fecha: true,
-                  horaInicio: true,
-                  lugar: true,
-                },
-              },
-            },
-          },
-        },
+        select: { id: true, documento: true },
       }),
       historialBecario(usuario.id),
-      solicitudesAsignadasBecario(usuario.id),
     ]);
 
     return (
       <section className="space-y-8">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-            <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
-            <span>Eventos y Asistencia QR</span>
-          </h1>
-          <p className="mt-1 text-sm text-[#595959]">
-            Muestra tu código QR para registrar asistencia en eventos y consulta tus
-            asignaciones de Staff aprobadas.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+              <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
+              <span>Reuniones, Eventos y QR</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#595959]">
+              Muestra tu código QR para registrar asistencia en reuniones y eventos
+              institucionales.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/apoyos-staff"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#A3161A] bg-white px-3.5 py-2 text-xs font-bold text-[#A3161A] hover:bg-[#A3161A] hover:text-white transition-colors"
+          >
+            <CalendarCheck2 className="h-4 w-4" />
+            <span>Ver mis Apoyos Staff</span>
+          </Link>
         </div>
 
-        {/* Sección 1: Mi QR de Asistencia e Historial de Eventos */}
+        {/* Mi QR de Asistencia e Historial de Eventos */}
         <div className="grid gap-6 lg:grid-cols-5">
           <div className="lg:col-span-2">
             {becario ? (
@@ -137,36 +123,6 @@ export default async function EventosPage() {
             </div>
           </div>
         </div>
-
-        {/* Sección 2: Mis Asignaciones de Staff */}
-        <div className="space-y-4">
-          <MisSolicitudesStaff solicitudes={solicitudesStaff} />
-
-          {becario && becario.asignaciones.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="text-lg font-bold text-[#262626]">
-                Eventos institucionales con Staff asignado ({becario.asignaciones.length})
-              </h2>
-              <div className="grid gap-3 md:grid-cols-2">
-                {becario.asignaciones.map((a) => (
-                  <div
-                    key={a.id}
-                    className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70"
-                  >
-                    <p className="font-bold text-[#262626]">{a.evento.nombre}</p>
-                    <p className="text-xs text-[#595959]">
-                      {formatoFecha(a.evento.fecha)}
-                      {a.evento.lugar ? ` · ${a.evento.lugar}` : ''}
-                    </p>
-                    <p className="mt-1 text-xs font-semibold text-[#A3161A]">
-                      Función: {a.funcion} · {Number(a.horas)} h
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
       </section>
     );
   }
@@ -184,7 +140,7 @@ export default async function EventosPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
           <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
-          <span>Eventos y Asistencia QR</span>
+          <span>Reuniones, Eventos y QR</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
           Cada evento creado habilita automáticamente su espacio de escaneo QR (INICIO /

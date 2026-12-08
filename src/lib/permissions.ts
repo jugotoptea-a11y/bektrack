@@ -1,9 +1,16 @@
 export type Rol = 'ADMIN' | 'BECARIO' | 'DEPENDENCIA';
 
+export const ETIQUETA_ROL: Record<Rol, string> = {
+  ADMIN: 'Directiva OP-A',
+  BECARIO: 'Becario',
+  DEPENDENCIA: 'Dependencia',
+};
+
 export const MODULOS = {
   crm: { nombre: 'CRM', ruta: '/dashboard/crm' },
   horario: { nombre: 'Horario y Disponibilidad', ruta: '/dashboard/horario' },
-  eventos: { nombre: 'Eventos', ruta: '/dashboard/eventos' },
+  eventos: { nombre: 'Reuniones, Eventos y QR', ruta: '/dashboard/eventos' },
+  apoyosStaff: { nombre: 'Apoyos Staff', ruta: '/dashboard/apoyos-staff' },
   conteoHoras: { nombre: 'Conteo de horas', ruta: '/dashboard/conteo-horas' },
   registroHoras: { nombre: 'Registro de horas', ruta: '/dashboard/registro-horas' },
   dependencias: { nombre: 'Dependencias activas', ruta: '/dashboard/dependencias' },
@@ -13,11 +20,18 @@ export const MODULOS = {
 
 export type Modulo = keyof typeof MODULOS;
 
-const TODOS = Object.keys(MODULOS) as Modulo[];
-
 export const PERMISOS: Record<Rol, Modulo[]> = {
-  ADMIN: TODOS,
-  BECARIO: ['conteoHoras', 'eventos'],
+  ADMIN: [
+    'crm',
+    'horario',
+    'eventos',
+    'conteoHoras',
+    'registroHoras',
+    'dependencias',
+    'solicitudesStaff',
+    'tareas',
+  ],
+  BECARIO: ['conteoHoras', 'eventos', 'apoyosStaff'],
   DEPENDENCIA: ['registroHoras', 'solicitudesStaff'],
 };
 
