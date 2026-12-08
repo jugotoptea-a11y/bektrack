@@ -72,14 +72,50 @@ export async function cambiarClave(id: string | null, _prev: string | undefined,
     return 'Contraseña actualizada en ' + result.count + ' perfil(es).';
 }
 
-export async function alternarActiva(id: string, activa: boolean) {
+export async function alternarActiva(
+    id: string,
+    activa: boolean,
+    motivo?: string,
+): Promise<{ ok: boolean; mensaje?: string }> {
     await requireModule('dependencias');
-    await db.dependencia.updateMany({
-        where: { id, usuarioId: { not: null } },
-        data: { activa: !activa },
+    const desactivar = activa;
+    const motivoLimpio = motivo?.trim() ?? '';
+    if (desactivar && motivoLimpio.length < 3) {
+        return {
+            ok: false,
+            mensaje: 'Explica el motivo de la desactivación (mínimo 3 caracteres).',
+        };
+    }
+
+    await db.$transaction(async (tx) => {
+        const dep = await tx.dependencia.findFirst({
+            where: { id, usuarioId: { not: null } },
+            select: { id: true, usuarioId: true },
+        });
+        if (!dep || !dep.usuarioId) return;
+
+        await tx.dependencia.update({
+            where: { id: dep.id },
+            data: { activa: !activa },
+        });
+        await tx.usuario.update({
+            where: { id: dep.usuarioId },
+            data: desactivar
+                ? {
+                      activo: false,
+                      motivoDesactivacion: motivoLimpio,
+                      desactivadoEn: new Date(),
+                  }
+                : {
+                      activo: true,
+                      motivoDesactivacion: null,
+                      desactivadoEn: null,
+                  },
+        });
     });
     invalidarEstadoUsuarios();
     revalidatePath(ruta);
+    return { ok: true };
 }
 
 export async function eliminarPerfil(id: string) {

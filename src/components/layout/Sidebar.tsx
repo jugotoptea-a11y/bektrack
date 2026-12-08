@@ -20,11 +20,10 @@ import { SidebarShell, NavLink } from './SidebarShell';
 const ICONOS_MODULO: Record<Modulo, React.ReactNode> = {
   crm: <Users className="h-4 w-4" />,
   horario: <CalendarClock className="h-4 w-4" />,
-  asistencia: <QrCode className="h-4 w-4" />,
+  eventos: <QrCode className="h-4 w-4" />,
   conteoHoras: <Clock className="h-4 w-4" />,
   registroHoras: <FilePlus2 className="h-4 w-4" />,
   dependencias: <Building2 className="h-4 w-4" />,
-  staff: <CalendarCheck2 className="h-4 w-4" />,
   solicitudesStaff: <CalendarCheck2 className="h-4 w-4" />,
   tareas: <ListTodo className="h-4 w-4" />,
 };

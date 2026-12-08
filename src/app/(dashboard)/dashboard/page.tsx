@@ -15,25 +15,23 @@ import { MODULOS, PERMISOS, type Modulo } from '@/lib/permissions';
 import { CucLogo } from '@/components/ui/CucLogo';
 
 const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
-  crm: 'Ficha académica del becario, buscador por documento y bitácora de seguimientos estilo Atomic CRM.',
-  horario: 'Consulta de horario académico y bloques de disponibilidad (módulo existente pendiente de integración).',
-  asistencia: 'Reuniones con registro de entrada y salida por código QR firmado y reporte en Excel.',
+  crm: 'Ficha académica del becario, buscador por documento, gestión integral y bitácora de seguimientos.',
+  horario: 'Consulta de horario académico y bloques de disponibilidad de becarios.',
+  eventos: 'Creación de eventos institucionales con control de asistencia por QR firmado, reportes en Excel y asignaciones Staff.',
   conteoHoras: 'Progreso acumulado de horas sociales aprobadas más horas de Staff en eventos.',
-  registroHoras: 'Reporte de horas realizadas en dependencias por documento del becario y flujo de aprobación.',
+  registroHoras: 'Reporte de horas realizadas en dependencias seleccionando el becario y flujo de aprobación.',
   dependencias: 'Gestión de unidades académicas y administrativas habilitadas en la CUC.',
-  staff: 'Convocatorias, control de cupos y asignación de becarios a eventos institucionales.',
-  solicitudesStaff: 'Solicitud de apoyo de becarios por fecha y franja horaria con asignación desde Disponibilidad.',
-  tareas: 'Tablero de compromisos con cálculo automático de semáforo por fecha límite.',
+  solicitudesStaff: 'Solicitud de apoyo de becarios por jornada con asignación desde Disponibilidad y valoración 1–5.',
+  tareas: 'To-Do List interno con alerta visual de semáforo progresivo por fecha y hora límite.',
 };
 
 const ICONOS_TARJETA: Record<Modulo, React.ReactNode> = {
   crm: <Users className="h-6 w-6 text-[#A3161A]" />,
   horario: <CalendarClock className="h-6 w-6 text-[#595959]" />,
-  asistencia: <QrCode className="h-6 w-6 text-[#595959]" />,
+  eventos: <QrCode className="h-6 w-6 text-[#A3161A]" />,
   conteoHoras: <Clock className="h-6 w-6 text-[#078930]" />,
   registroHoras: <FilePlus2 className="h-6 w-6 text-[#C9A227]" />,
   dependencias: <Building2 className="h-6 w-6 text-[#A3161A]" />,
-  staff: <CalendarCheck2 className="h-6 w-6 text-[#078930]" />,
   solicitudesStaff: <CalendarCheck2 className="h-6 w-6 text-[#A3161A]" />,
   tareas: <ListTodo className="h-6 w-6 text-[#A3161A]" />,
 };

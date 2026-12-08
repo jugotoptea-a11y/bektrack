@@ -9,6 +9,7 @@ import {
 /**
  * Registra el escaneo QR (INICIO / FIN) desde la cámara nativa de Expo.
  * Exclusivo para rol ADMIN, reutilizando la misma lógica de negocio de la web.
+ * Acepta `eventoId` (preferido) o `reunionId` por compatibilidad.
  */
 export async function POST(request: Request) {
   const authResult = await requireMobileUser(request);
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
 
   const resultado = await procesarEscaneoQr(parsed.data);
   if (resultado.estado === 'ok') {
-    revalidatePath(`/dashboard/asistencia/${parsed.data.reunionId}`);
+    revalidatePath(`/dashboard/eventos/${parsed.data.eventoId}`);
     return NextResponse.json(resultado, { status: 201 });
   }
   if (resultado.estado === 'duplicado') {

@@ -8,55 +8,75 @@ export default async function RegistroHorasPage() {
   const usuario = await requireModule('registroHoras');
   const esAdmin = usuario.rol === 'ADMIN';
 
-  const [registros, dependencias, asignacionesDep] = await Promise.all([
-    db.registroHoras.findMany({
-      where: esAdmin ? {} : { dependencia: { usuarioId: usuario.id } },
-      select: {
-        id: true,
-        fecha: true,
-        horas: true,
-        actividad: true,
-        estado: true,
-        becario: {
-          select: {
-            documento: true,
-            usuario: { select: { nombre: true } },
-          },
-        },
-        dependencia: { select: { nombre: true } },
-      },
-      orderBy: { creadoEn: 'desc' },
-    }),
-    esAdmin
-      ? db.dependencia.findMany({
-          where: { activa: true },
-          orderBy: { nombre: 'asc' },
-        })
-      : Promise.resolve(undefined),
-    !esAdmin
-      ? db.asignacionDependencia.findMany({
-          where: { dependencia: { usuarioId: usuario.id, activa: true } },
-          select: {
-            becario: {
-              select: {
-                id: true,
-                documento: true,
-                programa: true,
-                usuario: { select: { nombre: true } },
-              },
+  const [registros, dependencias, asignacionesDep, becariosActivos] =
+    await Promise.all([
+      db.registroHoras.findMany({
+        where: esAdmin ? {} : { dependencia: { usuarioId: usuario.id } },
+        select: {
+          id: true,
+          fecha: true,
+          horas: true,
+          actividad: true,
+          estado: true,
+          becario: {
+            select: {
+              documento: true,
+              usuario: { select: { nombre: true } },
             },
           },
-          orderBy: { becario: { usuario: { nombre: 'asc' } } },
-        })
-      : Promise.resolve(undefined),
-  ]);
+          dependencia: { select: { nombre: true } },
+        },
+        orderBy: { creadoEn: 'desc' },
+      }),
+      esAdmin
+        ? db.dependencia.findMany({
+            where: { activa: true },
+            orderBy: { nombre: 'asc' },
+          })
+        : Promise.resolve(undefined),
+      !esAdmin
+        ? db.asignacionDependencia.findMany({
+            where: { dependencia: { usuarioId: usuario.id, activa: true } },
+            select: {
+              becario: {
+                select: {
+                  id: true,
+                  documento: true,
+                  programa: true,
+                  usuario: { select: { nombre: true } },
+                },
+              },
+            },
+            orderBy: { becario: { usuario: { nombre: 'asc' } } },
+          })
+        : Promise.resolve(undefined),
+      esAdmin
+        ? db.becario.findMany({
+            where: { usuario: { activo: true } },
+            select: {
+              id: true,
+              documento: true,
+              programa: true,
+              usuario: { select: { nombre: true } },
+            },
+            orderBy: { usuario: { nombre: 'asc' } },
+          })
+        : Promise.resolve(undefined),
+    ]);
 
-  const becariosAsignados = asignacionesDep?.map((a) => ({
-    id: a.becario.id,
-    documento: a.becario.documento,
-    nombre: a.becario.usuario.nombre,
-    programa: a.becario.programa,
-  }));
+  const becariosSeleccionables = esAdmin
+    ? (becariosActivos ?? []).map((b) => ({
+        id: b.id,
+        documento: b.documento,
+        nombre: b.usuario.nombre,
+        programa: b.programa,
+      }))
+    : (asignacionesDep ?? []).map((a) => ({
+        id: a.becario.id,
+        documento: a.becario.documento,
+        nombre: a.becario.usuario.nombre,
+        programa: a.becario.programa,
+      }));
 
   return (
     <section className="space-y-6">
@@ -66,14 +86,15 @@ export default async function RegistroHorasPage() {
           <span>Registro de horas sociales</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
-          La dependencia registra horas a un becario por su documento; el registro queda
-          PENDIENTE hasta que el admin lo aprueba.
+          Selecciona el becario desde el menú desplegable para registrar sus horas; el
+          registro queda PENDIENTE hasta que el admin lo aprueba.
         </p>
       </div>
 
       <FormRegistro
         dependencias={dependencias}
-        becariosAsignados={becariosAsignados}
+        becarios={becariosSeleccionables}
+        esAdmin={esAdmin}
       />
 
       <div className="rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70 overflow-x-auto">

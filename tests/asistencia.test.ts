@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { firmarToken, verificarToken, VIGENCIA_TOKEN_MS } from '@/modules/asistencia/token';
 import { contarAsistencia, estadoAsistencia, horasEntre } from '@/modules/asistencia/resumen';
+import { EscaneoSchema } from '@/modules/asistencia/procesar-escaneo';
 
 const CLAVE = 'clave-de-prueba';
 
@@ -53,5 +54,29 @@ describe('resumen de asistencia', () => {
     expect(horasEntre(inicio, new Date('2026-11-25T15:40:00Z'))).toBe(1.5);
     expect(horasEntre(inicio, undefined)).toBeNull();
     expect(horasEntre(inicio, new Date('2026-11-25T13:00:00Z'))).toBeNull();
+  });
+
+  it('acepta eventoId y mantiene compatibilidad con reunionId en EscaneoSchema', () => {
+    const porEvento = EscaneoSchema.safeParse({
+      eventoId: 'ev_123',
+      token: 'tok.123.sig',
+      tipo: 'INICIO',
+    });
+    expect(porEvento.success).toBe(true);
+    if (porEvento.success) expect(porEvento.data.eventoId).toBe('ev_123');
+
+    const porReunion = EscaneoSchema.safeParse({
+      reunionId: 'ev_legacy',
+      token: 'tok.123.sig',
+      tipo: 'FIN',
+    });
+    expect(porReunion.success).toBe(true);
+    if (porReunion.success) expect(porReunion.data.eventoId).toBe('ev_legacy');
+
+    const sinId = EscaneoSchema.safeParse({
+      token: 'tok.123.sig',
+      tipo: 'INICIO',
+    });
+    expect(sinId.success).toBe(false);
   });
 });

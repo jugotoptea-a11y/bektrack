@@ -7,7 +7,7 @@ type Entrada = RespuestaEscaneo & { tipo: Tipo; hora: string };
 
 const PAUSA_MS = 1500;
 
-export function Escaner({ reunionId }: { reunionId: string }) {
+export function Escaner({ eventoId }: { eventoId: string }) {
   const [tipo, setTipo] = useState<Tipo>('INICIO');
   const [log, setLog] = useState<Entrada[]>([]);
   const [errorCamara, setErrorCamara] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function Escaner({ reunionId }: { reunionId: string }) {
           const tipoActual = tipoRef.current;
           let respuesta: RespuestaEscaneo;
           try {
-            respuesta = await registrarEscaneo({ reunionId, token: texto, tipo: tipoActual });
+            respuesta = await registrarEscaneo({ eventoId, token: texto, tipo: tipoActual });
           } catch {
             respuesta = { estado: 'error', mensaje: 'Error de red o de sesión.' };
           }
@@ -66,7 +66,7 @@ export function Escaner({ reunionId }: { reunionId: string }) {
       cancelado = true;
       limpiar?.();
     };
-  }, [reunionId]);
+  }, [eventoId]);
 
   const claseBoton = (t: Tipo) =>
     `flex-1 rounded-full px-4 py-2.5 text-sm font-bold cursor-pointer ${

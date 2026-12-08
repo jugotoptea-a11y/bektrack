@@ -1,11 +1,11 @@
 import { Building2 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
-import { alternarActiva } from '@/modules/dependencias/actions';
 import {
     FormDependencia,
     FormClave,
     AdministrarDependencia,
+    BotonEstadoDependencia,
 } from './FormDependencia';
 
 export default async function DependenciasPage() {
@@ -20,6 +20,9 @@ export default async function DependenciasPage() {
                 ],
             },
             include: {
+                usuario: {
+                    select: { motivoDesactivacion: true, desactivadoEn: true },
+                },
                 _count: { select: { registros: true } },
                 becarios: {
                     select: {
@@ -118,6 +121,11 @@ export default async function DependenciasPage() {
                                         >
                                             {d.activa ? 'Activa' : 'Inactiva'}
                                         </span>
+                                        {!d.activa && d.usuario?.motivoDesactivacion && (
+                                            <p className="mt-1 text-[11px] font-medium text-[#A3161A] max-w-[200px]">
+                                                Motivo: {d.usuario.motivoDesactivacion}
+                                            </p>
+                                        )}
                                     </td>
                                     <td className="p-3.5 text-right">
                                         <AdministrarDependencia
@@ -132,16 +140,10 @@ export default async function DependenciasPage() {
                                             todosBecarios={todosBecarios}
                                         />
                                         {d.usuarioId && (
-                                            <form action={alternarActiva.bind(null, d.id, d.activa)}>
-                                                <button
-                                                    className={`rounded-lg px-3 py-1 text-xs font-bold cursor-pointer ${d.activa
-                                                            ? 'border border-[#A3161A] text-[#A3161A] hover:bg-[#A3161A] hover:text-white'
-                                                            : 'bg-[#078930] text-white'
-                                                        }`}
-                                                >
-                                                    {d.activa ? 'Desactivar' : 'Activar'}
-                                                </button>
-                                            </form>
+                                            <BotonEstadoDependencia
+                                                id={d.id}
+                                                activa={d.activa}
+                                            />
                                         )}
                                     </td>
                                 </tr>

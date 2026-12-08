@@ -1,10 +1,10 @@
 import { db } from '@/lib/db';
 import { estadoAsistencia, contarAsistencia, horasEntre } from './resumen';
 
-/** Becarios activos con su estado en la reunión (todos los becarios están convocados). */
-export async function detalleReunion(reunionId: string) {
-  const [reunion, becarios] = await Promise.all([
-    db.reunion.findUnique({ where: { id: reunionId } }),
+/** Becarios activos con su estado en el evento (todos los becarios están convocados). */
+export async function detalleEvento(eventoId: string) {
+  const [evento, becarios] = await Promise.all([
+    db.evento.findUnique({ where: { id: eventoId } }),
     db.becario.findMany({
       where: { usuario: { activo: true } },
       orderBy: { usuario: { nombre: 'asc' } },
@@ -13,11 +13,11 @@ export async function detalleReunion(reunionId: string) {
         documento: true,
         programa: true,
         usuario: { select: { nombre: true } },
-        escaneos: { where: { reunionId }, select: { tipo: true, fecha: true } },
+        escaneos: { where: { eventoId }, select: { tipo: true, fecha: true } },
       },
     }),
   ]);
-  if (!reunion) return null;
+  if (!evento) return null;
 
   const filas = becarios.map((b) => {
     const inicio = b.escaneos.find((e) => e.tipo === 'INICIO')?.fecha;
@@ -33,23 +33,25 @@ export async function detalleReunion(reunionId: string) {
       estado: estadoAsistencia(b.escaneos.map((e) => e.tipo)),
     };
   });
-  return { reunion, filas, conteo: contarAsistencia(filas.map((f) => f.estado)) };
+  return { evento, filas, conteo: contarAsistencia(filas.map((f) => f.estado)) };
 }
 
 export async function historialBecarioPorId(becarioId: string) {
-  const reuniones = await db.reunion.findMany({
+  const eventos = await db.evento.findMany({
     orderBy: { fecha: 'desc' },
     take: 30,
     select: {
       id: true,
       nombre: true,
       fecha: true,
+      horaInicio: true,
+      lugar: true,
       escaneos: { where: { becarioId }, select: { tipo: true, fecha: true } },
     },
   });
-  return reuniones.map((r) => ({
-    ...r,
-    estado: estadoAsistencia(r.escaneos.map((e) => e.tipo)),
+  return eventos.map((e) => ({
+    ...e,
+    estado: estadoAsistencia(e.escaneos.map((s) => s.tipo)),
   }));
 }
 

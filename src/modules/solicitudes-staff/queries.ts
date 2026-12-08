@@ -24,6 +24,9 @@ export interface BecarioDisponibleDTO {
   promocion: string | null;
   correo: string | null;
   contacto: string | null;
+  calificacion?: number | null;
+  observacion?: string | null;
+  evaluadoEn?: string | null;
 }
 
 export interface JornadaSolicitudDTO {
@@ -57,6 +60,9 @@ export async function obtenerDatosSolicitudesStaff(
             include: {
               becarios: {
                 select: {
+                  calificacion: true,
+                  observacion: true,
+                  evaluadoEn: true,
                   becario: {
                     select: {
                       id: true,
@@ -75,6 +81,9 @@ export async function obtenerDatosSolicitudesStaff(
           becarios: {
             select: {
               jornadaId: true,
+              calificacion: true,
+              observacion: true,
+              evaluadoEn: true,
               becario: {
                 select: {
                   id: true,
@@ -147,15 +156,23 @@ export async function obtenerDatosSolicitudesStaff(
     const jornadas: JornadaSolicitudDTO[] =
       sol.jornadas.length > 0
         ? sol.jornadas.map((j) => {
-            const asignadosDirectos = j.becarios.map((x) =>
-              mapearBecario(x.becario),
-            );
+            const asignadosDirectos = j.becarios.map((x) => ({
+              ...mapearBecario(x.becario),
+              calificacion: x.calificacion,
+              observacion: x.observacion,
+              evaluadoEn: x.evaluadoEn ? x.evaluadoEn.toISOString() : null,
+            }));
             // Si había asignados legacy sin jornadaId en la primera jornada, los incluimos
             const asignadosLegacy =
               j.orden === 1
                 ? sol.becarios
                     .filter((x) => !x.jornadaId)
-                    .map((x) => mapearBecario(x.becario))
+                    .map((x) => ({
+                      ...mapearBecario(x.becario),
+                      calificacion: x.calificacion,
+                      observacion: x.observacion,
+                      evaluadoEn: x.evaluadoEn ? x.evaluadoEn.toISOString() : null,
+                    }))
                 : [];
             const mapaUnicos = new Map<string, BecarioDisponibleDTO>();
             for (const a of [...asignadosDirectos, ...asignadosLegacy]) {
@@ -187,7 +204,12 @@ export async function obtenerDatosSolicitudesStaff(
               horaInicio: sol.horaInicio,
               horaFin: sol.horaFin,
               cantidadRequerida: sol.cantidadRequerida,
-              asignados: sol.becarios.map((x) => mapearBecario(x.becario)),
+              asignados: sol.becarios.map((x) => ({
+                ...mapearBecario(x.becario),
+                calificacion: x.calificacion,
+                observacion: x.observacion,
+                evaluadoEn: x.evaluadoEn ? x.evaluadoEn.toISOString() : null,
+              })),
             },
           ];
 

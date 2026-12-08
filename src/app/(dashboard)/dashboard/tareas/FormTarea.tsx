@@ -2,11 +2,7 @@
 import { useActionState } from 'react';
 import { crearTarea } from '@/modules/tareas/actions';
 
-type Props = {
-  becarios: { id: string; nombre: string; documento: string }[];
-};
-
-export function FormTarea({ becarios }: Props) {
+export function FormTarea() {
   const [mensaje, accion, cargando] = useActionState(crearTarea, undefined);
 
   return (
@@ -16,29 +12,18 @@ export function FormTarea({ becarios }: Props) {
     >
       <div className="md:col-span-3">
         <h2 className="text-base font-bold text-[#262626]">
-          Asignar nueva tarea a un becario
+          Nueva tarea pendiente
         </h2>
       </div>
-      <select
-        name="becarioId"
-        required
-        className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm bg-white focus:border-[#A3161A] focus:outline-none"
-      >
-        {becarios.map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.nombre} ({b.documento})
-          </option>
-        ))}
-      </select>
       <input
         name="titulo"
         placeholder="Título de la tarea"
         required
-        className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+        className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm md:col-span-2 focus:border-[#A3161A] focus:outline-none"
       />
       <input
         name="fechaLimite"
-        type="date"
+        type="datetime-local"
         required
         className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
       />
@@ -49,9 +34,9 @@ export function FormTarea({ becarios }: Props) {
       />
       <button
         disabled={cargando}
-        className="rounded-lg bg-[#A3161A] p-2.5 text-sm font-bold text-white hover:bg-[#7A1013] cursor-pointer"
+        className="rounded-lg bg-[#A3161A] p-2.5 text-sm font-bold text-white hover:bg-[#7A1013] cursor-pointer disabled:opacity-50"
       >
-        {cargando ? 'Guardando...' : 'Crear tarea'}
+        {cargando ? 'Guardando...' : 'Agregar tarea'}
       </button>
       {mensaje && (
         <p className="text-xs font-bold text-[#078930] md:col-span-3">

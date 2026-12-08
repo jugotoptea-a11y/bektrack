@@ -7,23 +7,34 @@ export type RespuestaEscaneo =
   | { estado: 'ok'; nombre: string; documento: string }
   | { estado: 'duplicado' | 'error'; mensaje: string };
 
-export const EscaneoSchema = z.object({
-  reunionId: z.string().min(1),
-  token: z.string().min(1).max(300),
-  tipo: z.enum(['INICIO', 'FIN']),
-});
+export const EscaneoSchema = z
+  .object({
+    eventoId: z.string().min(1).optional(),
+    reunionId: z.string().min(1).optional(),
+    token: z.string().min(1).max(300),
+    tipo: z.enum(['INICIO', 'FIN']),
+  })
+  .refine((d) => Boolean(d.eventoId || d.reunionId), {
+    message: 'Debes indicar el evento.',
+  })
+  .transform((d) => ({
+    eventoId: (d.eventoId ?? d.reunionId)!,
+    token: d.token,
+    tipo: d.tipo,
+  }));
 
 /**
  * Regla de negocio pura compartida entre los Server Actions web y `/api/mobile/asistencia/escanear`.
  */
 export async function procesarEscaneoQr(entrada: {
-  reunionId: string;
+  eventoId?: string;
+  reunionId?: string;
   token: string;
   tipo: 'INICIO' | 'FIN';
 }): Promise<RespuestaEscaneo> {
   const datos = EscaneoSchema.safeParse(entrada);
   if (!datos.success) return { estado: 'error', mensaje: 'Datos de escaneo inválidos.' };
-  const { reunionId, token, tipo } = datos.data;
+  const { eventoId, token, tipo } = datos.data;
 
   const verificado = verificarToken(token);
   if (!verificado.ok) {
@@ -35,19 +46,19 @@ export async function procesarEscaneoQr(entrada: {
     return { estado: 'error', mensaje: mensajes[verificado.motivo] };
   }
 
-  const [reunion, becario] = await Promise.all([
-    db.reunion.findUnique({ where: { id: reunionId }, select: { id: true } }),
+  const [evento, becario] = await Promise.all([
+    db.evento.findUnique({ where: { id: eventoId }, select: { id: true } }),
     db.becario.findFirst({
       where: { id: verificado.becarioId, usuario: { activo: true } },
       select: {
         id: true,
         documento: true,
         usuario: { select: { nombre: true } },
-        escaneos: { where: { reunionId }, select: { tipo: true } },
+        escaneos: { where: { eventoId }, select: { tipo: true } },
       },
     }),
   ]);
-  if (!reunion) return { estado: 'error', mensaje: 'La reunión no existe.' };
+  if (!evento) return { estado: 'error', mensaje: 'El evento no existe.' };
   if (!becario) return { estado: 'error', mensaje: 'Becario no encontrado o inactivo.' };
 
   const nombre = becario.usuario.nombre;
@@ -56,10 +67,10 @@ export async function procesarEscaneoQr(entrada: {
   }
 
   try {
-    await db.escaneo.create({ data: { reunionId, becarioId: becario.id, tipo } });
+    await db.escaneo.create({ data: { eventoId, becarioId: becario.id, tipo } });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      return { estado: 'duplicado', mensaje: `${nombre} ya tiene ${tipo} en esta reunión.` };
+      return { estado: 'duplicado', mensaje: `${nombre} ya tiene ${tipo} en este evento.` };
     }
     throw e;
   }

@@ -5,7 +5,7 @@ import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
 
 async function soloAdmin() {
-  const usuario = await requireModule('staff');
+  const usuario = await requireModule('eventos');
   if (usuario.rol !== 'ADMIN') {
     throw new Error('Solo el administrador gestiona eventos');
   }
@@ -33,7 +33,7 @@ export async function crearEvento(
   const datos = EventoSchema.safeParse(Object.fromEntries(formData));
   if (!datos.success) return 'Revisa los datos del evento.';
   await db.evento.create({ data: datos.data });
-  revalidatePath('/dashboard/staff');
+  revalidatePath('/dashboard/eventos');
   return 'Evento creado.';
 }
 
@@ -67,7 +67,7 @@ export async function asignarBecario(
     return null;
   });
   if (resultado) return resultado;
-  revalidatePath('/dashboard/staff');
+  revalidatePath('/dashboard/eventos');
   revalidatePath('/dashboard/conteo-horas');
   return 'Becario asignado.';
 }
