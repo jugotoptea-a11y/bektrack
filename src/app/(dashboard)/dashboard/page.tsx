@@ -1,37 +1,51 @@
 import Link from 'next/link';
 import {
-  Users,
-  Clock,
-  FilePlus2,
+  ArrowUpRight,
+  BarChart3,
   Building2,
   CalendarCheck2,
-  ListTodo,
   CalendarClock,
+  Clock,
+  FilePlus2,
+  ListTodo,
   QrCode,
-  ArrowUpRight,
+  Users,
 } from 'lucide-react';
 import { auth } from '@/auth';
+import { db } from '@/lib/db';
 import {
   ETIQUETA_ROL,
   MODULOS,
   PERMISOS,
   type Modulo,
 } from '@/lib/permissions';
+import { resumenHorasListado } from '@/modules/horas/queries';
+import { BarraProgreso } from '@/components/ui/BarraProgreso';
 import { CucLogo } from '@/components/ui/CucLogo';
 
 const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
-  crm: 'Ficha académica del becario, buscador por documento, gestión integral y bitácora de seguimientos.',
+  dashboardMetricas:
+    'Tablero ejecutivo con indicadores clave del programa de becarios y analítica en tiempo real.',
+  crm: 'Ficha académica del becario, filtros estilo Excel, gestión integral y bitácora de seguimientos.',
   horario: 'Consulta de horario académico y bloques de disponibilidad de becarios.',
-  eventos: 'Creación de eventos institucionales con control de asistencia por QR firmado y reportes en Excel.',
-  apoyosStaff: 'Consulta tus jornadas de apoyo Staff asignadas por Directiva OP-A y eventos institucionales.',
-  conteoHoras: 'Progreso acumulado de horas sociales aprobadas más horas de Staff en eventos.',
-  registroHoras: 'Reporte de horas realizadas en dependencias seleccionando el becario y flujo de aprobación.',
-  dependencias: 'Gestión de unidades académicas y administrativas habilitadas en la CUC.',
-  solicitudesStaff: 'Solicitud de apoyo de becarios por jornada con asignación desde Disponibilidad y valoración 1–5.',
-  tareas: 'To-Do List interno con alerta visual de semáforo progresivo por fecha y hora límite.',
+  eventos:
+    'Reuniones y eventos institucionales con control de asistencia por QR firmado y reportes en Excel.',
+  apoyosStaff:
+    'Consulta tus jornadas de apoyo Staff asignadas por Directiva OP-A.',
+  conteoHoras:
+    'Progreso de horas sociales registradas y cantidad de apoyos Staff realizados.',
+  registroHoras:
+    'Registro directo de horas sociales en dependencias sin límite por registro.',
+  dependencias:
+    'Gestión de unidades académicas y administrativas habilitadas en la CUC.',
+  solicitudesStaff:
+    'Solicitud de apoyo de becarios por jornada con asignación desde Disponibilidad y valoración 1–5.',
+  tareas:
+    'To-Do List interno con alerta visual de semáforo progresivo por fecha y hora límite.',
 };
 
 const ICONOS_TARJETA: Record<Modulo, React.ReactNode> = {
+  dashboardMetricas: <BarChart3 className="h-6 w-6 text-[#A3161A]" />,
   crm: <Users className="h-6 w-6 text-[#A3161A]" />,
   horario: <CalendarClock className="h-6 w-6 text-[#595959]" />,
   eventos: <QrCode className="h-6 w-6 text-[#A3161A]" />,
@@ -45,12 +59,46 @@ const ICONOS_TARJETA: Record<Modulo, React.ReactNode> = {
 
 export default async function InicioPage() {
   const session = await auth();
-  const usuario = session!.user; // el layout ya garantiza la sesión
+  const usuario = session!.user;
   const modulosPermitidos = PERMISOS[usuario.rol];
+
+  // Datos personalizados por rol para la franja superior
+  const [resumenAdmin, resumenBecario, resumenDep] = await Promise.all([
+    usuario.rol === 'ADMIN'
+      ? Promise.all([
+          db.becario.count({ where: { usuario: { activo: true } } }),
+          db.solicitudStaff.count({ where: { estado: 'PENDIENTE' } }),
+          db.registroHoras.aggregate({
+            where: { estado: { not: 'RECHAZADO' } },
+            _sum: { horas: true },
+          }),
+          db.tarea.count({ where: { estado: { not: 'COMPLETADA' } } }),
+        ])
+      : Promise.resolve(null),
+    usuario.rol === 'BECARIO'
+      ? resumenHorasListado(usuario.id).then((list) => list[0] ?? null)
+      : Promise.resolve(null),
+    usuario.rol === 'DEPENDENCIA'
+      ? Promise.all([
+          db.asignacionDependencia.count({
+            where: { dependencia: { usuarioId: usuario.id } },
+          }),
+          db.registroHoras.count({
+            where: {
+              dependencia: { usuarioId: usuario.id },
+              estado: { not: 'RECHAZADO' },
+            },
+          }),
+          db.solicitudStaff.count({
+            where: { dependencia: { usuarioId: usuario.id } },
+          }),
+        ])
+      : Promise.resolve(null),
+  ]);
 
   return (
     <section className="space-y-6">
-      {/* Banner superior institucional con Imagotipo Auburn sobre fondo blanco (Manual CUC pág. 3) */}
+      {/* Banner superior institucional */}
       <div className="rounded-2xl bg-white p-6 shadow-sm border border-[#CCCCCC]/70 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="inline-block rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#A3161A]">
@@ -67,6 +115,67 @@ export default async function InicioPage() {
           <CucLogo variant="auburn" className="h-10" />
         </div>
       </div>
+
+      {/* Resumen ejecutivo personalizado por rol */}
+      {resumenAdmin && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
+            <p className="text-[11px] font-bold uppercase text-[#595959]">Becarios activos</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#262626]">{resumenAdmin[0]}</p>
+          </div>
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
+            <p className="text-[11px] font-bold uppercase text-[#595959]">Solicitudes Staff pendientes</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#A3161A]">{resumenAdmin[1]}</p>
+          </div>
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
+            <p className="text-[11px] font-bold uppercase text-[#595959]">Horas sociales acumuladas</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#078930]">
+              {Number(resumenAdmin[2]._sum.horas ?? 0)} h
+            </p>
+          </div>
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
+            <p className="text-[11px] font-bold uppercase text-[#595959]">Tareas pendientes</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#262626]">{resumenAdmin[3]}</p>
+          </div>
+        </div>
+      )}
+
+      {resumenBecario && (
+        <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#595959]">
+                Mi avance de Servicio Social
+              </p>
+              <p className="text-lg font-extrabold text-[#262626]">
+                {resumenBecario.total} / {resumenBecario.requeridas} h ({resumenBecario.porcentaje}%)
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-extrabold text-[#A3161A]">
+              <CalendarCheck2 className="h-3.5 w-3.5" />
+              Apoyos Staff: {resumenBecario.cantidadStaff}
+            </span>
+          </div>
+          <BarraProgreso porcentaje={resumenBecario.porcentaje} />
+        </div>
+      )}
+
+      {resumenDep && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
+            <p className="text-[11px] font-bold uppercase text-[#595959]">Becarios asignados</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#262626]">{resumenDep[0]}</p>
+          </div>
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
+            <p className="text-[11px] font-bold uppercase text-[#595959]">Registros de horas enviados</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#078930]">{resumenDep[1]}</p>
+          </div>
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
+            <p className="text-[11px] font-bold uppercase text-[#595959]">Solicitudes de Staff</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#A3161A]">{resumenDep[2]}</p>
+          </div>
+        </div>
+      )}
 
       {/* Grilla de módulos habilitados según PERMISOS[usuario.rol] */}
       <div>

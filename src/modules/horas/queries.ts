@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 
 export async function resumenHoras(becarioId: string) {
-  const [becario, registro, staff] = await Promise.all([
+  const [becario, registro, cantidadStaff] = await Promise.all([
     db.becario.findUniqueOrThrow({
       where: { id: becarioId },
       select: {
@@ -14,17 +14,18 @@ export async function resumenHoras(becarioId: string) {
       },
     }),
     db.registroHoras.aggregate({
-      where: { becarioId, estado: 'APROBADO' },
+      where: { becarioId, estado: { not: 'RECHAZADO' } },
       _sum: { horas: true },
     }),
-    db.asignacionStaff.aggregate({
-      where: { becarioId },
-      _sum: { horas: true },
+    db.solicitudStaffBecario.count({
+      where: {
+        becarioId,
+        solicitud: { estado: 'APROBADA' },
+      },
     }),
   ]);
   const horasRegistro = Number(registro._sum.horas ?? 0);
-  const horasStaff = Number(staff._sum.horas ?? 0);
-  const total = horasRegistro + horasStaff;
+  const total = horasRegistro;
   const porcentaje = Math.min(
     100,
     Math.round((total / becario.horasRequeridas) * 100),
@@ -32,7 +33,7 @@ export async function resumenHoras(becarioId: string) {
   return {
     becario,
     horasRegistro,
-    horasStaff,
+    cantidadStaff,
     total,
     requeridas: becario.horasRequeridas,
     porcentaje,
@@ -40,8 +41,8 @@ export async function resumenHoras(becarioId: string) {
 }
 
 /**
- * Obtiene el resumen de horas de todos los becarios (o de un usuario específico)
- * en solo 3 consultas agregadas en paralelo en lugar de 3*N consultas (N+1).
+ * Obtiene el resumen de horas sociales y cantidad de apoyos Staff de todos los becarios
+ * (o de un usuario específico) en solo 3 consultas agregadas en paralelo.
  */
 export async function resumenHorasListado(usuarioId?: string) {
   const filtroBecario = usuarioId ? { usuarioId } : undefined;
@@ -55,21 +56,24 @@ export async function resumenHorasListado(usuarioId?: string) {
         programa: true,
         semestre: true,
         horasRequeridas: true,
-        usuario: { select: { nombre: true } },
+        usuario: { select: { nombre: true, activo: true } },
       },
     }),
     db.registroHoras.groupBy({
       by: ['becarioId'],
       where: {
-        estado: 'APROBADO',
+        estado: { not: 'RECHAZADO' },
         ...(usuarioId ? { becario: { usuarioId } } : {}),
       },
       _sum: { horas: true },
     }),
-    db.asignacionStaff.groupBy({
+    db.solicitudStaffBecario.groupBy({
       by: ['becarioId'],
-      where: usuarioId ? { becario: { usuarioId } } : undefined,
-      _sum: { horas: true },
+      where: {
+        solicitud: { estado: 'APROBADA' },
+        ...(usuarioId ? { becario: { usuarioId } } : {}),
+      },
+      _count: { id: true },
     }),
   ]);
 
@@ -77,13 +81,13 @@ export async function resumenHorasListado(usuarioId?: string) {
     registrosAgrupados.map((r) => [r.becarioId, Number(r._sum.horas ?? 0)]),
   );
   const mapaStaff = new Map(
-    staffAgrupado.map((s) => [s.becarioId, Number(s._sum.horas ?? 0)]),
+    staffAgrupado.map((s) => [s.becarioId, s._count.id]),
   );
 
   return becarios.map((becario) => {
     const horasRegistro = mapaRegistro.get(becario.id) ?? 0;
-    const horasStaff = mapaStaff.get(becario.id) ?? 0;
-    const total = horasRegistro + horasStaff;
+    const cantidadStaff = mapaStaff.get(becario.id) ?? 0;
+    const total = horasRegistro;
     const porcentaje = Math.min(
       100,
       Math.round((total / becario.horasRequeridas) * 100),
@@ -91,7 +95,7 @@ export async function resumenHorasListado(usuarioId?: string) {
     return {
       becario,
       horasRegistro,
-      horasStaff,
+      cantidadStaff,
       total,
       requeridas: becario.horasRequeridas,
       porcentaje,

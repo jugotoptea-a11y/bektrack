@@ -13,49 +13,41 @@ export default async function CrmPage({
   const { q = '' } = await searchParams;
   const termino = q.trim();
 
-  const [becarios, registrosAgrupados, staffAgrupado, estudiantesPromo] =
-    await Promise.all([
-      db.becario.findMany({
-        select: {
-          id: true,
-          documento: true,
-          promocion: true,
-          programa: true,
-          semestre: true,
-          telefono: true,
-          horasRequeridas: true,
-          servicioPeriodoLectivo: true,
-          usuario: {
-            select: {
-              nombre: true,
-              email: true,
-              activo: true,
-              motivoDesactivacion: true,
-              desactivadoEn: true,
-            },
+  const [becarios, registrosAgrupados, estudiantesPromo] = await Promise.all([
+    db.becario.findMany({
+      select: {
+        id: true,
+        documento: true,
+        promocion: true,
+        programa: true,
+        semestre: true,
+        telefono: true,
+        horasRequeridas: true,
+        servicioPeriodoLectivo: true,
+        usuario: {
+          select: {
+            nombre: true,
+            email: true,
+            activo: true,
+            motivoDesactivacion: true,
+            desactivadoEn: true,
           },
         },
-        orderBy: { usuario: { nombre: 'asc' } },
-      }),
-      db.registroHoras.groupBy({
-        by: ['becarioId'],
-        where: { estado: 'APROBADO' },
-        _sum: { horas: true },
-      }),
-      db.asignacionStaff.groupBy({
-        by: ['becarioId'],
-        _sum: { horas: true },
-      }),
-      db.student.findMany({
-        select: { id: true, promo: true },
-      }),
-    ]);
+      },
+      orderBy: { usuario: { nombre: 'asc' } },
+    }),
+    db.registroHoras.groupBy({
+      by: ['becarioId'],
+      where: { estado: { not: 'RECHAZADO' } },
+      _sum: { horas: true },
+    }),
+    db.student.findMany({
+      select: { id: true, promo: true },
+    }),
+  ]);
 
   const mapaRegistro = new Map(
     registrosAgrupados.map((r) => [r.becarioId, Number(r._sum.horas ?? 0)]),
-  );
-  const mapaStaff = new Map(
-    staffAgrupado.map((s) => [s.becarioId, Number(s._sum.horas ?? 0)]),
   );
   const mapaPromo = new Map(estudiantesPromo.map((e) => [e.id, e.promo]));
 
@@ -67,7 +59,7 @@ export default async function CrmPage({
     programa: b.programa,
     semestre: b.semestre,
     telefono: b.telefono,
-    horasLlevadas: (mapaRegistro.get(b.id) ?? 0) + (mapaStaff.get(b.id) ?? 0),
+    horasLlevadas: mapaRegistro.get(b.id) ?? 0,
     horasRequeridas: b.horasRequeridas,
     servicioPeriodoLectivo: b.servicioPeriodoLectivo,
     nombre: b.usuario.nombre,

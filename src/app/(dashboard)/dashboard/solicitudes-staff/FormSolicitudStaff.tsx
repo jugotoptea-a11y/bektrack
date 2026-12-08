@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useMemo, useState } from 'react';
 import { CalendarPlus, Plus, Trash2 } from 'lucide-react';
 import { crearSolicitudStaff } from '@/modules/solicitudes-staff/actions';
 import { HORAS } from '@/modules/horario/constants';
+import { SelectorSimple } from '@/components/ui/SelectorSimple';
 
 interface JornadaForm {
   fecha: string;
@@ -18,9 +19,23 @@ export function FormSolicitudStaff({
   dependencias?: { id: string; nombre: string }[];
 }) {
   const [mensaje, accion, cargando] = useActionState(crearSolicitudStaff, undefined);
+  const [dependenciaId, setDependenciaId] = useState(dependencias?.[0]?.id ?? '');
   const [jornadas, setJornadas] = useState<JornadaForm[]>([
     { fecha: '', horaInicio: '08:00 AM', horaFin: '12:00 PM', cantidadRequerida: 3 },
   ]);
+
+  const opcionesDependencias = useMemo(
+    () => (dependencias ?? []).map((d) => ({ value: d.id, label: d.nombre })),
+    [dependencias],
+  );
+  const opcionesHorasInicio = useMemo(
+    () => HORAS.slice(0, -1).map((h) => ({ value: h, label: h })),
+    [],
+  );
+  const opcionesHorasFin = useMemo(
+    () => HORAS.slice(1).map((h) => ({ value: h, label: h })),
+    [],
+  );
 
   function actualizarJornada<K extends keyof JornadaForm>(
     idx: number,
@@ -48,7 +63,9 @@ export function FormSolicitudStaff({
   }
 
   function quitarJornada(idx: number) {
-    setJornadas((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
+    setJornadas((prev) =>
+      prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx),
+    );
   }
 
   return (
@@ -63,7 +80,7 @@ export function FormSolicitudStaff({
         </h2>
         <p className="text-xs text-[#595959]">
           Indica el evento y agrega una o más jornadas con su fecha, bloque horario y
-          cantidad de becarios. El administrador enviará el listado para cada jornada.
+          cantidad de becarios. Directiva OP-A asignará el listado para cada jornada.
         </p>
       </div>
 
@@ -71,22 +88,21 @@ export function FormSolicitudStaff({
 
       <div className="grid gap-3 md:grid-cols-2">
         {dependencias && (
-          <label className="space-y-1">
+          <div className="space-y-1">
             <span className="block text-xs font-bold uppercase tracking-wider text-[#595959]">
               Dependencia solicitante
             </span>
-            <select
+            <SelectorSimple
               name="dependenciaId"
               required
-              className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm bg-white focus:border-[#A3161A] focus:outline-none"
-            >
-              {dependencias.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
+              searchable
+              value={dependenciaId}
+              onChange={setDependenciaId}
+              opciones={opcionesDependencias}
+              placeholder="Seleccionar dependencia..."
+              ariaLabel="Dependencia solicitante"
+            />
+          </div>
         )}
 
         <label className={`space-y-1 ${dependencias ? '' : 'md:col-span-2'}`}>
@@ -98,7 +114,7 @@ export function FormSolicitudStaff({
             required
             minLength={3}
             placeholder="Ej. Jornada de Inducción / Apoyo logístico auditorio"
-            className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+            className="w-full rounded-lg border border-[#CCCCCC] p-2 text-sm focus:border-[#A3161A] focus:outline-none"
           />
         </label>
       </div>
@@ -123,7 +139,7 @@ export function FormSolicitudStaff({
           {jornadas.map((j, idx) => (
             <div
               key={idx}
-              className="grid gap-3 rounded-xl bg-[#F7F7F7] p-3.5 border border-[#CCCCCC]/70 md:grid-cols-[auto_1fr_1fr_1fr_130px_auto] md:items-end"
+              className="grid gap-3 rounded-xl bg-[#F7F7F7] p-3.5 border border-[#CCCCCC]/70 md:grid-cols-[auto_1fr_1fr_1fr_120px_auto] md:items-end"
             >
               <div className="pb-2">
                 <span className="inline-block rounded-full bg-[#A3161A] px-2.5 py-0.5 text-xs font-bold text-white">
@@ -144,39 +160,29 @@ export function FormSolicitudStaff({
                 />
               </label>
 
-              <label className="space-y-1">
+              <div className="space-y-1">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-[#595959]">
                   Hora de inicio
                 </span>
-                <select
+                <SelectorSimple
                   value={j.horaInicio}
-                  onChange={(e) => actualizarJornada(idx, 'horaInicio', e.target.value)}
-                  className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2 text-sm focus:border-[#A3161A] focus:outline-none"
-                >
-                  {HORAS.slice(0, -1).map((h) => (
-                    <option key={h} value={h}>
-                      {h}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(val) => actualizarJornada(idx, 'horaInicio', val)}
+                  opciones={opcionesHorasInicio}
+                  ariaLabel={`Hora de inicio Jornada ${idx + 1}`}
+                />
+              </div>
 
-              <label className="space-y-1">
+              <div className="space-y-1">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-[#595959]">
                   Hora de finalización
                 </span>
-                <select
+                <SelectorSimple
                   value={j.horaFin}
-                  onChange={(e) => actualizarJornada(idx, 'horaFin', e.target.value)}
-                  className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2 text-sm focus:border-[#A3161A] focus:outline-none"
-                >
-                  {HORAS.slice(1).map((h) => (
-                    <option key={h} value={h}>
-                      {h}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(val) => actualizarJornada(idx, 'horaFin', val)}
+                  opciones={opcionesHorasFin}
+                  ariaLabel={`Hora de finalización Jornada ${idx + 1}`}
+                />
+              </div>
 
               <label className="space-y-1">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-[#595959]">

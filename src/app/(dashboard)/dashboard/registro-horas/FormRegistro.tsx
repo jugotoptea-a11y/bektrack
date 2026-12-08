@@ -2,6 +2,7 @@
 import { useActionState, useMemo, useState } from 'react';
 import { registrarHoras } from '@/modules/horas/actions';
 import { SelectorBecario } from '@/components/ui/SelectorBecario';
+import { SelectorSimple } from '@/components/ui/SelectorSimple';
 
 type BecarioOpcion = {
   id: string;
@@ -19,6 +20,9 @@ type Props = {
 export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
   const [mensaje, accion, cargando] = useActionState(registrarHoras, undefined);
   const [documentoSel, setDocumentoSel] = useState('');
+  const [dependenciaSel, setDependenciaSel] = useState(
+    dependencias?.[0]?.id ?? '',
+  );
   const sinBecarios = becarios.length === 0;
   const sinDependencias = esAdmin && (!dependencias || dependencias.length === 0);
   const deshabilitado = sinBecarios || sinDependencias;
@@ -35,6 +39,11 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
     [becarios],
   );
 
+  const opcionesDependencia = useMemo(
+    () => (dependencias ?? []).map((d) => ({ value: d.id, label: d.nombre })),
+    [dependencias],
+  );
+
   return (
     <form
       action={accion}
@@ -42,12 +51,12 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
     >
       <div className="md:col-span-2">
         <h2 className="text-base font-bold text-[#262626]">
-          Registrar nuevas horas sociales
+          Registrar horas sociales
         </h2>
         <p className="text-xs text-[#595959]">
           {esAdmin
-            ? 'Busca y selecciona el becario activo, la dependencia, fecha, horas (0.5 a 12) y actividad realizada.'
-            : 'Busca y selecciona el becario asignado a tu dependencia, fecha, horas (0.5 a 12) y actividad realizada.'}
+            ? 'Busca y selecciona el becario, la dependencia, fecha, cantidad de horas y actividad realizada. Las horas se suman directamente sin aprobación.'
+            : 'Busca y selecciona el becario asignado a tu dependencia, fecha, cantidad de horas y actividad realizada. Se suman directamente al historial del becario.'}
         </p>
       </div>
 
@@ -80,31 +89,25 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
       <input
         name="horas"
         type="number"
-        step="0.5"
-        min="0.5"
-        max="12"
-        placeholder="Horas"
+        step="any"
+        min="0.1"
+        placeholder="Cantidad de horas (ej. 4, 8.5, 20)"
         required
         disabled={deshabilitado}
         className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
       />
       {dependencias && (
-        <select
+        <SelectorSimple
           name="dependenciaId"
           required
+          searchable
           disabled={sinDependencias}
-          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm bg-white focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
-        >
-          {dependencias.length === 0 ? (
-            <option value="">No hay dependencias activas</option>
-          ) : (
-            dependencias.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nombre}
-              </option>
-            ))
-          )}
-        </select>
+          value={dependenciaSel}
+          onChange={setDependenciaSel}
+          opciones={opcionesDependencia}
+          placeholder="Seleccionar dependencia..."
+          ariaLabel="Seleccionar dependencia"
+        />
       )}
       <textarea
         name="actividad"
@@ -132,7 +135,7 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
       {mensaje && (
         <p
           className={`text-sm font-medium md:col-span-2 ${
-            mensaje.includes('guardado') ? 'text-[#078930]' : 'text-[#A3161A]'
+            mensaje.includes('correctamente') ? 'text-[#078930]' : 'text-[#A3161A]'
           }`}
         >
           {mensaje}

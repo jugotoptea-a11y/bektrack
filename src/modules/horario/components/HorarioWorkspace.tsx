@@ -54,7 +54,11 @@ export default function HorarioWorkspace({
   }));
   const [intervalosDia, setIntervalosDia] = useState<
     Record<string, { inicio: string; fin: string }[]>
-  >({});
+  >(() =>
+    initialDia && (initialInicio || initialFin)
+      ? { [initialDia]: [{ inicio: initialInicio ?? '', fin: initialFin ?? '' }] }
+      : {},
+  );
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 

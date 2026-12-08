@@ -7,9 +7,14 @@ import { requireModule } from '@/lib/guards';
 const RegistroSchema = z.object({
   documento: z.string().min(5),
   dependenciaId: z.string().optional(),
-  fecha: z.coerce.date().refine((f) => f <= new Date(), 'La fecha no puede ser futura'),
-  horas: z.coerce.number().positive().max(12),
-  actividad: z.string().min(5),
+  fecha: z.coerce
+    .date()
+    .refine((f) => f <= new Date(), 'La fecha no puede ser futura'),
+  horas: z.coerce
+    .number()
+    .positive('Ingresa una cantidad de horas mayor a 0.')
+    .max(999.9, 'El valor máximo por registro es 999.9 horas.'),
+  actividad: z.string().trim().min(5, 'Describe brevemente la actividad realizada.'),
 });
 
 export async function registrarHoras(
@@ -19,10 +24,13 @@ export async function registrarHoras(
   const usuario = await requireModule('registroHoras');
   const datos = RegistroSchema.safeParse(Object.fromEntries(formData));
   if (!datos.success) {
-    return 'Revisa los datos: fecha no futura, horas entre 0 y 12 y actividad descrita.';
+    return (
+      datos.error.issues[0]?.message ??
+      'Revisa los datos: fecha no futura, horas mayores a 0 y actividad descrita.'
+    );
   }
 
-  // La dependencia solo puede registrar a su nombre; el admin elige la dependencia.
+  // La dependencia solo puede registrar a su nombre; Directiva OP-A elige la dependencia.
   const dependencia = await db.dependencia.findFirst({
     where:
       usuario.rol === 'DEPENDENCIA'
@@ -51,6 +59,7 @@ export async function registrarHoras(
     }
   }
 
+  // Las horas de servicio social se registran directamente como vigentes (sin flujo de aprobación)
   await db.registroHoras.create({
     data: {
       becarioId: becario.id,
@@ -58,24 +67,23 @@ export async function registrarHoras(
       fecha: datos.data.fecha,
       horas: datos.data.horas,
       actividad: datos.data.actividad,
+      estado: 'APROBADO',
     },
   });
   revalidatePath('/dashboard/registro-horas');
   revalidatePath('/dashboard/conteo-horas');
-  return 'Registro guardado. Queda pendiente de aprobación.';
+  revalidatePath('/dashboard/crm');
+  revalidatePath('/dashboard');
+  return 'Horas registradas correctamente.';
 }
 
-export async function cambiarEstadoRegistro(
-  id: string,
-  estado: 'APROBADO' | 'RECHAZADO',
-) {
+export async function eliminarRegistroHoras(id: string) {
   const usuario = await requireModule('registroHoras');
   if (usuario.rol !== 'ADMIN') {
-    throw new Error('Solo el administrador aprueba horas');
+    throw new Error('Solo Directiva OP-A puede eliminar registros de horas');
   }
-  const nuevo = z.enum(['APROBADO', 'RECHAZADO']).parse(estado);
-  // Solo se decide sobre registros pendientes
-  await db.registroHoras.updateMany({ where: { id, estado: 'PENDIENTE' }, data: { estado: nuevo } });
+  await db.registroHoras.deleteMany({ where: { id } });
   revalidatePath('/dashboard/registro-horas');
   revalidatePath('/dashboard/conteo-horas');
+  revalidatePath('/dashboard/crm');
 }
