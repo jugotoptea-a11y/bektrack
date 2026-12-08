@@ -1,100 +1,287 @@
 'use server';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
+import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
 import { requireModule } from '@/lib/guards';
 
 const BecarioSchema = z.object({
-    nombre: z.string().min(3),
-    email: z.string().trim().toLowerCase().email(),
-    documento: z.string().min(5),
-    promocion: z.string().trim().optional(),
-    programa: z.string().min(3),
-    semestre: z.preprocess(
-        (v) => (v === '' || v === null || v === undefined ? undefined : v),
-        z.coerce.number().int().min(1).max(12).optional(),
-    ),
-    telefono: z.string().optional(),
-    horasRequeridas: z.coerce.number().int().positive().default(100),
+  nombre: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres.'),
+  email: z.string().trim().toLowerCase().email('Correo electrónico inválido.'),
+  documento: z.string().trim().min(5, 'El documento debe tener al menos 5 caracteres.'),
+  promocion: z.string().trim().optional(),
+  programa: z.string().trim().min(3, 'Indica el programa académico.'),
+  semestre: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined ? undefined : v),
+    z.coerce.number().int().min(1).max(12).optional(),
+  ),
+  telefono: z.string().trim().optional(),
+  horasRequeridas: z.coerce.number().int().min(1).max(1000).default(100),
 });
 
+const EditarBecarioSchema = BecarioSchema.extend({
+  nuevaClave: z
+    .string()
+    .optional()
+    .transform((v) => v?.trim() ?? ''),
+}).refine(
+  (d) =>
+    d.nuevaClave === '' ||
+    (d.nuevaClave.length >= 6 && Buffer.byteLength(d.nuevaClave) <= 72),
+  {
+    message: 'Si cambias la contraseña, debe tener entre 6 caracteres y 72 bytes.',
+  },
+);
+
 export async function crearBecario(
-    _prev: string | undefined,
-    formData: FormData,
+  _prev: string | undefined,
+  formData: FormData,
 ) {
-    await requireModule('crm');
-    const datos = BecarioSchema.safeParse(Object.fromEntries(formData));
-    if (!datos.success) return 'Revisa los datos del becario.';
-    const { nombre, email, promocion, ...ficha } = datos.data;
+  await requireModule('crm');
+  const datos = BecarioSchema.safeParse(Object.fromEntries(formData));
+  if (!datos.success) {
+    return datos.error.issues[0]?.message ?? 'Revisa los datos del becario.';
+  }
+  const { nombre, email, promocion, telefono, ...ficha } = datos.data;
 
-    const existe = await db.usuario.findUnique({ where: { email } });
-    if (existe) return 'Ya existe un usuario con ese correo.';
+  const existe = await db.usuario.findUnique({ where: { email } });
+  if (existe) return 'Ya existe un usuario con ese correo.';
 
-    // Contraseña inicial = documento; se recomienda cambiarla en el primer ingreso.
-    const passwordHash = await bcrypt.hash(ficha.documento, 10);
+  // Contraseña inicial = documento; se recomienda cambiarla en el primer ingreso.
+  const passwordHash = await bcrypt.hash(ficha.documento, 10);
+  try {
     await db.$transaction(async (tx) => {
-        const usuario = await tx.usuario.create({
-            data: { nombre, email, passwordHash, rol: 'BECARIO', debeCambiarClave: true },
-        });
-        await tx.becario.create({
-            data: {
-                ...ficha,
-                promocion: promocion || null,
-                usuarioId: usuario.id,
-            },
-        });
+      const usuario = await tx.usuario.create({
+        data: {
+          nombre,
+          email,
+          passwordHash,
+          rol: 'BECARIO',
+          debeCambiarClave: true,
+        },
+      });
+      await tx.becario.create({
+        data: {
+          ...ficha,
+          promocion: promocion || null,
+          telefono: telefono || null,
+          usuarioId: usuario.id,
+        },
+      });
     });
-    revalidatePath('/dashboard/crm');
-    return 'Becario creado.';
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      return 'El correo o el documento ya están registrados.';
+    }
+    throw e;
+  }
+  revalidatePath('/dashboard/crm');
+  return 'Becario creado.';
+}
+
+export async function editarBecario(
+  becarioId: string,
+  _prev: string | undefined,
+  formData: FormData,
+) {
+  await requireModule('crm');
+  const datos = EditarBecarioSchema.safeParse(Object.fromEntries(formData));
+  if (!datos.success) {
+    return datos.error.issues[0]?.message ?? 'Revisa los datos del becario.';
+  }
+  const { nombre, email, promocion, telefono, nuevaClave, ...ficha } = datos.data;
+
+  const actual = await db.becario.findUnique({
+    where: { id: becarioId },
+    select: { id: true, usuarioId: true, documento: true },
+  });
+  if (!actual) return 'El becario no existe.';
+
+  const passwordHash = nuevaClave ? await bcrypt.hash(nuevaClave, 10) : undefined;
+
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.usuario.update({
+        where: { id: actual.usuarioId },
+        data: {
+          nombre,
+          email,
+          ...(passwordHash
+            ? { passwordHash, debeCambiarClave: true }
+            : {}),
+        },
+      });
+      await tx.becario.update({
+        where: { id: becarioId },
+        data: {
+          ...ficha,
+          promocion: promocion || null,
+          telefono: telefono || null,
+        },
+      });
+
+      // Sincroniza tabla Student si existe registro con el documento anterior
+      const estudiante = await tx.student.findUnique({
+        where: { id: actual.documento },
+        select: { id: true },
+      });
+      if (estudiante) {
+        const nombreNorm = nombre
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toUpperCase();
+        await tx.student.update({
+          where: { id: actual.documento },
+          data: {
+            nombre_completo: nombre,
+            nombre_norm: nombreNorm,
+            programa: ficha.programa,
+            promo: promocion || null,
+            correo: email,
+            contacto: telefono || null,
+          },
+        });
+      }
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      return 'El correo o el documento ya pertenecen a otro usuario.';
+    }
+    throw e;
+  }
+
+  invalidarEstadoUsuarios();
+  revalidatePath('/dashboard/crm');
+  revalidatePath(`/dashboard/crm/${becarioId}`);
+  revalidatePath('/dashboard/registro-horas');
+  revalidatePath('/dashboard/dependencias');
+  return 'Datos del becario actualizados.';
+}
+
+export async function cambiarEstadoBecario(
+  becarioId: string,
+  activo: boolean,
+  motivo?: string,
+): Promise<{ ok: boolean; mensaje: string }> {
+  await requireModule('crm');
+  const motivoLimpio = motivo?.trim() ?? '';
+  if (!activo && motivoLimpio.length < 3) {
+    return {
+      ok: false,
+      mensaje: 'Explica el motivo de la desactivación (mínimo 3 caracteres).',
+    };
+  }
+
+  const becario = await db.becario.findUnique({
+    where: { id: becarioId },
+    select: { id: true, usuarioId: true },
+  });
+  if (!becario) return { ok: false, mensaje: 'Becario no encontrado.' };
+
+  await db.$transaction(async (tx) => {
+    await tx.usuario.update({
+      where: { id: becario.usuarioId },
+      data: activo
+        ? { activo: true, motivoDesactivacion: null, desactivadoEn: null }
+        : {
+            activo: false,
+            motivoDesactivacion: motivoLimpio,
+            desactivadoEn: new Date(),
+          },
+    });
+    await tx.seguimiento.create({
+      data: {
+        becarioId: becario.id,
+        tipo: 'observación',
+        nota: activo
+          ? 'Cuenta reactivada por el administrador.'
+          : `Cuenta desactivada por el administrador. Motivo: ${motivoLimpio}`,
+      },
+    });
+  });
+
+  invalidarEstadoUsuarios();
+  revalidatePath('/dashboard/crm');
+  revalidatePath(`/dashboard/crm/${becarioId}`);
+  revalidatePath('/dashboard/registro-horas');
+  revalidatePath('/dashboard/dependencias');
+  return {
+    ok: true,
+    mensaje: activo ? 'Becario reactivado.' : 'Becario desactivado.',
+  };
+}
+
+export async function eliminarBecario(
+  becarioId: string,
+): Promise<{ ok: boolean; mensaje: string }> {
+  await requireModule('crm');
+  const becario = await db.becario.findUnique({
+    where: { id: becarioId },
+    select: { id: true, usuarioId: true },
+  });
+  if (!becario) return { ok: false, mensaje: 'Becario no encontrado.' };
+
+  await db.$transaction(async (tx) => {
+    await tx.becario.delete({ where: { id: becario.id } });
+    await tx.usuario.delete({ where: { id: becario.usuarioId } });
+  });
+
+  invalidarEstadoUsuarios();
+  revalidatePath('/dashboard/crm');
+  revalidatePath('/dashboard/registro-horas');
+  revalidatePath('/dashboard/dependencias');
+  revalidatePath('/dashboard/solicitudes-staff');
+  return { ok: true, mensaje: 'Becario eliminado definitivamente.' };
 }
 
 export async function actualizarHorasRequeridas(
-    becarioId: string,
-    horasRequeridas: number,
+  becarioId: string,
+  horasRequeridas: number,
 ) {
-    await requireModule('crm');
-    const valor = z.coerce.number().int().min(1).max(1000).safeParse(horasRequeridas);
-    if (!valor.success) return { ok: false, mensaje: 'Valor inválido (1-1000).' };
+  await requireModule('crm');
+  const valor = z.coerce.number().int().min(1).max(1000).safeParse(horasRequeridas);
+  if (!valor.success) return { ok: false, mensaje: 'Valor inválido (1-1000).' };
 
-    await db.becario.update({
-        where: { id: becarioId },
-        data: { horasRequeridas: valor.data },
-    });
-    revalidatePath('/dashboard/crm');
-    revalidatePath(`/dashboard/crm/${becarioId}`);
-    revalidatePath('/dashboard/conteo-horas');
-    return { ok: true };
+  await db.becario.update({
+    where: { id: becarioId },
+    data: { horasRequeridas: valor.data },
+  });
+  revalidatePath('/dashboard/crm');
+  revalidatePath(`/dashboard/crm/${becarioId}`);
+  revalidatePath('/dashboard/conteo-horas');
+  return { ok: true };
 }
 
 const ESTADOS_PERIODO = ['En curso', 'Cumplido', 'Pendiente', 'Exonerado'] as const;
 
 export async function actualizarServicioPeriodo(
-    becarioId: string,
-    estado: string,
+  becarioId: string,
+  estado: string,
 ) {
-    await requireModule('crm');
-    const valor = z.enum(ESTADOS_PERIODO).safeParse(estado);
-    if (!valor.success) return { ok: false };
+  await requireModule('crm');
+  const valor = z.enum(ESTADOS_PERIODO).safeParse(estado);
+  if (!valor.success) return { ok: false };
 
-    await db.becario.update({
-        where: { id: becarioId },
-        data: { servicioPeriodoLectivo: valor.data },
-    });
-    revalidatePath('/dashboard/crm');
-    revalidatePath(`/dashboard/crm/${becarioId}`);
-    return { ok: true };
+  await db.becario.update({
+    where: { id: becarioId },
+    data: { servicioPeriodoLectivo: valor.data },
+  });
+  revalidatePath('/dashboard/crm');
+  revalidatePath(`/dashboard/crm/${becarioId}`);
+  return { ok: true };
 }
 
 export async function agregarSeguimiento(
-    becarioId: string,
-    formData: FormData,
+  becarioId: string,
+  formData: FormData,
 ) {
-    await requireModule('crm');
-    const datos = z
-        .object({ tipo: z.string().trim().min(3), nota: z.string().trim().min(3) })
-        .safeParse({ tipo: formData.get('tipo'), nota: formData.get('nota') });
-    if (!datos.success) return; // el formulario exige ambos campos; se ignora un envío incompleto
-    await db.seguimiento.create({ data: { becarioId, ...datos.data } });
-    revalidatePath(`/dashboard/crm/${becarioId}`);
+  await requireModule('crm');
+  const datos = z
+    .object({ tipo: z.string().trim().min(3), nota: z.string().trim().min(3) })
+    .safeParse({ tipo: formData.get('tipo'), nota: formData.get('nota') });
+  if (!datos.success) return;
+  await db.seguimiento.create({ data: { becarioId, ...datos.data } });
+  revalidatePath(`/dashboard/crm/${becarioId}`);
 }

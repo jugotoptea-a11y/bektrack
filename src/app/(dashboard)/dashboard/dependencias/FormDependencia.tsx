@@ -7,6 +7,7 @@ import {
     eliminarPerfil,
     asignarBecarioDependencia,
     quitarBecarioDependencia,
+    alternarActiva,
 } from '@/modules/dependencias/actions';
 
 type Perfil = { id: string; nombre: string; responsable: string; email: string | null };
@@ -259,5 +260,84 @@ export function AdministrarDependencia({
                 </div>
             )}
         </details>
+    );
+}
+
+export function BotonEstadoDependencia({
+    id,
+    activa,
+}: {
+    id: string;
+    activa: boolean;
+}) {
+    const [abierto, setAbierto] = useState(false);
+    const [motivo, setMotivo] = useState('');
+    const [error, setError] = useState<string | null>(null);
+    const [pendiente, iniciarTransicion] = useTransition();
+
+    function onConfirmarDesactivar() {
+        setError(null);
+        iniciarTransicion(async () => {
+            const res = await alternarActiva(id, true, motivo);
+            if (!res.ok) {
+                setError(res.mensaje ?? 'Ingresa un motivo válido.');
+                return;
+            }
+            setAbierto(false);
+            setMotivo('');
+        });
+    }
+
+    function onActivar() {
+        setError(null);
+        iniciarTransicion(async () => {
+            await alternarActiva(id, false);
+        });
+    }
+
+    if (!activa) {
+        return (
+            <button
+                type="button"
+                disabled={pendiente}
+                onClick={onActivar}
+                className="rounded-lg bg-[#078930] px-3 py-1 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            >
+                {pendiente ? '...' : 'Activar'}
+            </button>
+        );
+    }
+
+    return (
+        <div className="inline-block text-right">
+            <button
+                type="button"
+                disabled={pendiente}
+                onClick={() => setAbierto((v) => !v)}
+                className="rounded-lg border border-[#A3161A] px-3 py-1 text-xs font-bold text-[#A3161A] hover:bg-[#A3161A] hover:text-white cursor-pointer"
+            >
+                {abierto ? 'Cancelar' : 'Desactivar'}
+            </button>
+            {abierto && (
+                <div className="mt-2 min-w-[240px] rounded-xl border border-[#A3161A]/40 bg-[#A3161A]/5 p-2.5 text-left space-y-2">
+                    <input
+                        type="text"
+                        value={motivo}
+                        onChange={(e) => setMotivo(e.target.value)}
+                        placeholder="Motivo de desactivación..."
+                        className="w-full rounded-lg border border-[#CCCCCC] bg-white p-1.5 text-xs focus:border-[#A3161A] focus:outline-none"
+                    />
+                    <button
+                        type="button"
+                        disabled={pendiente || motivo.trim().length < 3}
+                        onClick={onConfirmarDesactivar}
+                        className="w-full rounded-lg bg-[#A3161A] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 cursor-pointer"
+                    >
+                        {pendiente ? 'Guardando...' : 'Confirmar desactivación'}
+                    </button>
+                    {error && <p className="text-[11px] font-bold text-[#A3161A]">{error}</p>}
+                </div>
+            )}
+        </div>
     );
 }

@@ -3,6 +3,7 @@ import { requireModule } from '@/lib/guards';
 import { obtenerDatosSolicitudesStaff } from '@/modules/solicitudes-staff/queries';
 import { FormSolicitudStaff } from './FormSolicitudStaff';
 import { PanelAprobacionStaff } from './PanelAprobacionStaff';
+import { TablaEvaluacionStaff } from './TablaEvaluacionStaff';
 
 export const dynamic = 'force-dynamic';
 
@@ -155,6 +156,14 @@ export default async function SolicitudesStaffPage() {
                             </tbody>
                           </table>
                         </div>
+
+                        {sol.estado === 'APROBADA' && (
+                          <TablaEvaluacionStaff
+                            solicitudId={sol.id}
+                            jornadaId={j.id}
+                            asignados={j.asignados}
+                          />
+                        )}
                       </div>
                     ),
                   )}

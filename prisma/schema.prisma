@@ -38,38 +38,40 @@ enum EstadoSolicitudStaff {
 }
 
 model Usuario {
-  id           String       @id @default(cuid())
-  nombre       String
-  email        String?      @unique
-  passwordHash String
-  rol          Rol
-  activo       Boolean      @default(true)
+  id                  String       @id @default(cuid())
+  nombre              String
+  email               String?      @unique
+  passwordHash        String
+  rol                 Rol
+  activo              Boolean      @default(true)
+  motivoDesactivacion String?
+  desactivadoEn       DateTime?
+  expoPushToken       String?
   // true mientras el usuario conserve la clave inicial o una asignada por el admin
-  debeCambiarClave Boolean  @default(false)
-  becario      Becario?
-  dependencia  Dependencia?
-  creadoEn     DateTime     @default(now())
+  debeCambiarClave    Boolean      @default(false)
+  becario             Becario?
+  dependencia         Dependencia?
+  creadoEn            DateTime     @default(now())
 
   @@index([rol, activo])
 }
 
 // CRM: ficha del becario
 model Becario {
-  id                     String            @id @default(cuid())
-  usuarioId              String            @unique
-  usuario                Usuario           @relation(fields: [usuarioId], references: [id])
-  documento              String            @unique
+  id                     String                  @id @default(cuid())
+  usuarioId              String                  @unique
+  usuario                Usuario                 @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  documento              String                  @unique
   promocion              String?
   programa               String
   semestre               Int?
   telefono               String?
-  horasRequeridas        Int               @default(100)
-  servicioPeriodoLectivo String            @default("En curso")
+  horasRequeridas        Int                     @default(100)
+  servicioPeriodoLectivo String                  @default("En curso")
   registros              RegistroHoras[]
   asignaciones           AsignacionStaff[]
   dependenciasAsignadas  AsignacionDependencia[]
   solicitudesStaff       SolicitudStaffBecario[]
-  tareas                 Tarea[]
   seguimientos           Seguimiento[]
   escaneos               Escaneo[]
   creadoEn               DateTime                @default(now())
@@ -152,13 +154,16 @@ model SolicitudStaffJornada {
 }
 
 model SolicitudStaffBecario {
-  id          String                 @id @default(cuid())
-  solicitudId String
-  solicitud   SolicitudStaff         @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
-  jornadaId   String?
-  jornada     SolicitudStaffJornada? @relation(fields: [jornadaId], references: [id], onDelete: Cascade)
-  becarioId   String
-  becario     Becario                @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  id           String                 @id @default(cuid())
+  solicitudId  String
+  solicitud    SolicitudStaff         @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  jornadaId    String?
+  jornada      SolicitudStaffJornada? @relation(fields: [jornadaId], references: [id], onDelete: Cascade)
+  becarioId    String
+  becario      Becario                @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  calificacion Int?
+  observacion  String?
+  evaluadoEn   DateTime?
 
   @@unique([solicitudId, jornadaId, becarioId])
   @@index([jornadaId])
@@ -168,7 +173,7 @@ model SolicitudStaffBecario {
 model RegistroHoras {
   id            String         @id @default(cuid())
   becarioId     String
-  becario       Becario        @relation(fields: [becarioId], references: [id])
+  becario       Becario        @relation(fields: [becarioId], references: [id], onDelete: Cascade)
   dependenciaId String
   dependencia   Dependencia    @relation(fields: [dependenciaId], references: [id])
   fecha         DateTime
@@ -187,12 +192,16 @@ model RegistroHoras {
 model Evento {
   id           String            @id @default(cuid())
   nombre       String
-  fecha        DateTime
-  lugar        String
-  cupos        Int
+  fecha        DateTime          @default(now())
+  horaInicio   String            @default("")
+  lugar        String            @default("")
+  notas        String?
+  cupos        Int               @default(0)
+  creadoEn     DateTime          @default(now())
   asignaciones AsignacionStaff[]
+  escaneos     Escaneo[]
 
-  @@index([fecha])
+  @@index([fecha(sort: Desc)])
 }
 
 model AsignacionStaff {
@@ -200,7 +209,7 @@ model AsignacionStaff {
   eventoId  String
   evento    Evento  @relation(fields: [eventoId], references: [id], onDelete: Cascade)
   becarioId String
-  becario   Becario @relation(fields: [becarioId], references: [id])
+  becario   Becario @relation(fields: [becarioId], references: [id], onDelete: Cascade)
   funcion   String  // logística, registro, protocolo...
   horas     Decimal @db.Decimal(4, 1) @default(0)
 
@@ -210,15 +219,12 @@ model AsignacionStaff {
 
 model Tarea {
   id          String      @id @default(cuid())
-  becarioId   String
-  becario     Becario     @relation(fields: [becarioId], references: [id])
   titulo      String
   descripcion String?
   fechaLimite DateTime
   estado      EstadoTarea @default(PENDIENTE)
   creadoEn    DateTime    @default(now())
 
-  @@index([becarioId])
   @@index([fechaLimite])
 }
 
@@ -261,27 +267,17 @@ model Schedule {
   @@index([dia, hora_inicio_min, hora_fin_min])
 }
 
-// Módulo de Asistencia y QR (portado desde QROA)
-model Reunion {
-  id       String    @id @default(cuid())
-  nombre   String
-  fecha    DateTime  @default(now())
-  creadoEn DateTime  @default(now())
-  escaneos Escaneo[]
-
-  @@index([fecha(sort: Desc)])
-}
-
+// Módulo de Asistencia y QR (unificado con Evento)
 model Escaneo {
   id        String      @id @default(cuid())
-  reunionId String
-  reunion   Reunion     @relation(fields: [reunionId], references: [id], onDelete: Cascade)
+  eventoId  String
+  evento    Evento      @relation(fields: [eventoId], references: [id], onDelete: Cascade)
   becarioId String
   becario   Becario     @relation(fields: [becarioId], references: [id], onDelete: Cascade)
   tipo      TipoEscaneo
   fecha     DateTime    @default(now())
 
-  // Un becario tiene como máximo un INICIO y un FIN por reunión
-  @@unique([reunionId, becarioId, tipo])
+  // Un becario tiene como máximo un INICIO y un FIN por evento
+  @@unique([eventoId, becarioId, tipo])
   @@index([becarioId])
 }

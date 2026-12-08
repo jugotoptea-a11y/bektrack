@@ -5,6 +5,10 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
 import { HORAS, toMin } from '@/modules/horario/constants';
+import {
+  EvaluacionesJornadaSchema,
+  type EvaluacionesJornadaInput,
+} from './evaluacion';
 
 const RUTA = '/dashboard/solicitudes-staff';
 
@@ -258,6 +262,73 @@ export async function eliminarSolicitudStaff(
   }
   await db.solicitudStaff.deleteMany({ where: { id: solicitudId } });
   revalidatePath(RUTA);
-  revalidatePath('/dashboard/staff');
+  revalidatePath('/dashboard/eventos');
   return { ok: true, mensaje: 'Solicitud eliminada.' };
+}
+
+export async function guardarEvaluacionesJornada(
+  entrada: EvaluacionesJornadaInput,
+): Promise<{ ok: boolean; mensaje: string }> {
+  const usuario = await requireModule('solicitudesStaff');
+  const parsed = EvaluacionesJornadaSchema.safeParse(entrada);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      mensaje: parsed.error.issues[0]?.message ?? 'Datos de valoración inválidos.',
+    };
+  }
+
+  const { solicitudId, jornadaId, evaluaciones } = parsed.data;
+  const solicitud = await db.solicitudStaff.findUnique({
+    where: { id: solicitudId },
+    select: {
+      id: true,
+      estado: true,
+      dependencia: { select: { usuarioId: true } },
+    },
+  });
+
+  if (!solicitud) {
+    return { ok: false, mensaje: 'La solicitud no existe.' };
+  }
+  if (solicitud.estado !== 'APROBADA') {
+    return {
+      ok: false,
+      mensaje: 'Solo se pueden evaluar becarios en solicitudes aprobadas.',
+    };
+  }
+  if (
+    usuario.rol !== 'ADMIN' &&
+    solicitud.dependencia.usuarioId !== usuario.id
+  ) {
+    return {
+      ok: false,
+      mensaje: 'No tienes permisos para evaluar esta solicitud.',
+    };
+  }
+
+  const ahora = new Date();
+  await db.$transaction(
+    evaluaciones.map((ev) =>
+      db.solicitudStaffBecario.updateMany({
+        where: {
+          solicitudId,
+          becarioId: ev.becarioId,
+          OR: [{ jornadaId }, { jornadaId: null }],
+        },
+        data: {
+          calificacion: ev.calificacion,
+          observacion: ev.observacion,
+          evaluadoEn: ahora,
+        },
+      }),
+    ),
+  );
+
+  revalidatePath(RUTA);
+  revalidatePath('/dashboard/crm');
+  return {
+    ok: true,
+    mensaje: `Se guardaron ${evaluaciones.length} valoración(es) correctamente.`,
+  };
 }

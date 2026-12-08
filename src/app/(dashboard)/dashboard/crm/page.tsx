@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
 import { FormBecario } from './FormBecario';
 import { SelectorHorasMeta, SelectorPeriodoLectivo } from './CeldaAjustableCrm';
+import { GestionBecario } from './GestionBecario';
 
 export default async function CrmPage({
     searchParams,
@@ -36,9 +37,19 @@ export default async function CrmPage({
                     documento: true,
                     promocion: true,
                     programa: true,
+                    semestre: true,
+                    telefono: true,
                     horasRequeridas: true,
                     servicioPeriodoLectivo: true,
-                    usuario: { select: { nombre: true, email: true } },
+                    usuario: {
+                        select: {
+                            nombre: true,
+                            email: true,
+                            activo: true,
+                            motivoDesactivacion: true,
+                            desactivadoEn: true,
+                        },
+                    },
                 },
                 orderBy: { creadoEn: 'desc' },
             }),
@@ -120,7 +131,7 @@ export default async function CrmPage({
                             <th className="p-3.5">Programa</th>
                             <th className="p-3.5">Horas de Servicio Social</th>
                             <th className="p-3.5">Servicio Social del Periodo Lectivo</th>
-                            <th className="p-3.5 text-right">Ver ficha</th>
+                            <th className="p-3.5 text-right">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -132,15 +143,29 @@ export default async function CrmPage({
                             return (
                                 <tr
                                     key={b.id}
-                                    className="border-t border-[#CCCCCC]/50 hover:bg-[#F7F7F7]/50"
+                                    className={`border-t border-[#CCCCCC]/50 hover:bg-[#F7F7F7]/50 ${
+                                        !b.usuario.activo ? 'bg-[#A3161A]/[0.03]' : ''
+                                    }`}
                                 >
                                     <td className="p-3.5 font-semibold text-[#595959] whitespace-nowrap">
                                         {promocion}
                                     </td>
                                     <td className="p-3.5 font-mono font-bold">{b.documento}</td>
                                     <td className="p-3.5">
-                                        <p className="font-bold text-[#262626]">{b.usuario.nombre}</p>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <p className="font-bold text-[#262626]">{b.usuario.nombre}</p>
+                                            {!b.usuario.activo && (
+                                                <span className="rounded-full bg-[#A3161A]/15 px-2 py-0.5 text-[10px] font-bold text-[#A3161A]">
+                                                    Inactivo
+                                                </span>
+                                            )}
+                                        </div>
                                         <p className="text-xs text-[#595959]">{b.usuario.email}</p>
+                                        {!b.usuario.activo && b.usuario.motivoDesactivacion && (
+                                            <p className="mt-0.5 text-[11px] font-medium text-[#A3161A]">
+                                                Motivo: {b.usuario.motivoDesactivacion}
+                                            </p>
+                                        )}
                                     </td>
                                     <td className="p-3.5">
                                         <p className="font-medium flex items-center gap-1.5">
@@ -161,7 +186,26 @@ export default async function CrmPage({
                                             estadoInicial={b.servicioPeriodoLectivo}
                                         />
                                     </td>
-                                    <td className="p-3.5 text-right whitespace-nowrap">
+                                    <td className="p-3.5 text-right whitespace-nowrap space-x-2">
+                                        <GestionBecario
+                                            compacto
+                                            becario={{
+                                                id: b.id,
+                                                nombre: b.usuario.nombre,
+                                                email: b.usuario.email ?? '',
+                                                documento: b.documento,
+                                                promocion: b.promocion,
+                                                programa: b.programa,
+                                                semestre: b.semestre,
+                                                telefono: b.telefono,
+                                                horasRequeridas: b.horasRequeridas,
+                                                activo: b.usuario.activo,
+                                                motivoDesactivacion: b.usuario.motivoDesactivacion,
+                                                desactivadoEn: b.usuario.desactivadoEn
+                                                    ? b.usuario.desactivadoEn.toISOString()
+                                                    : null,
+                                            }}
+                                        />
                                         <Link
                                             href={`/dashboard/crm/${b.id}`}
                                             className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013]"

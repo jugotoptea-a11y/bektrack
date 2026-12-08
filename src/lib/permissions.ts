@@ -3,11 +3,10 @@ export type Rol = 'ADMIN' | 'BECARIO' | 'DEPENDENCIA';
 export const MODULOS = {
   crm: { nombre: 'CRM', ruta: '/dashboard/crm' },
   horario: { nombre: 'Horario y Disponibilidad', ruta: '/dashboard/horario' },
-  asistencia: { nombre: 'Asistencia y QR', ruta: '/dashboard/asistencia' },
+  eventos: { nombre: 'Eventos', ruta: '/dashboard/eventos' },
   conteoHoras: { nombre: 'Conteo de horas', ruta: '/dashboard/conteo-horas' },
   registroHoras: { nombre: 'Registro de horas', ruta: '/dashboard/registro-horas' },
   dependencias: { nombre: 'Dependencias activas', ruta: '/dashboard/dependencias' },
-  staff: { nombre: 'Staff y eventos', ruta: '/dashboard/staff' },
   solicitudesStaff: { nombre: 'Solicitudes Staff', ruta: '/dashboard/solicitudes-staff' },
   tareas: { nombre: 'Tareas pendientes', ruta: '/dashboard/tareas' },
 } as const;
@@ -18,7 +17,7 @@ const TODOS = Object.keys(MODULOS) as Modulo[];
 
 export const PERMISOS: Record<Rol, Modulo[]> = {
   ADMIN: TODOS,
-  BECARIO: ['conteoHoras', 'asistencia', 'staff'],
+  BECARIO: ['conteoHoras', 'eventos'],
   DEPENDENCIA: ['registroHoras', 'solicitudesStaff'],
 };
 
@@ -27,6 +26,12 @@ export function puede(rol: Rol | undefined, modulo: Modulo): boolean {
 }
 
 export function moduloDeRuta(pathname: string): Modulo | null {
+  if (
+    pathname.startsWith('/dashboard/staff') ||
+    pathname.startsWith('/dashboard/asistencia')
+  ) {
+    return 'eventos';
+  }
   const entrada = Object.entries(MODULOS).find(([, m]) =>
     pathname.startsWith(m.ruta),
   );
