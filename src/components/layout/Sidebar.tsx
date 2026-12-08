@@ -13,7 +13,13 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { signOut } from '@/auth';
-import { MODULOS, PERMISOS, type Modulo, type Rol } from '@/lib/permissions';
+import {
+  ETIQUETA_ROL,
+  MODULOS,
+  PERMISOS,
+  type Modulo,
+  type Rol,
+} from '@/lib/permissions';
 import { CucLogo } from '@/components/ui/CucLogo';
 import { SidebarShell, NavLink } from './SidebarShell';
 
@@ -21,6 +27,7 @@ const ICONOS_MODULO: Record<Modulo, React.ReactNode> = {
   crm: <Users className="h-4 w-4" />,
   horario: <CalendarClock className="h-4 w-4" />,
   eventos: <QrCode className="h-4 w-4" />,
+  apoyosStaff: <CalendarCheck2 className="h-4 w-4" />,
   conteoHoras: <Clock className="h-4 w-4" />,
   registroHoras: <FilePlus2 className="h-4 w-4" />,
   dependencias: <Building2 className="h-4 w-4" />,
@@ -52,7 +59,7 @@ export function Sidebar({
                   BECATRACK · SAAS
                 </span>
                 <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  {rol}
+                  {ETIQUETA_ROL[rol]}
                 </span>
               </div>
             </Link>
@@ -61,7 +68,7 @@ export function Sidebar({
           {/* Menú filtrado por rol desde src/lib/permissions.ts */}
           <div className="p-4">
             <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/70">
-              Menú de navegación ({rol})
+              Menú de navegación ({ETIQUETA_ROL[rol]})
             </p>
             <nav className="space-y-1">
               <NavLink href="/dashboard" exacto>
@@ -107,7 +114,7 @@ export function Sidebar({
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-bold text-[#A3161A] hover:bg-white/90 transition-colors shadow-sm cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
-              <span>Cerrar sesión ({rol})</span>
+              <span>Cerrar sesión ({ETIQUETA_ROL[rol]})</span>
             </button>
           </form>
         </div>

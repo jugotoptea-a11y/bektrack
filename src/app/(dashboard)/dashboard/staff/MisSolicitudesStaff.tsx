@@ -7,7 +7,7 @@ export function MisSolicitudesStaff({ solicitudes }: { solicitudes: Solicitudes 
   return (
     <div className="space-y-4">
       <h2 className="text-lg font-bold text-[#262626]">
-        Apoyos Staff asignados por el Administrador ({solicitudes.length})
+        Apoyos Staff asignados por Directiva OP-A ({solicitudes.length})
       </h2>
 
       {solicitudes.length === 0 ? (
@@ -52,7 +52,7 @@ export function MisSolicitudesStaff({ solicitudes }: { solicitudes: Solicitudes 
 
             {s.observacionAdmin && (
               <p className="rounded-lg bg-[#F7F7F7] px-3 py-2 text-xs text-[#262626] border-l-4 border-l-[#A3161A]">
-                <strong>Observación Admin:</strong> {s.observacionAdmin}
+                <strong>Observación Directiva OP-A:</strong> {s.observacionAdmin}
               </p>
             )}
 

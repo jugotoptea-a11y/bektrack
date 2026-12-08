@@ -32,6 +32,11 @@ function claveHorario({ id, ...campos }: Schedule) {
   return JSON.stringify(Object.entries(campos).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+function normalizarTexto(texto: string | null | undefined): string | null {
+  if (texto == null) return null;
+  return texto.replace(/Psicolog\uFFFDa/gi, 'Psicología');
+}
+
 async function main() {
   const url = process.env.HORARIO_DATABASE_URL;
   const adminPassword = process.env.BECATRACK_ADMIN_PASSWORD;
@@ -63,7 +68,7 @@ async function main() {
   await guardarUsuario(
     db,
     admin,
-    'Administrador',
+    'Directiva OP-A',
     adminPassword,
     'ADMIN',
     admin?.email ?? null,
@@ -74,7 +79,15 @@ async function main() {
   for (const { schedules, ...s } of students) {
     await db.$transaction(
       async (tx) => {
-        await tx.student.upsert({ where: { id: s.id }, create: s, update: s });
+        const estudianteLimpio = {
+          ...s,
+          programa: normalizarTexto(s.programa),
+        };
+        await tx.student.upsert({
+          where: { id: s.id },
+          create: estudianteLimpio,
+          update: estudianteLimpio,
+        });
         const ficha = await tx.becario.findUnique({
           where: { documento: s.id },
           include: { usuario: true },
@@ -103,7 +116,7 @@ async function main() {
           activo,
         );
         const data = {
-          programa: s.programa ?? ficha?.programa ?? '',
+          programa: normalizarTexto(s.programa) ?? ficha?.programa ?? '',
           promocion: s.promo ?? ficha?.promocion ?? null,
           telefono: s.contacto ?? ficha?.telefono,
         };

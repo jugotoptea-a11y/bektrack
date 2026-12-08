@@ -1,6 +1,7 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useMemo, useState } from 'react';
 import { registrarHoras } from '@/modules/horas/actions';
+import { SelectorBecario } from '@/components/ui/SelectorBecario';
 
 type BecarioOpcion = {
   id: string;
@@ -10,16 +11,29 @@ type BecarioOpcion = {
 };
 
 type Props = {
-  dependencias?: { id: string; nombre: string }[]; // solo para el admin
+  dependencias?: { id: string; nombre: string }[]; // solo para Directiva OP-A
   becarios: BecarioOpcion[];
   esAdmin: boolean;
 };
 
 export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
   const [mensaje, accion, cargando] = useActionState(registrarHoras, undefined);
+  const [documentoSel, setDocumentoSel] = useState('');
   const sinBecarios = becarios.length === 0;
   const sinDependencias = esAdmin && (!dependencias || dependencias.length === 0);
   const deshabilitado = sinBecarios || sinDependencias;
+
+  const opcionesBecario = useMemo(
+    () =>
+      becarios.map((b) => ({
+        id: b.id,
+        valor: b.documento,
+        nombre: b.nombre,
+        documento: b.documento,
+        programa: b.programa,
+      })),
+    [becarios],
+  );
 
   return (
     <form
@@ -32,34 +46,29 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
         </h2>
         <p className="text-xs text-[#595959]">
           {esAdmin
-            ? 'Selecciona el becario activo, la dependencia, la fecha, las horas (0.5 a 12) y la actividad realizada.'
-            : 'Selecciona el becario asignado a tu dependencia, fecha, horas (0.5 a 12) y actividad realizada.'}
+            ? 'Busca y selecciona el becario activo, la dependencia, fecha, horas (0.5 a 12) y actividad realizada.'
+            : 'Busca y selecciona el becario asignado a tu dependencia, fecha, horas (0.5 a 12) y actividad realizada.'}
         </p>
       </div>
 
-      <select
+      <SelectorBecario
         name="documento"
         required
         disabled={sinBecarios}
-        defaultValue=""
-        className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm bg-white focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7] disabled:text-[#595959]"
-      >
-        <option value="" disabled>
-          {sinBecarios
+        value={documentoSel}
+        onChange={setDocumentoSel}
+        opciones={opcionesBecario}
+        ariaLabel="Seleccionar becario"
+        placeholder={
+          sinBecarios
             ? esAdmin
               ? 'No hay becarios activos registrados'
               : 'No tienes becarios asignados aún'
             : esAdmin
-              ? 'Selecciona un becario activo...'
-              : 'Selecciona un becario asignado...'}
-        </option>
-        {becarios.map((b) => (
-          <option key={b.id} value={b.documento}>
-            {b.nombre} — Doc: {b.documento}
-            {b.programa ? ` (${b.programa})` : ''}
-          </option>
-        ))}
-      </select>
+              ? 'Buscar y seleccionar becario activo...'
+              : 'Buscar y seleccionar becario asignado...'
+        }
+      />
 
       <input
         name="fecha"
@@ -106,7 +115,7 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
       />
       {sinBecarios && !esAdmin && (
         <p className="text-xs font-medium text-[#A3161A] md:col-span-2">
-          Aún no tienes estudiantes asignados por el administrador para el servicio social.
+          Aún no tienes estudiantes asignados por Directiva OP-A para el servicio social.
         </p>
       )}
       {sinDependencias && (
@@ -115,7 +124,7 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
         </p>
       )}
       <button
-        disabled={cargando || deshabilitado}
+        disabled={cargando || deshabilitado || !documentoSel}
         className="rounded-lg bg-[#A3161A] p-2.5 text-sm font-bold text-white hover:bg-[#7A1013] transition-colors md:col-span-2 cursor-pointer disabled:opacity-50"
       >
         {cargando ? 'Registrando...' : 'Registrar horas'}

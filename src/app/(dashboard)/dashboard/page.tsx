@@ -11,13 +11,19 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { auth } from '@/auth';
-import { MODULOS, PERMISOS, type Modulo } from '@/lib/permissions';
+import {
+  ETIQUETA_ROL,
+  MODULOS,
+  PERMISOS,
+  type Modulo,
+} from '@/lib/permissions';
 import { CucLogo } from '@/components/ui/CucLogo';
 
 const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
   crm: 'Ficha académica del becario, buscador por documento, gestión integral y bitácora de seguimientos.',
   horario: 'Consulta de horario académico y bloques de disponibilidad de becarios.',
-  eventos: 'Creación de eventos institucionales con control de asistencia por QR firmado, reportes en Excel y asignaciones Staff.',
+  eventos: 'Creación de eventos institucionales con control de asistencia por QR firmado y reportes en Excel.',
+  apoyosStaff: 'Consulta tus jornadas de apoyo Staff asignadas por Directiva OP-A y eventos institucionales.',
   conteoHoras: 'Progreso acumulado de horas sociales aprobadas más horas de Staff en eventos.',
   registroHoras: 'Reporte de horas realizadas en dependencias seleccionando el becario y flujo de aprobación.',
   dependencias: 'Gestión de unidades académicas y administrativas habilitadas en la CUC.',
@@ -29,6 +35,7 @@ const ICONOS_TARJETA: Record<Modulo, React.ReactNode> = {
   crm: <Users className="h-6 w-6 text-[#A3161A]" />,
   horario: <CalendarClock className="h-6 w-6 text-[#595959]" />,
   eventos: <QrCode className="h-6 w-6 text-[#A3161A]" />,
+  apoyosStaff: <CalendarCheck2 className="h-6 w-6 text-[#078930]" />,
   conteoHoras: <Clock className="h-6 w-6 text-[#078930]" />,
   registroHoras: <FilePlus2 className="h-6 w-6 text-[#C9A227]" />,
   dependencias: <Building2 className="h-6 w-6 text-[#A3161A]" />,
@@ -47,7 +54,7 @@ export default async function InicioPage() {
       <div className="rounded-2xl bg-white p-6 shadow-sm border border-[#CCCCCC]/70 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="inline-block rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#A3161A]">
-            Panel Institucional · Rol {usuario.rol}
+            Panel Institucional · {ETIQUETA_ROL[usuario.rol]}
           </span>
           <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-[#262626]">
             Hola, {usuario.name}

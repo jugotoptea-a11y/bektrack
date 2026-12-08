@@ -19,12 +19,18 @@ interface HorarioWorkspaceProps {
   initPromociones: string[];
   initAllStudents: StudentWithSchedulesDTO[];
   initialSection?: 'disponibilidad' | 'gestion';
+  initialDia?: string;
+  initialInicio?: string;
+  initialFin?: string;
 }
 
 export default function HorarioWorkspace({
   initPromociones,
   initAllStudents = [],
   initialSection = 'disponibilidad',
+  initialDia,
+  initialInicio,
+  initialFin,
 }: HorarioWorkspaceProps) {
   const [activeSection, setActiveSection] = useState<
     'disponibilidad' | 'gestion'
@@ -39,11 +45,13 @@ export default function HorarioWorkspace({
   const [selPromociones, setSelPromociones] = useState<string[]>([]);
   const [selEstudiantes, setSelEstudiantes] = useState<string[]>([]);
 
-  const [selDias, setSelDias] = useState<string[]>([]);
-  const [intervalosGlobal, setIntervalosGlobal] = useState({
-    inicio: '',
-    fin: '',
-  });
+  const [selDias, setSelDias] = useState<string[]>(() =>
+    initialDia ? [initialDia] : [],
+  );
+  const [intervalosGlobal, setIntervalosGlobal] = useState(() => ({
+    inicio: initialInicio ?? '',
+    fin: initialFin ?? '',
+  }));
   const [intervalosDia, setIntervalosDia] = useState<
     Record<string, { inicio: string; fin: string }[]>
   >({});
@@ -212,6 +220,18 @@ export default function HorarioWorkspace({
         {activeSection === 'disponibilidad' ? (
           <>
             <h2>Buscar estudiantes disponibles</h2>
+
+            {initialDia && (
+              <div className="mb-4 rounded-xl border border-[#078930]/35 bg-[#078930]/10 px-4 py-2.5 text-xs font-semibold text-[#078930]">
+                Filtro precargado para la jornada: <strong>{initialDia}</strong>
+                {initialInicio && initialFin
+                  ? ` · ${initialInicio} a ${initialFin}`
+                  : ''}
+                . Marca los becarios disponibles y haz clic en{' '}
+                <strong>&ldquo;Copiar seleccionados&rdquo;</strong> para pegarlos en la
+                solicitud.
+              </div>
+            )}
 
             <SearchFilters
               modo={modo}
