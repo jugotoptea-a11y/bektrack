@@ -14,6 +14,7 @@ import { requireModule } from '@/lib/guards';
 import { agregarSeguimiento } from '@/modules/crm/actions';
 import { resumenHoras } from '@/modules/horas/queries';
 import { BarraProgreso } from '@/components/ui/BarraProgreso';
+import { SelectorSimple } from '@/components/ui/SelectorSimple';
 import { SelectorHorasMeta, SelectorPeriodoLectivo } from '../CeldaAjustableCrm';
 import { GestionBecario } from '../GestionBecario';
 
@@ -265,16 +266,17 @@ export default async function FichaBecario({
             <MessageSquarePlus className="h-4 w-4 text-[#A3161A]" />
             <span>Registrar seguimiento</span>
           </h2>
-          <select
+          <SelectorSimple
             name="tipo"
             defaultValue="reunión"
-            className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm bg-white focus:border-[#A3161A] focus:outline-none"
-          >
-            <option value="llamada">Llamada</option>
-            <option value="reunión">Reunión</option>
-            <option value="correo">Correo</option>
-            <option value="observación">Observación</option>
-          </select>
+            ariaLabel="Tipo de seguimiento"
+            opciones={[
+              { value: 'llamada', label: 'Llamada' },
+              { value: 'reunión', label: 'Reunión' },
+              { value: 'correo', label: 'Correo' },
+              { value: 'observación', label: 'Observación' },
+            ]}
+          />
           <textarea
             name="nota"
             rows={4}

@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
+import { enviarNotificacionesExpo } from '@/lib/expo-push';
 import { requireModule } from '@/lib/guards';
 import { HORAS, toMin } from '@/modules/horario/constants';
 import {
@@ -134,7 +135,7 @@ export async function crearSolicitudStaff(
   });
 
   revalidatePath(RUTA);
-  return 'Solicitud enviada. El administrador revisará la disponibilidad y asignará el listado por jornada.';
+  return 'Solicitud enviada. Directiva OP-A revisará la disponibilidad y asignará el listado por jornada.';
 }
 
 export async function aprobarSolicitudStaff(entrada: {
@@ -144,7 +145,10 @@ export async function aprobarSolicitudStaff(entrada: {
 }): Promise<{ ok: boolean; mensaje: string }> {
   const usuario = await requireModule('solicitudesStaff');
   if (usuario.rol !== 'ADMIN') {
-    return { ok: false, mensaje: 'Solo el administrador puede aprobar solicitudes.' };
+    return {
+      ok: false,
+      mensaje: 'Solo Directiva OP-A puede aprobar solicitudes.',
+    };
   }
 
   const filas: { solicitudId: string; jornadaId: string; becarioId: string }[] = [];
@@ -173,7 +177,6 @@ export async function aprobarSolicitudStaff(entrada: {
   }
 
   await db.$transaction(async (tx) => {
-    // Si es una solicitud previa sin filas en SolicitudStaffJornada, creamos la jornada base
     const jornadasDB = await tx.solicitudStaffJornada.findMany({
       where: { solicitudId: entrada.solicitudId },
       select: { id: true },
@@ -220,7 +223,38 @@ export async function aprobarSolicitudStaff(entrada: {
     });
   });
 
+  // Notificar vía Expo Push Service (gratuito) a los becarios con app móvil vinculada
+  const becarioIdsUnicos = Array.from(new Set(filas.map((f) => f.becarioId)));
+  const [solInfo, becariosNotif] = await Promise.all([
+    db.solicitudStaff.findUnique({
+      where: { id: entrada.solicitudId },
+      select: { nombreEvento: true, dependencia: { select: { nombre: true } } },
+    }),
+    db.becario.findMany({
+      where: {
+        id: { in: becarioIdsUnicos },
+        usuario: { expoPushToken: { not: null } },
+      },
+      select: { usuario: { select: { expoPushToken: true } } },
+    }),
+  ]);
+  if (solInfo && becariosNotif.length > 0) {
+    void enviarNotificacionesExpo(
+      becariosNotif
+        .map((b) => b.usuario.expoPushToken)
+        .filter((t): t is string => Boolean(t))
+        .map((to) => ({
+          to,
+          title: 'Nuevo Apoyo Staff asignado',
+          body: `Fuiste asignado a "${solInfo.nombreEvento}" (${solInfo.dependencia.nombre}).`,
+          data: { tipo: 'apoyo_staff', solicitudId: entrada.solicitudId },
+        })),
+    );
+  }
+
   revalidatePath(RUTA);
+  revalidatePath('/dashboard/apoyos-staff');
+  revalidatePath('/dashboard/conteo-horas');
   return {
     ok: true,
     mensaje: `Solicitud aprobada y listado enviado (${filas.length} asignación(es) en ${entrada.asignacionesPorJornada.length} jornada(s)).`,
@@ -233,7 +267,10 @@ export async function rechazarSolicitudStaff(entrada: {
 }): Promise<{ ok: boolean; mensaje: string }> {
   const usuario = await requireModule('solicitudesStaff');
   if (usuario.rol !== 'ADMIN') {
-    return { ok: false, mensaje: 'Solo el administrador puede rechazar solicitudes.' };
+    return {
+      ok: false,
+      mensaje: 'Solo Directiva OP-A puede rechazar solicitudes.',
+    };
   }
 
   await db.$transaction(async (tx) => {
@@ -258,11 +295,14 @@ export async function eliminarSolicitudStaff(
 ): Promise<{ ok: boolean; mensaje: string }> {
   const usuario = await requireModule('solicitudesStaff');
   if (usuario.rol !== 'ADMIN') {
-    return { ok: false, mensaje: 'Solo el administrador puede eliminar solicitudes.' };
+    return {
+      ok: false,
+      mensaje: 'Solo Directiva OP-A puede eliminar solicitudes.',
+    };
   }
   await db.solicitudStaff.deleteMany({ where: { id: solicitudId } });
   revalidatePath(RUTA);
-  revalidatePath('/dashboard/eventos');
+  revalidatePath('/dashboard/apoyos-staff');
   return { ok: true, mensaje: 'Solicitud eliminada.' };
 }
 

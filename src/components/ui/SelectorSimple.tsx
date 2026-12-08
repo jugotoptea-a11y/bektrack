@@ -12,6 +12,7 @@ export type OpcionSimple = {
 type Props = {
   opciones: OpcionSimple[];
   value?: string;
+  defaultValue?: string;
   onChange?: (valor: string) => void;
   name?: string;
   required?: boolean;
@@ -25,6 +26,7 @@ type Props = {
 export function SelectorSimple({
   opciones,
   value,
+  defaultValue,
   onChange,
   name,
   required = false,
@@ -34,7 +36,7 @@ export function SelectorSimple({
   ariaLabel,
   className = '',
 }: Props) {
-  const [interno, setInterno] = useState(value ?? '');
+  const [interno, setInterno] = useState(value ?? defaultValue ?? '');
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
   const ref = useRef<HTMLDivElement>(null);

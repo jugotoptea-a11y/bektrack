@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
+import { enviarNotificacionesExpo } from '@/lib/expo-push';
 import { requireModule } from '@/lib/guards';
 
 const RegistroSchema = z.object({
@@ -41,6 +42,10 @@ export async function registrarHoras(
 
   const becario = await db.becario.findUnique({
     where: { documento: datos.data.documento },
+    select: {
+      id: true,
+      usuario: { select: { expoPushToken: true } },
+    },
   });
   if (!becario) return 'No existe un becario con ese documento.';
 
@@ -70,6 +75,17 @@ export async function registrarHoras(
       estado: 'APROBADO',
     },
   });
+  if (becario.usuario.expoPushToken) {
+    void enviarNotificacionesExpo([
+      {
+        to: becario.usuario.expoPushToken,
+        title: 'Nuevas horas sociales registradas',
+        body: `${dependencia.nombre} registró ${datos.data.horas} h en tu historial.`,
+        data: { tipo: 'registro_horas' },
+      },
+    ]);
+  }
+
   revalidatePath('/dashboard/registro-horas');
   revalidatePath('/dashboard/conteo-horas');
   revalidatePath('/dashboard/crm');

@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db } from '@/lib/db';
+import { emitirEventoPusher } from '@/lib/pusher';
 import { verificarToken } from './token';
 
 export type RespuestaEscaneo =
@@ -74,6 +75,11 @@ export async function procesarEscaneoQr(entrada: {
     }
     throw e;
   }
+
+  void emitirEventoPusher(`evento-${eventoId}`, 'escaneo-registrado', {
+    tipo,
+    documento: becario.documento,
+  });
 
   return { estado: 'ok', nombre, documento: becario.documento };
 }

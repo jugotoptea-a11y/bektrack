@@ -1,6 +1,7 @@
 import React, { Dispatch, SetStateAction, useEffect, useRef } from 'react';
 import { DIAS, HORAS, toMin } from '../constants';
 import type { StudentWithSchedulesDTO } from '../actions';
+import { SelectorSimple } from '@/components/ui/SelectorSimple';
 
 interface SearchFiltersProps {
   modo: 'disponibilidad' | 'antidisponibilidad';
@@ -227,45 +228,41 @@ export default function SearchFilters({
         >
           <div>
             <label>Hora inicio</label>
-            <select
+            <SelectorSimple
+              ariaLabel="Hora inicio por defecto"
               value={intervalosGlobal.inicio}
-              onChange={(e) =>
+              onChange={(val) =>
                 setIntervalosGlobal({
                   ...intervalosGlobal,
-                  inicio: e.target.value,
+                  inicio: val,
                 })
               }
-            >
-              <option value="">-- Usar por defecto --</option>
-              {HORAS.map((h) => (
-                <option key={h} value={h}>
-                  {h}
-                </option>
-              ))}
-            </select>
+              opciones={[
+                { value: '', label: '-- Usar por defecto --' },
+                ...HORAS.map((h) => ({ value: h, label: h })),
+              ]}
+            />
           </div>
           <div>
             <label>Hora fin</label>
-            <select
+            <SelectorSimple
+              ariaLabel="Hora fin por defecto"
               value={intervalosGlobal.fin}
-              onChange={(e) =>
+              onChange={(val) =>
                 setIntervalosGlobal({
                   ...intervalosGlobal,
-                  fin: e.target.value,
+                  fin: val,
                 })
               }
-            >
-              <option value="">-- Usar por defecto --</option>
-              {HORAS.filter((h) => {
-                const m = toMin(h) || 0;
-                const gIni = toMin(intervalosGlobal.inicio) || 0;
-                return !(intervalosGlobal.inicio && m <= gIni);
-              }).map((h) => (
-                <option key={h} value={h}>
-                  {h}
-                </option>
-              ))}
-            </select>
+              opciones={[
+                { value: '', label: '-- Usar por defecto --' },
+                ...HORAS.filter((h) => {
+                  const m = toMin(h) || 0;
+                  const gIni = toMin(intervalosGlobal.inicio) || 0;
+                  return !(intervalosGlobal.inicio && m <= gIni);
+                }).map((h) => ({ value: h, label: h })),
+              ]}
+            />
           </div>
         </div>
       )}
@@ -337,11 +334,10 @@ export default function SearchFilters({
                     >
                       Hora inicio
                     </label>
-                    <select
-                      className="jornada-select"
+                    <SelectorSimple
+                      ariaLabel={`Hora inicio ${d}`}
                       value={bloque.inicio}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                      onChange={(val) => {
                         setIntervalosDia((prev) => {
                           const next = { ...prev };
                           next[d] = [
@@ -351,16 +347,13 @@ export default function SearchFilters({
                           return next;
                         });
                       }}
-                    >
-                      <option value="">-- Usar por defecto --</option>
-                      {HORAS.filter((h) => !isHoraDisabled(h, false)).map(
-                        (h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
+                      opciones={[
+                        { value: '', label: '-- Usar por defecto --' },
+                        ...HORAS.filter((h) => !isHoraDisabled(h, false)).map(
+                          (h) => ({ value: h, label: h }),
                         ),
-                      )}
-                    </select>
+                      ]}
+                    />
                   </div>
                   <div>
                     <label
@@ -372,11 +365,10 @@ export default function SearchFilters({
                     >
                       Hora fin
                     </label>
-                    <select
-                      className="jornada-select"
+                    <SelectorSimple
+                      ariaLabel={`Hora fin ${d}`}
                       value={bloque.fin}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                      onChange={(val) => {
                         setIntervalosDia((prev) => {
                           const next = { ...prev };
                           next[d] = [
@@ -386,16 +378,13 @@ export default function SearchFilters({
                           return next;
                         });
                       }}
-                    >
-                      <option value="">-- Usar por defecto --</option>
-                      {HORAS.filter((h) => !isHoraDisabled(h, true)).map(
-                        (h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
+                      opciones={[
+                        { value: '', label: '-- Usar por defecto --' },
+                        ...HORAS.filter((h) => !isHoraDisabled(h, true)).map(
+                          (h) => ({ value: h, label: h }),
                         ),
-                      )}
-                    </select>
+                      ]}
+                    />
                   </div>
                   {bIdx > 0 && (
                     <button
