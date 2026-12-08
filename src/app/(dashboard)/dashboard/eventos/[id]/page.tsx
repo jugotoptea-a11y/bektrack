@@ -29,7 +29,11 @@ export default async function ReporteEventoPage({
 
   return (
     <section className="space-y-6">
-      <AutoRefresco />
+      <AutoRefresco
+        canalPusher={`evento-${evento.id}`}
+        pusherKey={process.env.PUSHER_KEY}
+        pusherCluster={process.env.PUSHER_CLUSTER}
+      />
       <Link
         href="/dashboard/eventos"
         className="inline-flex items-center gap-1.5 text-xs font-bold text-[#595959] hover:text-[#A3161A]"
@@ -50,7 +54,7 @@ export default async function ReporteEventoPage({
                 {evento.lugar}
               </span>
             )}
-            <span>· se actualiza cada 5 segundos</span>
+            <span>· actualización en vivo</span>
           </p>
         </div>
         <div className="flex gap-2 text-xs font-bold">
