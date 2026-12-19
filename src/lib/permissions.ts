@@ -16,6 +16,8 @@ export const MODULOS = {
   registroHoras: { nombre: 'Registro de horas', ruta: '/dashboard/registro-horas' },
   dependencias: { nombre: 'Dependencias activas', ruta: '/dashboard/dependencias' },
   solicitudesStaff: { nombre: 'Solicitudes Staff', ruta: '/dashboard/solicitudes-staff' },
+  disciplina: { nombre: 'Excusas y Disciplina', ruta: '/dashboard/disciplina' },
+  periodos: { nombre: 'Periodos académicos', ruta: '/dashboard/periodos' },
   tareas: { nombre: 'Tareas pendientes', ruta: '/dashboard/tareas' },
 } as const;
 
@@ -31,9 +33,11 @@ export const PERMISOS: Record<Rol, Modulo[]> = {
     'registroHoras',
     'dependencias',
     'solicitudesStaff',
+    'disciplina',
+    'periodos',
     'tareas',
   ],
-  BECARIO: ['conteoHoras', 'eventos', 'apoyosStaff'],
+  BECARIO: ['conteoHoras', 'eventos', 'apoyosStaff', 'disciplina'],
   DEPENDENCIA: ['registroHoras', 'solicitudesStaff'],
 };
 

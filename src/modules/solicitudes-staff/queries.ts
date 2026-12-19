@@ -44,13 +44,16 @@ export interface JornadaSolicitudDTO {
 export async function obtenerDatosSolicitudesStaff(
   rol: 'ADMIN' | 'DEPENDENCIA' | 'BECARIO',
   usuarioId: string,
+  wherePeriodo: Record<string, unknown> = {},
 ) {
   const esAdmin = rol === 'ADMIN';
 
   const [solicitudes, becariosActivos, estudiantes, dependencias] =
     await Promise.all([
       db.solicitudStaff.findMany({
-        where: esAdmin ? {} : { dependencia: { usuarioId } },
+        where: esAdmin
+          ? { ...wherePeriodo }
+          : { dependencia: { usuarioId }, ...wherePeriodo },
         include: {
           dependencia: {
             select: {

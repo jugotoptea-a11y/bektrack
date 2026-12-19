@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-18  
 **Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`)  
-**Estado actual:** **Fase 1 — Bloque A implementado** y verificado con `npx tsc --noEmit` (0 errores). Base de datos Neon sincronizada con `prisma db push`. Pendiente correr pruebas (cuando lo indiques), hacer commit y definir detalles técnicos de **Bloque B**.
+**Estado actual:** **Fase 1 (Bloque A) y Fase 2 (Bloque B) implementados** y verificados con `npx tsc --noEmit` (0 errores) y Neon DB sincronizada (`prisma db push`). Pendiente ejecutar pruebas (cuando lo indiques) y hacer commit.
 
 ---
 
@@ -44,5 +44,5 @@
 
 ## 4. Próximo paso
 
-1. Validar visualmente Bloque A y, cuando indiques, ejecutar la suite de pruebas y commit en inglés.
-2. Definir detalles técnicos y pasar a **Fase 2 — Bloque B** (`Excusa`, `LlamadoAtencion`, `ActaCompromiso` e importador masivo CSV/Excel de dependencias).
+1. Validar visualmente Bloque B (Periodos, Disciplina + subida/descarga R2, Importador de dependencias), correr pruebas cuando lo indiques y hacer commit en inglés.
+2. Cuando decidas, pasar a **Fase 3 (Futuro)**: Módulo de Proyectos y lector automático de notas académicas.

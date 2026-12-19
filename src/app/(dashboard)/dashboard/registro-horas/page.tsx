@@ -1,21 +1,34 @@
 import { FilePlus2, PlusCircle, Star, Trash2 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
+import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import { eliminarRegistroHoras } from '@/modules/horas/actions';
 import { FormRegistro } from './FormRegistro';
 
-export default async function RegistroHorasPage() {
+export default async function RegistroHorasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periodo?: string }>;
+}) {
   const usuario = await requireModule('registroHoras');
   const esAdmin = usuario.rol === 'ADMIN';
+  const { periodo: codigoSolicitado } = await searchParams;
+  const { visibles, seleccionado } = await resolverPeriodoConsulta(
+    usuario.rol,
+    codigoSolicitado,
+  );
+  const wherePeriodo = filtroPeriodoPrisma(seleccionado);
 
   const [registros, dependencias, asignacionesDep, becariosActivos] =
     await Promise.all([
       db.registroHoras.findMany({
         where: esAdmin
-          ? { estado: { not: 'RECHAZADO' } }
+          ? { estado: { not: 'RECHAZADO' }, ...wherePeriodo }
           : {
               dependencia: { usuarioId: usuario.id },
               estado: { not: 'RECHAZADO' },
+              ...wherePeriodo,
             },
         select: {
           id: true,
@@ -185,20 +198,27 @@ export default async function RegistroHorasPage() {
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-          <FilePlus2 className="h-7 w-7 text-[#A3161A]" />
-          <span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+            <FilePlus2 className="h-7 w-7 text-[#A3161A]" />
+            <span>
+              {esAdmin
+                ? 'Historial de horas sociales · Directiva OP-A'
+                : 'Registro de horas sociales'}
+            </span>
+          </h1>
+          <p className="mt-1 text-sm text-[#595959]">
             {esAdmin
-              ? 'Historial de horas sociales · Directiva OP-A'
-              : 'Registro de horas sociales'}
-          </span>
-        </h1>
-        <p className="mt-1 text-sm text-[#595959]">
-          {esAdmin
-            ? 'Consulta las horas registradas por las dependencias (y registra las asignaciones propias de OP-A). Se suman directamente sin aprobación.'
-            : 'Registra las horas sociales cumplidas por los becarios asignados a tu dependencia (máximo 500 h por registro), junto con días, responsable y valoración.'}
-        </p>
+              ? 'Consulta las horas registradas por las dependencias (y registra las asignaciones propias de OP-A). Se suman directamente sin aprobación.'
+              : 'Registra las horas sociales cumplidas por los becarios asignados a tu dependencia (máximo 500 h por registro), junto con días, responsable y valoración.'}
+          </p>
+        </div>
+        <SelectorPeriodoBarra
+          rutaBase="/dashboard/registro-horas"
+          visibles={visibles}
+          seleccionadoId={seleccionado?.id}
+        />
       </div>
 
       {!esAdmin ? (

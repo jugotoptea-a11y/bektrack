@@ -7,6 +7,7 @@ import {
     AdministrarDependencia,
     BotonEstadoDependencia,
 } from './FormDependencia';
+import { ImportadorDependencias } from './ImportadorDependencias';
 
 export default async function DependenciasPage() {
     await requireModule('dependencias');
@@ -76,6 +77,8 @@ export default async function DependenciasPage() {
                 <FormDependencia />
                 <FormClave />
             </div>
+
+            <ImportadorDependencias />
 
             <div className="rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70 overflow-x-auto">
                 <table className="w-full text-left text-sm">

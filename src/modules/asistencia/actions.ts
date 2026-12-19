@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
+import { obtenerPeriodoActivo } from '@/lib/periodo';
 import { firmarToken } from './token';
 import { procesarEscaneoQr, type RespuestaEscaneo } from './procesar-escaneo';
 
@@ -157,6 +158,8 @@ export async function crearEventoUnificado(_prev: string | undefined, form: Form
     return err instanceof Error ? err.message : 'No se pudo resolver la convocatoria.';
   }
 
+  const periodoActivo = await obtenerPeriodoActivo();
+
   await db.evento.create({
     data: {
       nombre: datos.data.nombre,
@@ -166,6 +169,7 @@ export async function crearEventoUnificado(_prev: string | undefined, form: Form
       lugar: datos.data.lugar,
       notas: datos.data.notas,
       estado: 'ACTIVA',
+      periodoId: periodoActivo.id,
       criterioConvocatoria: convocatoria.criterioConvocatoria,
       convocados:
         convocatoria.becarioIds.length > 0

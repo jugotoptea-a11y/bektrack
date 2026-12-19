@@ -25,16 +25,16 @@ Vista macro de hacia dónde va el proyecto. Para el estado diario ver [CONTEXT.m
 
 ---
 
-## Fase 2 — Bloque B *(Siguiente entrega)*
-- [ ] **Módulo Disciplinario:** `Excusa` (`EX`), `LlamadoAtencion` y `ActaCompromiso` (alerta/registro al acumular 3 llamados).
-- [ ] **Importador Masivo de Dependencias:** carga CSV/Excel con previsualización y validación para ~70 dependencias (reutilizando `exceljs` / `csv-parse`).
+## Fase 2 — Bloque B *(Completado — pendiente pruebas y commit)*
+- [x] **Periodo Académico Global (`PeriodoAcademico`):** gestión en `/dashboard/periodos` con periodo activo único y matriz de visibilidad por rol (`ADMIN`, `BECARIO`, `DEPENDENCIA`).
+- [x] **Módulo Disciplinario (`/dashboard/disciplina`):** `Excusa` (`EX`) radicada por `Becario` con soporte privado en **Cloudflare R2 Free (10 GB, tope 9.5 GB en código)**, `LlamadoAtencion` al cerrar asistencia, `ActaCompromiso` al acumular 3 llamados por periodo y reversión automática a `ANULADA` ante excusa aprobada; visible para el becario.
+- [x] **Importador Masivo de Dependencias:** carga CSV/Excel en dos fases (reutilizando `exceljs` / `csv-parse`) con resolución de duplicados **caso por caso** (omitir vs. actualizar).
 
 ---
 
 ## Fase 3 — Futuro / Hardening
 - [ ] **Módulo de Proyectos:** gestión dedicada de proyectos de la beca con fechas de realización (integrables al calendario).
 - [ ] **Lector automático de notas académicas:** carga de PDF/imagen por estudiante con extracción automática de notas por cortes.
-- [ ] **Periodo académico transversal** (`2026-1`, `2026-2`, ...) en métricas, horas y disciplina.
 - [ ] **Canales privados Pusher** y monitoreo de cuota Sandbox (o migración open-source tipo Soketi si se excede el plan).
 - [ ] **Ampliación de `/dashboard/metricas`** con reportes y gráficas institucionales.
 - [ ] Limpieza del modelo legacy `AsignacionStaff` y actualización de `README.md`.

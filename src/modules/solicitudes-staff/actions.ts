@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { enviarNotificacionesExpo } from '@/lib/expo-push';
 import { requireModule } from '@/lib/guards';
+import { obtenerPeriodoActivo } from '@/lib/periodo';
 import { HORAS, toMin } from '@/modules/horario/constants';
 import {
   EvaluacionesJornadaSchema,
@@ -113,9 +114,12 @@ export async function crearSolicitudStaff(
     0,
   );
 
+  const periodoActivo = await obtenerPeriodoActivo();
+
   await db.solicitudStaff.create({
     data: {
       dependenciaId: dependencia.id,
+      periodoId: periodoActivo.id,
       nombreEvento: datos.data.nombreEvento,
       fecha: primera.fecha,
       horaInicio: primera.horaInicio,

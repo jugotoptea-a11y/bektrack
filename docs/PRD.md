@@ -58,14 +58,17 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
   - `nivelIngles`: nivel de inglés reportado/certificado.
   - **Promedios académicos por semestre y cortes:** registro estructurado de notas/promedios por periodo académico y corte (carga manual en Bloque A).
 
-### 2.5. Disciplina, Excusas y Actas de Compromiso *(Bloque B — Siguiente entrega)*
+### 2.5. Periodo Académico Global y Disciplina *(Bloque B — Diseño cerrado)*
 Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
-- **Excusas (`Excusa`):** justificación (`EX`) asociada a inasistencias en reuniones o apoyos Staff, con revisión por `Directiva OP-A`.
-- **Llamados de Atención (`LlamadoAtencion`):** registro por inasistencias injustificadas o incumplimientos, con conteo automático por becario.
-- **Actas de Compromiso (`ActaCompromiso`):** al acumular **3 llamados de atención**, alerta y habilitación/registro de Acta de Compromiso.
+- **Periodo Académico Global (`PeriodoAcademico`):** `Directiva OP-A` crea periodos (`2026-1`, `2026-2`, `2027-2`, ...), define el periodo activo del sistema y configura qué periodos son visibles para cada rol (`Directiva OP-A`, `Becario`, `Dependencia`). El conteo de llamados se reinicia cada semestre.
+- **Excusas (`Excusa` — `EX`):** radicadas por el `Becario` desde su portal con **archivo de soporte privado obligatorio** (PDF/imagen en Cloudflare R2 Free con tope de cuota controlado) y revisadas (aprobadas/rechazadas) únicamente por `Directiva OP-A`.
+- **Llamados de Atención (`LlamadoAtencion`):** emitidos al cerrar la asistencia de una reunión para ausentes sin excusa aprobada (o de forma manual por OP-A). **Solo `Directiva OP-A`** puede levantar/anular un llamado.
+- **Actas de Compromiso (`ActaCompromiso`):** al acumular **3 llamados vigentes** en el mismo periodo académico se genera el acta. Si una excusa se aprueba retroactivamente y baja el conteo de 3 a 2, el llamado y el acta se marcan automáticamente como **anulados** conservando historial.
+- **Visibilidad del Becario:** el `Becario` visualiza en su portal sus excusas, llamados de atención y actas de compromiso correspondientes a los periodos visibles para su rol.
 
-### 2.6. Importador Masivo de Dependencias *(Bloque B — Siguiente entrega)*
-- Carga masiva mediante archivo **CSV/Excel** para ~70 dependencias desde `Directiva OP-A`, con previsualización de filas válidas, duplicados y errores antes de confirmar.
+### 2.6. Importador Masivo de Dependencias *(Bloque B — Diseño cerrado)*
+- Carga masiva mediante archivo **CSV/Excel** desde `Directiva OP-A` con previsualización previa (filas nuevas, duplicadas e inválidas).
+- Ante duplicados, `Directiva OP-A` decide **caso por caso** si omitir o actualizar cada fila antes de confirmar. *(La importación del archivo definitivo de ~70 dependencias se realizará posteriormente.)*
 
 ### 2.7. Alcance Futuro *(Fase 3 — Fuera de Bloques A y B)*
 - **Módulo de Proyectos:** gestión dedicada de proyectos realizados dentro de la beca, con visualización de sus fechas de realización en el calendario.

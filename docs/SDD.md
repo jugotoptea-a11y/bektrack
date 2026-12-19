@@ -74,14 +74,39 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 
 ---
 
-## 4. Diseño Técnico — Bloque B (Por detallar antes de iniciar)
+## 4. Diseño Técnico — Bloque B (Decisiones cerradas)
 
-### 4.1. Disciplina (`Excusa`, `LlamadoAtencion`, `ActaCompromiso`)
-- Pendiente definir: quién radica `Excusa`, estados de revisión, relación con `Evento` y/o `SolicitudStaffJornada`, si una excusa aprobada revierte un llamado, campo `periodo` académico (ej. `2026-2`), regla transaccional y constraint de idempotencia al llegar a **3 llamados** (y qué ocurre al llegar a 6+), manejo de adjuntos privados y posible reúso de `Seguimiento`.
+> [!IMPORTANT]
+> Junto con la migración Prisma de Bloque B, actualizar `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts` a `'v7-bloque-b-periodos-disciplina-r2'` y documentar en `.env.example` las variables solo de servidor de Cloudflare R2 (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`).
 
-### 4.2. Importador Masivo de Dependencias
-- Reutilizar `exceljs` y `csv-parse` ya instalados.
-- Pendiente definir: plantilla de columnas, clave de deduplicación (`Dependencia.nombre` es `@unique`), política ante duplicados (omitir/actualizar/rechazar), atomicidad, si crea cuentas `Usuario`, límite de archivo/filas y sanitización contra formula injection (`=`, `+`, `-`, `@`).
+### 4.1. Periodo Académico Global (`PeriodoAcademico`)
+- **Modelo:** `PeriodoAcademico(id, codigo @unique, nombre, activo, visibleAdmin, visibleBecario, visibleDependencia, creadoEn, actualizadoEn)`.
+- **Alcance transversal:** relación opcional `periodoId` en `Evento`, `RegistroHoras`, `SolicitudStaff`, `Excusa`, `LlamadoAtencion` y `ActaCompromiso`. Al crear registros se etiqueta con el periodo `activo = true`.
+- **Gestión y filtro:** `src/lib/periodo.ts` (`obtenerPeriodoActivo`, `obtenerPeriodosVisibles(rol)`, `resolverPeriodoConsulta`) y módulo `/dashboard/periodos` exclusivo para `Directiva OP-A`.
+
+### 4.2. Disciplina (`Excusa`, `LlamadoAtencion`, `ActaCompromiso`) y Cloudflare R2
+- **Enums y modelos Prisma:**
+  - `EstadoExcusa`: `PENDIENTE | APROBADA | RECHAZADA`.
+  - `EstadoLlamado`: `VIGENTE | ANULADO`.
+  - `EstadoActa`: `PENDIENTE | FIRMADA | ANULADA`.
+  - `Excusa`: `becarioId`, `periodoId`, `eventoId?`, `jornadaStaffId?`, `motivo`, `estado`, `observacionAdmin?`, `soporteNombre`, `soporteMime`, `soporteTamano`, `soporteStorageKey`, `revisadoPorId?`, `revisadoEn?`, `creadoEn`.
+  - `LlamadoAtencion`: `becarioId`, `periodoId`, `eventoId?`, `jornadaStaffId?`, `motivo`, `estado`, `excusaId?`, `motivoAnulacion?`, `anuladoPorId?`, `anuladoEn?`, `creadoEn` con `@@unique([becarioId, eventoId])`.
+  - `ActaCompromiso`: `becarioId`, `periodoId`, `numeroCiclo @default(1)`, `estado`, `observaciones?`, `motivoAnulacion?`, `anuladaEn?`, `creadoEn`, `actualizadoEn` con `@@unique([becarioId, periodoId, numeroCiclo])`.
+- **Almacenamiento privado Cloudflare R2 Free (10 GB):**
+  - Cliente liviano `src/lib/r2.ts` con AWS Signature V4 (`node:crypto` + `fetch`, sin SDK pesado).
+  - Validación previa en servidor: MIME allowlist (`application/pdf`, `image/jpeg`, `image/png`, `image/webp`), máximo `3 MB` por archivo y cuota acumulada en BD `SUM(Excusa.soporteTamano) + size <= 9.5 GB`. Limpieza en R2 si falla la inserción SQL.
+  - Descarga privada por `GET /api/excusas/[id]/soporte` (solo `ADMIN` o `BECARIO` dueño, con `X-Content-Type-Options: nosniff`).
+- **Flujo transaccional y permisos:**
+  - Al cerrar asistencia de un `Evento` (`/dashboard/eventos/[id]`), `Directiva OP-A` emite `LlamadoAtencion` para convocados ausentes sin excusa aprobada; al llegar a múltiplos de 3 llamados vigentes en el mismo `periodoId`, se crea/activa `ActaCompromiso` dentro de la misma transacción.
+  - Solo `Directiva OP-A` aprueba/rechaza excusas o levanta llamados. Si una excusa aprobada o un levantamiento reduce los llamados vigentes por debajo de `3 * numeroCiclo`, el llamado pasa a `ANULADO` y el acta asociada pasa a `ANULADA` con `motivoAnulacion`.
+  - El `Becario` radica excusas y consulta sus excusas, llamados y actas en `/dashboard/disciplina` (para periodos con `visibleBecario = true`).
+
+### 4.3. Importador Masivo de Dependencias (CSV / Excel)
+- Reutiliza `exceljs` y `csv-parse` ya instalados en `package.json`, restringido a `ADMIN`.
+- Límite de `2 MB` / `500` filas y sanitización contra formula injection (`=`, `+`, `-`, `@`).
+- **Dos fases (`src/modules/dependencias/importar.ts` + `ImportadorDependencias.tsx`):**
+  1. `analizarArchivoDependencias`: clasifica filas en `nuevas`, `duplicadas` (cruce por `Dependencia.nombre`) e `invalidas`.
+  2. `confirmarImportacionDependencias`: ejecuta en transacción aplicando la decisión **caso por caso** (`CREAR`, `ACTUALIZAR`, `OMITIR`) elegida por `Directiva OP-A`, creando cuentas `Usuario` (`rol: 'DEPENDENCIA'`, clave inicial `dependencia2026`) para las nuevas.
 
 ---
 

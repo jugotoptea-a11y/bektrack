@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { enviarNotificacionesExpo } from '@/lib/expo-push';
 import { requireModule } from '@/lib/guards';
+import { obtenerPeriodoActivo } from '@/lib/periodo';
 
 function parseFechaBogota(v: string): Date {
   if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T12:00:00-05:00`);
@@ -128,11 +129,14 @@ export async function registrarHoras(
     return 'Solo la dependencia dueña (o Directiva OP-A en sus asignaciones propias) puede calificar o comentar el servicio social.';
   }
 
+  const periodoActivo = await obtenerPeriodoActivo();
+
   // Las horas de servicio social se registran directamente como vigentes (sin flujo de aprobación)
   await db.registroHoras.create({
     data: {
       becarioId: becario.id,
       dependenciaId: dependencia.id,
+      periodoId: periodoActivo.id,
       fecha: datos.data.fecha,
       horas: datos.data.horas,
       actividad: datos.data.actividad,
