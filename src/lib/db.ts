@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as {
   prismaSchemaVersion?: string;
 };
 
-const CURRENT_SCHEMA_VERSION = 'v5-eventos-evaluaciones-push';
+const CURRENT_SCHEMA_VERSION = 'v6-bloque-a-calendario-horas-crm';
 
 if (globalForPrisma.prismaSchemaVersion !== CURRENT_SCHEMA_VERSION) {
   globalForPrisma.prisma = undefined;

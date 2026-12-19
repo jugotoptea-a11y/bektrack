@@ -52,6 +52,18 @@ export function FormBecario() {
             />
             <div className="grid grid-cols-2 gap-2">
                 <input
+                    name="municipio"
+                    placeholder="Municipio"
+                    className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+                />
+                <input
+                    name="nivelIngles"
+                    placeholder="Inglés (ej. B1, B2)"
+                    className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+                />
+            </div>
+            <div className="grid grid-cols-2 gap-2 md:col-span-3">
+                <input
                     name="telefono"
                     placeholder="Teléfono"
                     className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"

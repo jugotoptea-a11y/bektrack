@@ -1,27 +1,34 @@
 'use client';
-import { Trash2 } from 'lucide-react';
+import { Ban, Trash2 } from 'lucide-react';
 import { eliminarEvento } from '../actions';
 
-export function BotonEliminar({ id, nombre }: { id: string; nombre: string }) {
+export function BotonEliminar({
+  id,
+  nombre,
+  tieneEscaneos = false,
+}: {
+  id: string;
+  nombre: string;
+  tieneEscaneos?: boolean;
+}) {
   return (
     <form
       action={eliminarEvento.bind(null, id)}
       onSubmit={(e) => {
-        if (
-          !window.confirm(
-            `¿Eliminar "${nombre}" y todos sus registros de asistencia? No se puede deshacer.`,
-          )
-        ) {
+        const msg = tieneEscaneos
+          ? `¿Cancelar "${nombre}"? Ya tiene asistencias QR registradas, por lo que se marcará como CANCELADA preservando el historial.`
+          : `¿Eliminar "${nombre}"? No tiene asistencias registradas y se eliminará definitivamente.`;
+        if (!window.confirm(msg)) {
           e.preventDefault();
         }
       }}
     >
       <button
         className="rounded-lg p-2 text-[#A5A5A5] hover:bg-[#A3161A]/10 hover:text-[#A3161A] cursor-pointer"
-        aria-label={`Eliminar ${nombre}`}
-        title={`Eliminar ${nombre}`}
+        aria-label={tieneEscaneos ? `Cancelar ${nombre}` : `Eliminar ${nombre}`}
+        title={tieneEscaneos ? `Cancelar ${nombre} (conserva historial)` : `Eliminar ${nombre}`}
       >
-        <Trash2 className="h-4 w-4" />
+        {tieneEscaneos ? <Ban className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
       </button>
     </form>
   );

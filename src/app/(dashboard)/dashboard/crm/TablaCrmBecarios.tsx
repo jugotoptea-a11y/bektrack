@@ -24,6 +24,11 @@ export type FilaBecarioCrm = {
   promocionRaw: string | null;
   programa: string;
   semestre: number | null;
+  municipio: string;
+  municipioRaw: string | null;
+  nivelIngles: string;
+  nivelInglesRaw: string | null;
+  ultimoPromedio: string | null;
   telefono: string | null;
   horasLlevadas: number;
   horasRequeridas: number;
@@ -40,6 +45,8 @@ type ColumnaOrden =
   | 'documento'
   | 'nombre'
   | 'programa'
+  | 'municipio'
+  | 'nivelIngles'
   | 'horasLlevadas'
   | 'servicioPeriodoLectivo';
 
@@ -74,6 +81,8 @@ export function TablaCrmBecarios({
   const [busqueda, setBusqueda] = useState(busquedaInicial);
   const [selPromociones, setSelPromociones] = useState<string[]>([]);
   const [selProgramas, setSelProgramas] = useState<string[]>([]);
+  const [selMunicipios, setSelMunicipios] = useState<string[]>([]);
+  const [selIngles, setSelIngles] = useState<string[]>([]);
   const [selPeriodos, setSelPeriodos] = useState<string[]>([]);
   const [selCuentas, setSelCuentas] = useState<string[]>([]);
   const [selProgresos, setSelProgresos] = useState<string[]>([]);
@@ -90,6 +99,14 @@ export function TablaCrmBecarios({
       contarOpciones(
         filas.map((f) => f.programa || 'Sin programa registrado'),
       ),
+    [filas],
+  );
+  const opcionesMunicipio = useMemo(
+    () => contarOpciones(filas.map((f) => f.municipio)),
+    [filas],
+  );
+  const opcionesIngles = useMemo(
+    () => contarOpciones(filas.map((f) => f.nivelIngles)),
     [filas],
   );
   const opcionesPeriodo = useMemo(
@@ -145,8 +162,30 @@ export function TablaCrmBecarios({
         limpiar: () => setSelPeriodos([]),
       });
     }
+    if (selMunicipios.length > 0) {
+      chips.push({
+        clave: 'municipio',
+        texto: `Municipio: ${selMunicipios.join(', ')}`,
+        limpiar: () => setSelMunicipios([]),
+      });
+    }
+    if (selIngles.length > 0) {
+      chips.push({
+        clave: 'ingles',
+        texto: `Inglés: ${selIngles.join(', ')}`,
+        limpiar: () => setSelIngles([]),
+      });
+    }
     return chips;
-  }, [selPromociones, selCuentas, selProgramas, selProgresos, selPeriodos]);
+  }, [
+    selPromociones,
+    selCuentas,
+    selProgramas,
+    selMunicipios,
+    selIngles,
+    selProgresos,
+    selPeriodos,
+  ]);
 
   const hayFiltrosActivos =
     busqueda.trim() !== '' || chipsActivos.length > 0;
@@ -155,6 +194,8 @@ export function TablaCrmBecarios({
     setBusqueda('');
     setSelPromociones([]);
     setSelProgramas([]);
+    setSelMunicipios([]);
+    setSelIngles([]);
     setSelPeriodos([]);
     setSelCuentas([]);
     setSelProgresos([]);
@@ -175,7 +216,9 @@ export function TablaCrmBecarios({
           f.email.toLowerCase().includes(q) ||
           f.documento.toLowerCase().includes(q) ||
           f.programa.toLowerCase().includes(q) ||
-          f.promocion.toLowerCase().includes(q);
+          f.promocion.toLowerCase().includes(q) ||
+          f.municipio.toLowerCase().includes(q) ||
+          f.nivelIngles.toLowerCase().includes(q);
         if (!coincide) return false;
       }
 
@@ -184,6 +227,12 @@ export function TablaCrmBecarios({
       }
       const prog = f.programa || 'Sin programa registrado';
       if (selProgramas.length > 0 && !selProgramas.includes(prog)) {
+        return false;
+      }
+      if (selMunicipios.length > 0 && !selMunicipios.includes(f.municipio)) {
+        return false;
+      }
+      if (selIngles.length > 0 && !selIngles.includes(f.nivelIngles)) {
         return false;
       }
       if (
@@ -222,6 +271,12 @@ export function TablaCrmBecarios({
         case 'programa':
           cmp = (a.programa || '').localeCompare(b.programa || '', 'es');
           break;
+        case 'municipio':
+          cmp = a.municipio.localeCompare(b.municipio, 'es');
+          break;
+        case 'nivelIngles':
+          cmp = a.nivelIngles.localeCompare(b.nivelIngles, 'es');
+          break;
         case 'servicioPeriodoLectivo':
           cmp = a.servicioPeriodoLectivo.localeCompare(
             b.servicioPeriodoLectivo,
@@ -240,6 +295,8 @@ export function TablaCrmBecarios({
     busqueda,
     selPromociones,
     selProgramas,
+    selMunicipios,
+    selIngles,
     selPeriodos,
     selCuentas,
     selProgresos,
@@ -357,6 +414,26 @@ export function TablaCrmBecarios({
               </th>
               <th className="p-2.5">
                 <FiltroColumnaExcel
+                  titulo="Municipio"
+                  ordenActivo={columnaOrden === 'municipio' ? direccionOrden : null}
+                  onOrdenar={(d) => ordenar('municipio', d)}
+                  opciones={opcionesMunicipio}
+                  seleccionados={selMunicipios}
+                  onAplicarFiltro={setSelMunicipios}
+                />
+              </th>
+              <th className="p-2.5">
+                <FiltroColumnaExcel
+                  titulo="Inglés"
+                  ordenActivo={columnaOrden === 'nivelIngles' ? direccionOrden : null}
+                  onOrdenar={(d) => ordenar('nivelIngles', d)}
+                  opciones={opcionesIngles}
+                  seleccionados={selIngles}
+                  onAplicarFiltro={setSelIngles}
+                />
+              </th>
+              <th className="p-2.5">
+                <FiltroColumnaExcel
                   titulo="Horas de Servicio Social"
                   numerico
                   ordenActivo={
@@ -421,6 +498,17 @@ export function TablaCrmBecarios({
                     <GraduationCap className="h-4 w-4 shrink-0 text-[#A3161A]" />
                     <span>{b.programa || 'Sin programa registrado'}</span>
                   </p>
+                  {b.ultimoPromedio && (
+                    <p className="mt-0.5 text-[11px] font-semibold text-[#595959]">
+                      Prom: {b.ultimoPromedio}
+                    </p>
+                  )}
+                </td>
+                <td className="p-3.5 text-xs text-[#595959] whitespace-nowrap">
+                  {b.municipio}
+                </td>
+                <td className="p-3.5 text-xs font-bold text-[#262626] whitespace-nowrap">
+                  {b.nivelIngles}
                 </td>
                 <td className="p-3.5">
                   <SelectorHorasMeta
@@ -446,6 +534,8 @@ export function TablaCrmBecarios({
                       promocion: b.promocionRaw,
                       programa: b.programa,
                       semestre: b.semestre,
+                      municipio: b.municipioRaw,
+                      nivelIngles: b.nivelInglesRaw,
                       telefono: b.telefono,
                       horasRequeridas: b.horasRequeridas,
                       activo: b.activo,
@@ -466,7 +556,7 @@ export function TablaCrmBecarios({
 
             {filasFiltradasYOrdenadas.length === 0 && (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-sm text-[#595959]">
+                <td colSpan={9} className="p-8 text-center text-sm text-[#595959]">
                   No hay becarios que coincidan con los filtros seleccionados.
                 </td>
               </tr>

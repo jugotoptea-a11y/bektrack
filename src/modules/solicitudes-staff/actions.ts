@@ -324,7 +324,7 @@ export async function guardarEvaluacionesJornada(
     select: {
       id: true,
       estado: true,
-      dependencia: { select: { usuarioId: true } },
+      dependencia: { select: { usuarioId: true, esInstitucional: true } },
     },
   });
 
@@ -337,16 +337,17 @@ export async function guardarEvaluacionesJornada(
       mensaje: 'Solo se pueden evaluar becarios en solicitudes aprobadas.',
     };
   }
-  if (usuario.rol !== 'DEPENDENCIA') {
+  const esPropiaDeOpa =
+    usuario.rol === 'ADMIN' && solicitud.dependencia.esInstitucional;
+  const esPropiaDeDependencia =
+    usuario.rol === 'DEPENDENCIA' &&
+    solicitud.dependencia.usuarioId === usuario.id;
+
+  if (!esPropiaDeOpa && !esPropiaDeDependencia) {
     return {
       ok: false,
-      mensaje: 'Solo la dependencia solicitante puede calificar el desempeño del Staff.',
-    };
-  }
-  if (solicitud.dependencia.usuarioId !== usuario.id) {
-    return {
-      ok: false,
-      mensaje: 'No tienes permisos para evaluar esta solicitud.',
+      mensaje:
+        'Solo la dependencia solicitante (o Directiva OP-A en sus asignaciones propias) puede valorar este Staff.',
     };
   }
 

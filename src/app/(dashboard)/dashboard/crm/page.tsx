@@ -13,7 +13,7 @@ export default async function CrmPage({
   const { q = '' } = await searchParams;
   const termino = q.trim();
 
-  const [becarios, registrosAgrupados, estudiantesPromo] = await Promise.all([
+  const [becarios, registrosAgrupados, estudiantesHorario] = await Promise.all([
     db.becario.findMany({
       select: {
         id: true,
@@ -21,9 +21,16 @@ export default async function CrmPage({
         promocion: true,
         programa: true,
         semestre: true,
+        municipio: true,
+        nivelIngles: true,
         telefono: true,
         horasRequeridas: true,
         servicioPeriodoLectivo: true,
+        promedios: {
+          orderBy: [{ periodo: 'desc' }, { actualizadoEn: 'desc' }],
+          take: 1,
+          select: { periodo: true, corte: true, promedio: true },
+        },
         usuario: {
           select: {
             nombre: true,
@@ -42,34 +49,45 @@ export default async function CrmPage({
       _sum: { horas: true },
     }),
     db.student.findMany({
-      select: { id: true, promo: true },
+      select: { id: true, promo: true, municipio: true },
     }),
   ]);
 
   const mapaRegistro = new Map(
     registrosAgrupados.map((r) => [r.becarioId, Number(r._sum.horas ?? 0)]),
   );
-  const mapaPromo = new Map(estudiantesPromo.map((e) => [e.id, e.promo]));
+  const mapaEstudiante = new Map(estudiantesHorario.map((e) => [e.id, e]));
 
-  const filas: FilaBecarioCrm[] = becarios.map((b) => ({
-    id: b.id,
-    documento: b.documento,
-    promocion: b.promocion ?? mapaPromo.get(b.documento) ?? '—',
-    promocionRaw: b.promocion,
-    programa: b.programa,
-    semestre: b.semestre,
-    telefono: b.telefono,
-    horasLlevadas: mapaRegistro.get(b.id) ?? 0,
-    horasRequeridas: b.horasRequeridas,
-    servicioPeriodoLectivo: b.servicioPeriodoLectivo,
-    nombre: b.usuario.nombre,
-    email: b.usuario.email ?? '',
-    activo: b.usuario.activo,
-    motivoDesactivacion: b.usuario.motivoDesactivacion,
-    desactivadoEn: b.usuario.desactivadoEn
-      ? b.usuario.desactivadoEn.toISOString()
-      : null,
-  }));
+  const filas: FilaBecarioCrm[] = becarios.map((b) => {
+    const est = mapaEstudiante.get(b.documento);
+    const ultimo = b.promedios[0];
+    return {
+      id: b.id,
+      documento: b.documento,
+      promocion: b.promocion ?? est?.promo ?? '—',
+      promocionRaw: b.promocion,
+      programa: b.programa,
+      semestre: b.semestre,
+      municipio: b.municipio ?? est?.municipio ?? '—',
+      municipioRaw: b.municipio ?? est?.municipio ?? null,
+      nivelIngles: b.nivelIngles ?? '—',
+      nivelInglesRaw: b.nivelIngles,
+      ultimoPromedio: ultimo
+        ? `${Number(ultimo.promedio).toFixed(2)} (${ultimo.periodo} ${ultimo.corte})`
+        : null,
+      telefono: b.telefono,
+      horasLlevadas: mapaRegistro.get(b.id) ?? 0,
+      horasRequeridas: b.horasRequeridas,
+      servicioPeriodoLectivo: b.servicioPeriodoLectivo,
+      nombre: b.usuario.nombre,
+      email: b.usuario.email ?? '',
+      activo: b.usuario.activo,
+      motivoDesactivacion: b.usuario.motivoDesactivacion,
+      desactivadoEn: b.usuario.desactivadoEn
+        ? b.usuario.desactivadoEn.toISOString()
+        : null,
+    };
+  });
 
   return (
     <section className="space-y-6">
@@ -79,8 +97,8 @@ export default async function CrmPage({
           <span>CRM de becarios CUC</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
-          Ficha académica e historial de seguimiento. Filtra por columna y ordena haciendo
-          clic en cualquier encabezado.
+          Ficha académica, municipio, nivel de inglés, promedios e historial de
+          seguimiento. Filtra por columna y ordena haciendo clic en cualquier encabezado.
         </p>
       </div>
 

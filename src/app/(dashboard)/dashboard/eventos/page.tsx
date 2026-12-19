@@ -5,11 +5,19 @@ import {
   Download,
   MapPin,
   QrCode,
+  RotateCcw,
   ScanLine,
+  Users,
 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
-import { historialBecario } from '@/modules/asistencia/queries';
+import {
+  fechaYmdBogota,
+  historialBecario,
+  itemsCalendarioAdmin,
+  itemsCalendarioBecario,
+} from '@/modules/asistencia/queries';
+import { reactivarEvento } from '@/modules/asistencia/actions';
 import {
   ETIQUETA_ESTADO,
   formatoFecha,
@@ -17,7 +25,9 @@ import {
 } from '@/modules/asistencia/resumen';
 import { MiQr } from '@/modules/asistencia/components/MiQr';
 import { BotonEliminar } from '@/modules/asistencia/components/BotonEliminar';
+import { CalendarioEventos } from './CalendarioEventos';
 import { FormEvento } from './FormEvento';
+import { BotonEditarEvento } from './BotonEditarEvento';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,12 +41,13 @@ export default async function EventosPage() {
   const usuario = await requireModule('eventos');
 
   if (usuario.rol === 'BECARIO') {
-    const [becario, historial] = await Promise.all([
+    const [becario, historial, itemsCalendario] = await Promise.all([
       db.becario.findUnique({
         where: { usuarioId: usuario.id },
         select: { id: true, documento: true },
       }),
       historialBecario(usuario.id),
+      itemsCalendarioBecario(usuario.id),
     ]);
 
     return (
@@ -45,11 +56,11 @@ export default async function EventosPage() {
           <div>
             <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
               <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
-              <span>Reuniones, Eventos y QR</span>
+              <span>Reuniones, Calendario y QR</span>
             </h1>
             <p className="mt-1 text-sm text-[#595959]">
-              Muestra tu código QR para registrar asistencia en reuniones y eventos
-              institucionales.
+              Consulta tus reuniones convocadas y tus apoyos Staff aprobados (con su
+              dependencia) y muestra tu código QR para registrar asistencia.
             </p>
           </div>
           <Link
@@ -60,6 +71,9 @@ export default async function EventosPage() {
             <span>Ver mis Apoyos Staff</span>
           </Link>
         </div>
+
+        {/* Calendario del Becario (solo lectura: reuniones convocadas + Staff con dependencia) */}
+        <CalendarioEventos items={itemsCalendario} esAdmin={false} />
 
         {/* Mi QR de Asistencia e Historial de Eventos */}
         <div className="grid gap-6 lg:grid-cols-5">
@@ -76,7 +90,7 @@ export default async function EventosPage() {
           <div className="lg:col-span-3 space-y-3">
             <h2 className="text-lg font-bold text-[#262626] flex items-center gap-2">
               <QrCode className="h-5 w-5 text-[#A3161A]" />
-              <span>Historial de asistencia a eventos ({historial.length})</span>
+              <span>Historial de asistencia a reuniones ({historial.length})</span>
             </h2>
             <div className="overflow-x-auto rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70">
               <table className="w-full text-left text-sm">
@@ -91,11 +105,20 @@ export default async function EventosPage() {
                   {historial.map((e) => (
                     <tr key={e.id} className="border-t border-[#CCCCCC]/50">
                       <td className="p-3">
-                        <p className="font-bold text-[#262626]">{e.nombre}</p>
+                        <p
+                          className={`font-bold ${
+                            e.estadoEvento === 'CANCELADA'
+                              ? 'line-through text-[#595959]'
+                              : 'text-[#262626]'
+                          }`}
+                        >
+                          {e.nombre}
+                        </p>
                         {e.lugar && (
                           <p className="text-xs text-[#595959]">
                             {e.lugar}
                             {e.horaInicio ? ` · ${e.horaInicio}` : ''}
+                            {e.horaFin ? ` - ${e.horaFin}` : ''}
                           </p>
                         )}
                       </td>
@@ -103,18 +126,24 @@ export default async function EventosPage() {
                         {formatoFecha(e.fecha)}
                       </td>
                       <td className="p-3">
-                        <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${CLASE_ESTADO[e.estado]}`}
-                        >
-                          {ETIQUETA_ESTADO[e.estado]}
-                        </span>
+                        {e.estadoEvento === 'CANCELADA' ? (
+                          <span className="inline-block rounded-full bg-[#EAEAEA] px-2.5 py-0.5 text-xs font-bold text-[#595959]">
+                            Cancelada
+                          </span>
+                        ) : (
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${CLASE_ESTADO[e.estado]}`}
+                          >
+                            {ETIQUETA_ESTADO[e.estado]}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}
                   {historial.length === 0 && (
                     <tr>
                       <td colSpan={3} className="p-4 text-[#595959]">
-                        Aún no hay eventos registrados.
+                        Aún no hay reuniones registradas para ti.
                       </td>
                     </tr>
                   )}
@@ -127,29 +156,69 @@ export default async function EventosPage() {
     );
   }
 
-  // Vista ADMIN: 2 secciones claras (Crear Eventos + Control de Asistencia y QR)
-  const eventos = await db.evento.findMany({
-    orderBy: { fecha: 'desc' },
-    include: {
-      _count: { select: { escaneos: true, asignaciones: true } },
-    },
-  });
+  // Vista Directiva OP-A: Calendario + Crear Reuniones + Control de Asistencia y QR
+  const [eventos, itemsCalendario, becariosActivos] = await Promise.all([
+    db.evento.findMany({
+      orderBy: { fecha: 'desc' },
+      include: {
+        _count: { select: { escaneos: true, convocados: true } },
+      },
+    }),
+    itemsCalendarioAdmin(),
+    db.becario.findMany({
+      where: { usuario: { activo: true } },
+      orderBy: { usuario: { nombre: 'asc' } },
+      select: {
+        id: true,
+        documento: true,
+        promocion: true,
+        programa: true,
+        municipio: true,
+        usuario: { select: { nombre: true } },
+      },
+    }),
+  ]);
+
+  const opcionesConvocatoria = {
+    promociones: Array.from(
+      new Set(becariosActivos.map((b) => b.promocion).filter((v): v is string => Boolean(v))),
+    ).sort(),
+    programas: Array.from(
+      new Set(becariosActivos.map((b) => b.programa).filter(Boolean)),
+    ).sort(),
+    municipios: Array.from(
+      new Set(becariosActivos.map((b) => b.municipio).filter((v): v is string => Boolean(v))),
+    ).sort(),
+    becarios: becariosActivos.map((b) => ({
+      id: b.id,
+      nombre: b.usuario.nombre,
+      documento: b.documento,
+      programa: b.programa,
+    })),
+  };
 
   return (
     <section className="space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
           <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
-          <span>Reuniones, Eventos y QR</span>
+          <span>Reuniones, Calendario y QR</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
-          Cada evento creado habilita automáticamente su espacio de escaneo QR (INICIO /
-          FIN), reporte en vivo y exportación a Excel.
+          Gestiona reuniones con convocatoria congelada, visualiza el calendario junto
+          con las jornadas de Apoyo Staff aprobadas y controla la asistencia QR.
         </p>
       </div>
 
-      {/* Sección 1: Crear y Gestionar Eventos */}
-      <FormEvento />
+      {/* Calendario Directiva OP-A */}
+      <CalendarioEventos
+        items={itemsCalendario}
+        esAdmin
+        opcionesConvocatoria={opcionesConvocatoria}
+      />
+
+      {/* Sección 1: Crear y Gestionar Reuniones */}
+      <FormEvento opciones={opcionesConvocatoria} />
 
       {/* Sección 2: Control de Asistencia y QR */}
       <div className="space-y-3">
@@ -162,23 +231,44 @@ export default async function EventosPage() {
 
         {eventos.length === 0 ? (
           <div className="rounded-xl bg-white p-8 text-center text-sm text-[#595959] shadow-sm border border-[#CCCCCC]/70">
-            Aún no hay eventos. Crea el primero con el formulario superior.
+            Aún no hay reuniones. Crea la primera con el formulario superior.
           </div>
         ) : (
           <div className="space-y-3">
             {eventos.map((e) => (
               <article
                 key={e.id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70"
+                className={`flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-5 shadow-sm border ${
+                  e.estado === 'CANCELADA'
+                    ? 'border-[#CCCCCC] opacity-80'
+                    : 'border-[#CCCCCC]/70'
+                }`}
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-extrabold text-[#262626]">
+                    <h3
+                      className={`text-base font-extrabold ${
+                        e.estado === 'CANCELADA'
+                          ? 'line-through text-[#595959]'
+                          : 'text-[#262626]'
+                      }`}
+                    >
                       {e.nombre}
                     </h3>
+                    {e.estado === 'CANCELADA' && (
+                      <span className="rounded-full bg-[#EAEAEA] px-2.5 py-0.5 text-[11px] font-bold text-[#595959]">
+                        CANCELADA
+                      </span>
+                    )}
                     <span className="rounded-full bg-[#F7F7F7] border border-[#CCCCCC]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#595959]">
                       {e._count.escaneos} escaneos QR
                     </span>
+                    {e.criterioConvocatoria && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#A3161A]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#A3161A]">
+                        <Users className="h-3 w-3" />
+                        {e.criterioConvocatoria}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-[#595959] flex flex-wrap items-center gap-2">
                     <span>
@@ -187,6 +277,7 @@ export default async function EventosPage() {
                         timeZone: 'America/Bogota',
                       })}
                       {e.horaInicio ? ` · ${e.horaInicio}` : ''}
+                      {e.horaFin ? ` - ${e.horaFin}` : ''}
                     </span>
                     {e.lugar && (
                       <span className="inline-flex items-center gap-1">
@@ -201,13 +292,22 @@ export default async function EventosPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                  <Link
-                    href={`/dashboard/eventos/${e.id}/escanear`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-2 text-white hover:bg-[#7A1013]"
-                  >
-                    <ScanLine className="h-4 w-4" />
-                    <span>Escanear QR</span>
-                  </Link>
+                  {e.estado === 'ACTIVA' ? (
+                    <Link
+                      href={`/dashboard/eventos/${e.id}/escanear`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-2 text-white hover:bg-[#7A1013]"
+                    >
+                      <ScanLine className="h-4 w-4" />
+                      <span>Escanear QR</span>
+                    </Link>
+                  ) : (
+                    <form action={reactivarEvento.bind(null, e.id)}>
+                      <button className="inline-flex items-center gap-1.5 rounded-lg border border-[#078930] bg-white px-3 py-2 text-[#078930] hover:bg-[#078930] hover:text-white cursor-pointer">
+                        <RotateCcw className="h-4 w-4" />
+                        <span>Reactivar</span>
+                      </button>
+                    </form>
+                  )}
                   <Link
                     href={`/dashboard/eventos/${e.id}`}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 py-2 text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A]"
@@ -222,7 +322,28 @@ export default async function EventosPage() {
                     <Download className="h-4 w-4" />
                     <span>Excel</span>
                   </a>
-                  <BotonEliminar id={e.id} nombre={e.nombre} />
+                  <BotonEditarEvento
+                    evento={{
+                      id: e.id,
+                      tipo: 'EVENTO',
+                      titulo: e.nombre,
+                      fechaIso: fechaYmdBogota(e.fecha),
+                      horaInicio: e.horaInicio,
+                      horaFin: e.horaFin,
+                      lugar: e.lugar,
+                      notas: e.notas,
+                      estado: e.estado,
+                      criterioConvocatoria: e.criterioConvocatoria,
+                    }}
+                    opciones={opcionesConvocatoria}
+                  />
+                  {e.estado === 'ACTIVA' && (
+                    <BotonEliminar
+                      id={e.id}
+                      nombre={e.nombre}
+                      tieneEscaneos={e._count.escaneos > 0}
+                    />
+                  )}
                 </div>
               </article>
             ))}

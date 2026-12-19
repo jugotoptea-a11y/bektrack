@@ -1,4 +1,4 @@
-import { FilePlus2, PlusCircle, Trash2 } from 'lucide-react';
+import { FilePlus2, PlusCircle, Star, Trash2 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
 import { eliminarRegistroHoras } from '@/modules/horas/actions';
@@ -22,13 +22,17 @@ export default async function RegistroHorasPage() {
           fecha: true,
           horas: true,
           actividad: true,
+          diasSemana: true,
+          responsable: true,
+          calificacion: true,
+          comentario: true,
           becario: {
             select: {
               documento: true,
               usuario: { select: { nombre: true } },
             },
           },
-          dependencia: { select: { nombre: true } },
+          dependencia: { select: { nombre: true, responsable: true } },
         },
         orderBy: { creadoEn: 'desc' },
       }),
@@ -90,7 +94,8 @@ export default async function RegistroHorasPage() {
             <th className="p-3.5">Becario</th>
             {esAdmin && <th className="p-3.5">Dependencia</th>}
             <th className="p-3.5">Fecha</th>
-            <th className="p-3.5">Actividad</th>
+            <th className="p-3.5">Actividad y Días</th>
+            <th className="p-3.5">Valoración</th>
             <th className="p-3.5">Horas</th>
             {esAdmin && <th className="p-3.5 text-right">Acción</th>}
           </tr>
@@ -107,14 +112,46 @@ export default async function RegistroHorasPage() {
                 </p>
                 <p className="text-xs text-[#595959]">Doc: {r.becario.documento}</p>
               </td>
-              {esAdmin && <td className="p-3.5 font-medium">{r.dependencia.nombre}</td>}
-              <td className="p-3.5 text-[#595959]">
-                {r.fecha.toLocaleDateString('es-CO')}
+              {esAdmin && (
+                <td className="p-3.5">
+                  <p className="font-medium text-[#262626]">{r.dependencia.nombre}</p>
+                  <p className="text-[11px] text-[#595959]">
+                    Resp: {r.responsable || r.dependencia.responsable}
+                  </p>
+                </td>
+              )}
+              <td className="p-3.5 text-xs text-[#595959] whitespace-nowrap">
+                {r.fecha.toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })}
               </td>
-              <td className="p-3.5 text-xs text-[#595959] max-w-xs">
-                {r.actividad}
+              <td className="p-3.5 text-xs text-[#595959] max-w-xs space-y-1">
+                <p className="text-[#262626]">{r.actividad}</p>
+                {r.diasSemana && (
+                  <p className="text-[11px] font-semibold text-[#A3161A]">
+                    Días: {r.diasSemana}
+                  </p>
+                )}
+                {!esAdmin && r.responsable && (
+                  <p className="text-[11px] text-[#595959]">
+                    Resp: {r.responsable}
+                  </p>
+                )}
               </td>
-              <td className="p-3.5 font-bold text-[#078930]">{Number(r.horas)} h</td>
+              <td className="p-3.5 text-xs max-w-xs space-y-1">
+                {r.calificacion ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FCD116]/30 px-2 py-0.5 text-[11px] font-extrabold text-[#262626]">
+                    <Star className="h-3 w-3 text-[#C9A227] fill-[#C9A227]" />
+                    {r.calificacion} / 5
+                  </span>
+                ) : (
+                  <span className="text-[#A5A5A5]">Sin calificar</span>
+                )}
+                {r.comentario && (
+                  <p className="text-[11px] text-[#595959] italic">{r.comentario}</p>
+                )}
+              </td>
+              <td className="p-3.5 font-bold text-[#078930] whitespace-nowrap">
+                {Number(r.horas)} h
+              </td>
               {esAdmin && (
                 <td className="p-3.5 text-right whitespace-nowrap">
                   <form action={eliminarRegistroHoras.bind(null, r.id)}>
@@ -134,7 +171,7 @@ export default async function RegistroHorasPage() {
           {registros.length === 0 && (
             <tr>
               <td
-                colSpan={esAdmin ? 6 : 4}
+                colSpan={esAdmin ? 7 : 5}
                 className="p-6 text-center text-sm text-[#595959]"
               >
                 Aún no hay horas registradas.
@@ -159,18 +196,14 @@ export default async function RegistroHorasPage() {
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
           {esAdmin
-            ? 'Consulta todas las horas registradas por las dependencias (se suman directamente al avance del becario, sin requerir aprobación).'
-            : 'Registra las horas sociales cumplidas por los becarios asignados a tu dependencia. Se acreditan de inmediato y sin límite fijo por registro.'}
+            ? 'Consulta las horas registradas por las dependencias (y registra las asignaciones propias de OP-A). Se suman directamente sin aprobación.'
+            : 'Registra las horas sociales cumplidas por los becarios asignados a tu dependencia (máximo 500 h por registro), junto con días, responsable y valoración.'}
         </p>
       </div>
 
-      {/* Vista personalizada por rol */}
       {!esAdmin ? (
         <>
-          <FormRegistro
-            becarios={becariosSeleccionables}
-            esAdmin={false}
-          />
+          <FormRegistro becarios={becariosSeleccionables} esAdmin={false} />
           {tablaRegistros}
         </>
       ) : (
@@ -178,7 +211,7 @@ export default async function RegistroHorasPage() {
           <details className="rounded-xl border border-[#CCCCCC]/80 bg-white p-4 shadow-sm">
             <summary className="cursor-pointer text-xs font-bold text-[#A3161A] inline-flex items-center gap-1.5 hover:underline">
               <PlusCircle className="h-4 w-4" />
-              <span>Registrar horas manualmente en nombre de una dependencia</span>
+              <span>Registrar horas manualmente (OP-A o en nombre de una dependencia)</span>
             </summary>
             <div className="mt-4">
               <FormRegistro

@@ -27,6 +27,7 @@ export type SolicitudStaffItem = {
     nombre: string;
     responsable: string;
     email: string | null;
+    esInstitucional?: boolean;
   };
   jornadas: JornadaSolicitudDTO[];
 };
@@ -312,8 +313,9 @@ export function BandejaSolicitudesStaff({
                                 </table>
                               </div>
 
-                              {/* Solo la Dependencia puede calificar el Staff */}
-                              {!esAdmin && sol.estado === 'APROBADA' && (
+                              {/* La Dependencia valora su Staff; Directiva OP-A solo valora si es Staff propio (esInstitucional) */}
+                              {((!esAdmin || sol.dependencia.esInstitucional) &&
+                                sol.estado === 'APROBADA') && (
                                 <TablaEvaluacionStaff
                                   solicitudId={sol.id}
                                   jornadaId={j.id}

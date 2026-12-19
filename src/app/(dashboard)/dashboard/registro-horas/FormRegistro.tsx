@@ -1,8 +1,11 @@
 'use client';
 import { useActionState, useMemo, useState } from 'react';
+import { Star } from 'lucide-react';
 import { registrarHoras } from '@/modules/horas/actions';
 import { SelectorBecario } from '@/components/ui/SelectorBecario';
 import { SelectorSimple } from '@/components/ui/SelectorSimple';
+
+const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
 type BecarioOpcion = {
   id: string;
@@ -12,7 +15,7 @@ type BecarioOpcion = {
 };
 
 type Props = {
-  dependencias?: { id: string; nombre: string }[]; // solo para Directiva OP-A
+  dependencias?: { id: string; nombre: string; responsable?: string }[];
   becarios: BecarioOpcion[];
   esAdmin: boolean;
 };
@@ -23,6 +26,9 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
   const [dependenciaSel, setDependenciaSel] = useState(
     dependencias?.[0]?.id ?? '',
   );
+  const [diasSeleccionados, setDiasSeleccionados] = useState<string[]>([]);
+  const [calificacion, setCalificacion] = useState<string>('');
+
   const sinBecarios = becarios.length === 0;
   const sinDependencias = esAdmin && (!dependencias || dependencias.length === 0);
   const deshabilitado = sinBecarios || sinDependencias;
@@ -44,19 +50,28 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
     [dependencias],
   );
 
+  const toggleDia = (dia: string) => {
+    setDiasSeleccionados((prev) =>
+      prev.includes(dia) ? prev.filter((d) => d !== dia) : [...prev, dia],
+    );
+  };
+
   return (
     <form
       action={accion}
       className="grid gap-3 rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 md:grid-cols-2"
     >
+      <input type="hidden" name="diasSemana" value={diasSeleccionados.join(', ')} />
+      <input type="hidden" name="calificacion" value={calificacion} />
+
       <div className="md:col-span-2">
         <h2 className="text-base font-bold text-[#262626]">
           Registrar horas sociales
         </h2>
         <p className="text-xs text-[#595959]">
           {esAdmin
-            ? 'Busca y selecciona el becario, la dependencia, fecha, cantidad de horas y actividad realizada. Las horas se suman directamente sin aprobación.'
-            : 'Busca y selecciona el becario asignado a tu dependencia, fecha, cantidad de horas y actividad realizada. Se suman directamente al historial del becario.'}
+            ? 'Selecciona el becario, la dependencia, fecha, horas (máx. 500 h), días, responsable y valoración. Se suman directamente sin aprobación.'
+            : 'Selecciona el becario asignado a tu dependencia, fecha, horas (máx. 500 h), días, responsable y valoración. Se acreditan de inmediato.'}
         </p>
       </div>
 
@@ -91,12 +106,13 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
         type="number"
         step="any"
         min="0.1"
-        placeholder="Cantidad de horas (ej. 4, 8.5, 20)"
+        max="500"
+        placeholder="Cantidad de horas (máx. 500)"
         required
         disabled={deshabilitado}
         className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
       />
-      {dependencias && (
+      {dependencias ? (
         <SelectorSimple
           name="dependenciaId"
           required
@@ -108,7 +124,51 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
           placeholder="Seleccionar dependencia..."
           ariaLabel="Seleccionar dependencia"
         />
+      ) : (
+        <input
+          name="responsable"
+          placeholder="Responsable / supervisor directo (opcional)"
+          disabled={deshabilitado}
+          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
+        />
       )}
+
+      {dependencias && (
+        <input
+          name="responsable"
+          placeholder="Responsable / supervisor directo (opcional; usa el de la dependencia por defecto)"
+          disabled={deshabilitado}
+          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm md:col-span-2 focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
+        />
+      )}
+
+      {/* Días de la semana */}
+      <div className="md:col-span-2 space-y-1.5">
+        <span className="text-xs font-bold text-[#595959]">
+          Días de la semana en que prestó el servicio (opcional)
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {DIAS.map((dia) => {
+            const activo = diasSeleccionados.includes(dia);
+            return (
+              <button
+                key={dia}
+                type="button"
+                disabled={deshabilitado}
+                onClick={() => toggleDia(dia)}
+                className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                  activo
+                    ? 'border-[#A3161A] bg-[#A3161A] text-white'
+                    : 'border-[#CCCCCC] bg-white text-[#595959] hover:border-[#A3161A]'
+                }`}
+              >
+                {dia}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <textarea
         name="actividad"
         placeholder="Actividad realizada"
@@ -116,6 +176,42 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
         disabled={deshabilitado}
         className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm md:col-span-2 focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
       />
+
+      {/* Calificación 1-5 y comentario */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-bold text-[#595959] inline-flex items-center gap-1">
+          <Star className="h-3.5 w-3.5 text-[#C9A227]" />
+          Calificación del desempeño (1 a 5, opcional)
+        </span>
+        <div className="flex items-center gap-1.5">
+          {[1, 2, 3, 4, 5].map((n) => {
+            const activo = calificacion === String(n);
+            return (
+              <button
+                key={n}
+                type="button"
+                disabled={deshabilitado}
+                onClick={() => setCalificacion(activo ? '' : String(n))}
+                className={`h-8 w-8 rounded-lg border text-xs font-extrabold cursor-pointer ${
+                  activo
+                    ? 'border-[#C9A227] bg-[#FCD116]/30 text-[#262626]'
+                    : 'border-[#CCCCCC] bg-white text-[#595959] hover:border-[#C9A227]'
+                }`}
+              >
+                {n}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <input
+        name="comentario"
+        placeholder="Comentario / observación cualitativa (opcional)"
+        disabled={deshabilitado}
+        className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
+      />
+
       {sinBecarios && !esAdmin && (
         <p className="text-xs font-medium text-[#A3161A] md:col-span-2">
           Aún no tienes estudiantes asignados por Directiva OP-A para el servicio social.

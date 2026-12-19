@@ -100,7 +100,16 @@ export default async function DependenciasPage() {
                             }));
                             return (
                                 <tr key={d.id} className="border-t border-[#CCCCCC]/50 hover:bg-[#F7F7F7]/50">
-                                    <td className="p-3.5 font-bold text-[#262626]">{d.nombre}</td>
+                                    <td className="p-3.5 font-bold text-[#262626]">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span>{d.nombre}</span>
+                                            {d.esInstitucional && (
+                                                <span className="rounded-full bg-[#A3161A] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                                    OP-A
+                                                </span>
+                                            )}
+                                        </div>
+                                    </td>
                                     <td className="p-3.5 text-[#595959]">{d.responsable}</td>
                                     <td className="p-3.5 text-[#595959]">{d.email}</td>
                                     <td className="p-3.5">
@@ -134,6 +143,7 @@ export default async function DependenciasPage() {
                                                 nombre: d.nombre,
                                                 responsable: d.responsable,
                                                 email: d.email,
+                                                esInstitucional: d.esInstitucional,
                                             }}
                                             tieneUsuario={Boolean(d.usuarioId)}
                                             becariosAsignados={asignados}

@@ -63,6 +63,7 @@ export async function solicitudesAsignadasBecario(usuarioId: string) {
       return {
         id: j.id,
         orden: j.orden,
+        fechaIso: j.fecha.toISOString(),
         fechaTexto: j.fecha.toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }),
         diaSemana: diaSemanaDeFecha(j.fecha) ?? 'DOMINGO',
         horaInicio: j.horaInicio,

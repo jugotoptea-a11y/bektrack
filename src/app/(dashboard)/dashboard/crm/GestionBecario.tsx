@@ -17,6 +17,8 @@ export type BecarioEditable = {
   promocion: string | null;
   programa: string;
   semestre: number | null;
+  municipio: string | null;
+  nivelIngles: string | null;
   telefono: string | null;
   horasRequeridas: number;
   activo: boolean;
@@ -242,6 +244,28 @@ export function GestionBecario({
               min={1}
               max={12}
               defaultValue={becario.semestre ?? ''}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[#595959] mb-0.5">
+              Municipio
+            </label>
+            <input
+              name="municipio"
+              defaultValue={becario.municipio ?? ''}
+              placeholder="Ej. Barranquilla, Soledad..."
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[#595959] mb-0.5">
+              Nivel de inglés
+            </label>
+            <input
+              name="nivelIngles"
+              defaultValue={becario.nivelIngles ?? ''}
+              placeholder="Ej. A1, A2, B1, B2, C1"
               className={inputCls}
             />
           </div>

@@ -1,0 +1,93 @@
+# PRD — Requerimientos, Casos de Uso y Alcance (BecaTrack)
+
+Documento de producto que define **qué** hace BecaTrack, para quién, sus reglas de negocio cerradas y el alcance por fases derivado de `LIBRO_GENERAL.xlsx` y `SERVICIO_SOCIAL.xlsx`.  
+Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [ROADMAP.md](ROADMAP.md).
+
+---
+
+## 1. Roles y Reglas de Permisos
+
+| Rol en BD | Etiqueta en UI | Capacidades principales |
+| :--- | :--- | :--- |
+| `ADMIN` | **Directiva OP-A** | Administración general: CRM de becarios, crear/editar/cancelar reuniones con audiencia configurable, aprobar y asignar solicitudes Staff, métricas (`/dashboard/metricas`), y (Bloque B) disciplina e importación masiva. **También actúa como dependencia propia** para becarios asignados a Opción Atlántico: registra/valora su propio Servicio Social y Staff, mientras que las valoraciones de **otras dependencias** las consulta únicamente en **solo lectura**. |
+| `BECARIO` | **Becario** | Código QR dinámico de asistencia, historial de asistencia, calendario en solo lectura (reuniones a las que fue convocado + apoyos Staff aprobados mostrando la **Dependencia**), y consulta de su conteo de horas y apoyos Staff. **No carga horas de Servicio Social.** |
+| `DEPENDENCIA` | **Dependencia** | Registro directo de horas de Servicio Social (incluyendo días, responsable, calificación 1–5 y comentario) para becarios asignados a ella, envío de solicitudes de apoyo Staff multijornada y valoración 1–5 de los becarios asignados a sus solicitudes. |
+
+**Requerimiento general de navegación:** la barra lateral puede ocultarse/colapsarse en todas las vistas *(implementado en `SidebarShell.tsx`)*.
+
+---
+
+## 2. Casos de Uso y Alcance por Módulo
+
+### 2.1. Calendario de Reuniones y Apoyos Staff *(Bloque A)*
+- **Vista `Directiva OP-A`:**
+  - Visualiza en un calendario mensual/semanal todas las reuniones (`Evento`) y todas las jornadas de solicitudes de Staff aprobadas.
+  - Puede **crear, editar y cancelar** reuniones indicando fecha, `horaInicio`, `horaFin` y lugar.
+  - **Audiencia configurable (lista congelada):** al crear o editar una reunión, define a quiénes citar (general, por promociones, carreras, municipios o selección manual de becarios). La lista de convocados queda **congelada** al guardar para que cambios futuros en el perfil de un becario no alteren convocatorias pasadas.
+  - **Cancelación con historial preservado:** si se elimina una reunión que ya cuenta con asistencias QR escaneadas, no se borran sus registros; pasa a estado `CANCELADA` conservando el historial para auditoría.
+- **Vista `Becario`:**
+  - Visualiza en **solo lectura** únicamente las reuniones en cuya lista de convocados esté incluido y sus jornadas de apoyo Staff aprobadas.
+  - En cada apoyo Staff visualiza explícitamente la **Dependencia** solicitante/asignada.
+- **UI/UX del calendario:**
+  - Diferenciación por color entre Reunión/Evento y Apoyo Staff (y marca visual si una reunión está `CANCELADA`).
+  - Detalle al hacer clic: título, fecha, hora inicio/fin, lugar/salón y, cuando es Staff, la **Dependencia**.
+
+### 2.2. Solicitudes de Staff y Disponibilidad *(Base implementada + regla OP-A)*
+- Bandeja compacta con tarjetas colapsables por defecto.
+- Modal central de asignación de becarios.
+- Botón **"Abrir Horario y Disponibilidad"** prefiltrado con día, hora inicio y hora fin de la jornada (`J1`, `J2`, ...).
+- Botón **"Guardar Valoraciones"** resaltado cuando existen cambios sin guardar.
+- **Regla de valoración:** cada dependencia valora su propio Staff; `Directiva OP-A` valora el Staff asignado a OP-A misma y ve en **solo lectura** las valoraciones realizadas por otras dependencias.
+- **Métrica de Apoyos Staff:** se contabiliza exclusivamente como **cantidad** de asignaciones de solicitudes Staff aprobadas (no en horas, ni mezclada con reuniones/eventos).
+
+### 2.3. Servicio Social — Registro de Horas *(Bloque A)*
+- **Reglas de negocio cerradas:**
+  - Las horas **no** las carga el becario; las registra directamente la `Dependencia` (o `Directiva OP-A` para becarios asignados a OP-A) sin paso adicional de aprobación.
+  - Tope técnico de **500 horas** por registro (`> 0` y `<= 500`).
+- **Campos del registro (`SERVICIO_SOCIAL.xlsx`):**
+  - `diasSemana`: días de la semana en que el becario presta el servicio (ej. Lunes, Miércoles, Viernes).
+  - `responsable`: nombre del supervisor o encargado directo (permite especificar un encargado puntual o usar el de la dependencia).
+  - `calificacion`: evaluación numérica entera de **1 a 5** escrita por la dependencia solicitante (u OP-A en sus asignaciones propias).
+  - `comentario`: observaciones cualitativas escritas por la dependencia solicitante (u OP-A en sus asignaciones propias).
+
+### 2.4. CRM de Becarios *(Bloque A)*
+- **Tabla estilo Excel existente:** autofiltros desplegables y ordenamiento por columna (`FiltroColumnaExcel.tsx`).
+- **Lenguaje unificado:** **Becario** es la entidad principal del dominio.
+- **Campos adicionales (`LIBRO_GENERAL.xlsx`):**
+  - `municipio`: municipio de residencia en `Becario` como fuente principal de verdad (sincronizado hacia el módulo de Horario).
+  - `nivelIngles`: nivel de inglés reportado/certificado.
+  - **Promedios académicos por semestre y cortes:** registro estructurado de notas/promedios por periodo académico y corte (carga manual en Bloque A).
+
+### 2.5. Disciplina, Excusas y Actas de Compromiso *(Bloque B — Siguiente entrega)*
+Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
+- **Excusas (`Excusa`):** justificación (`EX`) asociada a inasistencias en reuniones o apoyos Staff, con revisión por `Directiva OP-A`.
+- **Llamados de Atención (`LlamadoAtencion`):** registro por inasistencias injustificadas o incumplimientos, con conteo automático por becario.
+- **Actas de Compromiso (`ActaCompromiso`):** al acumular **3 llamados de atención**, alerta y habilitación/registro de Acta de Compromiso.
+
+### 2.6. Importador Masivo de Dependencias *(Bloque B — Siguiente entrega)*
+- Carga masiva mediante archivo **CSV/Excel** para ~70 dependencias desde `Directiva OP-A`, con previsualización de filas válidas, duplicados y errores antes de confirmar.
+
+### 2.7. Alcance Futuro *(Fase 3 — Fuera de Bloques A y B)*
+- **Módulo de Proyectos:** gestión dedicada de proyectos realizados dentro de la beca, con visualización de sus fechas de realización en el calendario.
+- **Lector automático de notas académicas:** carga de documento de notas por parte del estudiante y lectura automática de los cortes/promedios por el sistema.
+
+---
+
+## 3. Criterios de Aceptación — Bloque A
+
+1. `Directiva OP-A` puede crear y editar una reunión con `horaInicio`, `horaFin` y convocatoria filtrada (general, promoción, carrera, municipio o manual), quedando guardada una lista congelada de convocados.
+2. Si `Directiva OP-A` elimina una reunión con escaneos QR registrados, la reunión queda `CANCELADA` y los escaneos no se pierden.
+3. Un `Becario` solo ve en su calendario las reuniones donde está convocado y sus apoyos Staff aprobados con el nombre de la **Dependencia**, sin controles de creación/edición/borrado.
+4. Un `Becario` no tiene acceso a registrar horas ni a modificar `calificacion`/`comentario` en Servicio Social; el límite aceptado por registro es `0 < horas <= 500`.
+5. `Directiva OP-A` no puede editar valoraciones de Staff ni Servicio Social pertenecientes a otras dependencias (solo lectura en UI y rechazo en servidor), pero sí puede valorar asignaciones propias de OP-A (dependencias marcadas como institucionales en `/dashboard/dependencias`).
+6. Al editar `municipio` en el CRM de `Becario`, el valor prevalece y se sincroniza con el registro del módulo de Horario; se pueden consultar y registrar `nivelIngles` y promedios por semestre/corte.
+
+---
+
+## 4. Glosario Mínimo
+
+- **OP-A / Directiva OP-A:** coordinación administrativa de la beca Opción Atlántico (`enum Rol.ADMIN`); también opera como dependencia receptora cuando asigna becarios a labores propias de la beca.
+- **Becario:** estudiante beneficiario activo en el padrón principal del sistema.
+- **Apoyo Staff:** asignación logística puntual de becarios a jornadas solicitadas por una dependencia (`SolicitudStaff` aprobada).
+- **Jornada (`J1`, `J2`, ...):** bloque específico de fecha, hora inicio, hora fin y cupos dentro de una solicitud de Staff.
+- **EX:** código de excusa justificada ante una inasistencia.

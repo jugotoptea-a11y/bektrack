@@ -17,6 +17,8 @@ const BecarioSchema = z.object({
     (v) => (v === '' || v === null || v === undefined ? undefined : v),
     z.coerce.number().int().min(1).max(12).optional(),
   ),
+  municipio: z.string().trim().max(120).optional(),
+  nivelIngles: z.string().trim().max(40).optional(),
   telefono: z.string().trim().optional(),
   horasRequeridas: z.coerce.number().int().min(1).max(1000).default(100),
 });
@@ -44,7 +46,8 @@ export async function crearBecario(
   if (!datos.success) {
     return datos.error.issues[0]?.message ?? 'Revisa los datos del becario.';
   }
-  const { nombre, email, promocion, telefono, ...ficha } = datos.data;
+  const { nombre, email, promocion, municipio, nivelIngles, telefono, ...ficha } =
+    datos.data;
 
   const existe = await db.usuario.findUnique({ where: { email } });
   if (existe) return 'Ya existe un usuario con ese correo.';
@@ -66,10 +69,18 @@ export async function crearBecario(
         data: {
           ...ficha,
           promocion: promocion || null,
+          municipio: municipio || null,
+          nivelIngles: nivelIngles || null,
           telefono: telefono || null,
           usuarioId: usuario.id,
         },
       });
+      if (municipio) {
+        await tx.student.updateMany({
+          where: { id: ficha.documento },
+          data: { municipio },
+        });
+      }
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
@@ -91,7 +102,16 @@ export async function editarBecario(
   if (!datos.success) {
     return datos.error.issues[0]?.message ?? 'Revisa los datos del becario.';
   }
-  const { nombre, email, promocion, telefono, nuevaClave, ...ficha } = datos.data;
+  const {
+    nombre,
+    email,
+    promocion,
+    municipio,
+    nivelIngles,
+    telefono,
+    nuevaClave,
+    ...ficha
+  } = datos.data;
 
   const actual = await db.becario.findUnique({
     where: { id: becarioId },
@@ -118,11 +138,13 @@ export async function editarBecario(
         data: {
           ...ficha,
           promocion: promocion || null,
+          municipio: municipio || null,
+          nivelIngles: nivelIngles || null,
           telefono: telefono || null,
         },
       });
 
-      // Sincroniza tabla Student si existe registro con el documento anterior
+      // Sincroniza tabla Student si existe registro con el documento anterior (Becario.municipio manda)
       const estudiante = await tx.student.findUnique({
         where: { id: actual.documento },
         select: { id: true },
@@ -139,6 +161,7 @@ export async function editarBecario(
             nombre_norm: nombreNorm,
             programa: ficha.programa,
             promo: promocion || null,
+            municipio: municipio || null,
             correo: email,
             contacto: telefono || null,
           },
@@ -283,5 +306,62 @@ export async function agregarSeguimiento(
     .safeParse({ tipo: formData.get('tipo'), nota: formData.get('nota') });
   if (!datos.success) return;
   await db.seguimiento.create({ data: { becarioId, ...datos.data } });
+  revalidatePath(`/dashboard/crm/${becarioId}`);
+}
+
+const PromedioSchema = z.object({
+  periodo: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-[12]$/, 'Usa formato de periodo YYYY-1 o YYYY-2 (ej. 2026-1).'),
+  corte: z.enum(['C1', 'C2', 'C3', 'FINAL']).default('FINAL'),
+  promedio: z.coerce
+    .number()
+    .finite('Promedio inválido.')
+    .min(0, 'El promedio debe estar entre 0.00 y 5.00.')
+    .max(5, 'El promedio debe estar entre 0.00 y 5.00.'),
+});
+
+export async function guardarPromedioAcademico(
+  becarioId: string,
+  formData: FormData,
+) {
+  await requireModule('crm');
+  const datos = PromedioSchema.safeParse({
+    periodo: formData.get('periodo') ?? '',
+    corte: (formData.get('corte') as string) || 'FINAL',
+    promedio: formData.get('promedio') ?? '',
+  });
+  if (!datos.success) return;
+
+  await db.promedioAcademico.upsert({
+    where: {
+      becarioId_periodo_corte: {
+        becarioId,
+        periodo: datos.data.periodo,
+        corte: datos.data.corte,
+      },
+    },
+    update: { promedio: datos.data.promedio },
+    create: {
+      becarioId,
+      periodo: datos.data.periodo,
+      corte: datos.data.corte,
+      promedio: datos.data.promedio,
+    },
+  });
+  revalidatePath('/dashboard/crm');
+  revalidatePath(`/dashboard/crm/${becarioId}`);
+}
+
+export async function eliminarPromedioAcademico(
+  becarioId: string,
+  promedioId: string,
+) {
+  await requireModule('crm');
+  await db.promedioAcademico.deleteMany({
+    where: { id: promedioId, becarioId },
+  });
+  revalidatePath('/dashboard/crm');
   revalidatePath(`/dashboard/crm/${becarioId}`);
 }
