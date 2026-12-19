@@ -107,7 +107,7 @@ export default async function InicioPage() {
   return (
     <section className="space-y-6">
       {/* Banner superior institucional */}
-      <div className="rounded-2xl bg-white p-6 shadow-sm border border-[#CCCCCC]/70 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl bg-white p-6 shadow-sm border border-black/[0.08] flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="inline-block rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#A3161A]">
             Panel Institucional · {ETIQUETA_ROL[usuario.rol]}
@@ -127,23 +127,23 @@ export default async function InicioPage() {
       {/* Resumen ejecutivo personalizado por rol */}
       {resumenAdmin && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
-            <p className="text-[11px] font-bold uppercase text-[#595959]">Becarios activos</p>
-            <p className="mt-1 text-2xl font-extrabold text-[#262626]">{resumenAdmin[0]}</p>
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-black/[0.08] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#595959]">Becarios activos</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#262626]">{resumenAdmin[0]}</p>
           </div>
-          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
-            <p className="text-[11px] font-bold uppercase text-[#595959]">Solicitudes Staff pendientes</p>
-            <p className="mt-1 text-2xl font-extrabold text-[#A3161A]">{resumenAdmin[1]}</p>
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-black/[0.08] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#595959]">Solicitudes Staff pendientes</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#A3161A]">{resumenAdmin[1]}</p>
           </div>
-          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
-            <p className="text-[11px] font-bold uppercase text-[#595959]">Horas sociales acumuladas</p>
-            <p className="mt-1 text-2xl font-extrabold text-[#078930]">
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-black/[0.08] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#595959]">Horas sociales acumuladas</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#078930]">
               {Number(resumenAdmin[2]._sum.horas ?? 0)} h
             </p>
           </div>
-          <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70">
-            <p className="text-[11px] font-bold uppercase text-[#595959]">Tareas pendientes</p>
-            <p className="mt-1 text-2xl font-extrabold text-[#262626]">{resumenAdmin[3]}</p>
+          <div className="rounded-xl bg-white p-4 shadow-sm border border-black/[0.08] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#595959]">Tareas pendientes</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#262626]">{resumenAdmin[3]}</p>
           </div>
         </div>
       )}
@@ -195,14 +195,14 @@ export default async function InicioPage() {
             <Link
               key={m}
               href={MODULOS[m].ruta}
-              className="group rounded-xl bg-white p-6 shadow-sm border border-[#CCCCCC]/70 hover:border-[#A3161A] hover:shadow-md transition-all flex flex-col justify-between"
+              className="group rounded-xl bg-white p-6 shadow-sm border border-black/[0.08] hover:border-[#A3161A]/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <div className="p-2.5 rounded-lg bg-[#F7F7F7] border border-[#CCCCCC]/50">
+                  <div className="p-2.5 rounded-lg bg-[#F7F7F7] border border-black/[0.06] group-hover:bg-[#A3161A]/[0.06] transition-colors">
                     {ICONOS_TARJETA[m]}
                   </div>
-                  <ArrowUpRight className="h-5 w-5 text-[#A5A5A5] group-hover:text-[#A3161A] transition-colors" />
+                  <ArrowUpRight className="h-5 w-5 text-[#A5A5A5] group-hover:text-[#A3161A] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-200" />
                 </div>
                 <h3 className="text-lg font-bold text-[#262626] group-hover:text-[#A3161A] transition-colors">
                   {MODULOS[m].nombre}

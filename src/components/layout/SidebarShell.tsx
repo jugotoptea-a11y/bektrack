@@ -60,14 +60,14 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
 
       {abiertoMovil && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] transition-opacity lg:hidden"
           onClick={() => setAbiertoMovil(false)}
           aria-hidden
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-all duration-250 ease-out lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ${
           abiertoMovil ? 'translate-x-0' : '-translate-x-full'
         } ${
           ocultoDesktop
@@ -123,10 +123,10 @@ export function NavLink({
       href={href}
       prefetch={false}
       aria-current={activo ? 'page' : undefined}
-      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 active:scale-[0.98] ${
         activo
-          ? 'bg-white text-[#A3161A] shadow-sm'
-          : 'text-white/95 hover:bg-[#7A1013]'
+          ? 'bg-white text-[#A3161A] font-semibold shadow-sm'
+          : 'text-white/90 hover:bg-white/12 hover:text-white'
       }`}
     >
       {children}

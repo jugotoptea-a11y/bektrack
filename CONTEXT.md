@@ -1,8 +1,8 @@
 # CONTEXT.md — Bitácora Viva (BecaTrack)
 
-**Última actualización:** 2026-12-18  
-**Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`)  
-**Estado actual:** **Fase 1 (Bloque A) y Fase 2 (Bloque B) implementados** y verificados con `npx tsc --noEmit` (0 errores) y Neon DB sincronizada (`prisma db push`). Pendiente ejecutar pruebas (cuando lo indiques) y hacer commit.
+**Última actualización:** 2026-12-19  
+**Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, rama `diseño`)  
+**Estado actual:** **Fase 1 (Bloque A), Fase 2 (Bloque B) y pulido UI/UX (rama `diseño`) implementados** y verificados con `npx tsc --noEmit` (0 errores). Neon DB sincronizada (`prisma db push`). Pendiente ejecutar pruebas (cuando lo indiques) y hacer commit.
 
 ---
 

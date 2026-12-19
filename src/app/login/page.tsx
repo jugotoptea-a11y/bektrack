@@ -37,7 +37,7 @@ export default function LoginPage() {
       <div className="lg:w-1/2 flex items-center justify-center p-8">
         <form
           action={accion}
-          className="w-full max-w-md space-y-5 rounded-2xl bg-white p-8 shadow-xl border border-[#CCCCCC]/60"
+          className="w-full max-w-md space-y-5 rounded-2xl bg-white p-8 shadow-xl border border-black/[0.08]"
         >
           <div className="flex flex-col items-center text-center">
             <CucLogo variant="auburn" className="h-11 mb-4" />
@@ -62,7 +62,7 @@ export default function LoginPage() {
 
               placeholder="Correo"
               required
-              className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm transition-all focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
             />
           </div>
 
@@ -80,7 +80,7 @@ export default function LoginPage() {
               autoComplete="current-password"
               placeholder="Contraseña"
               required
-              className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm transition-all focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
             />
           </div>
 
@@ -93,7 +93,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={cargando}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3161A] p-3 text-sm font-bold text-white shadow hover:bg-[#7A1013] transition-colors disabled:opacity-50 cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3161A] p-3 text-sm font-bold text-white shadow hover:bg-[#7A1013] active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
           >
             <KeyRound className="h-4 w-4" />
             <span>{cargando ? 'Ingresando...' : 'Ingresar'}</span>
