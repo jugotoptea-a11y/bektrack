@@ -6,6 +6,12 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
+### Rama `diseño` (pendiente de commit) — Pulido UI/UX y barras de desplazamiento suaves
+- Suavizadas las barras de desplazamiento a nivel global (`src/app/globals.css`: `scroll-behavior: smooth`, `scrollbar-gutter: stable`, scrollbars delgadas y translúcidas para Chromium/Edge/Safari y Firefox).
+- Añadidas utilidades `.scrollbar-sidebar` (thumb blanco translúcido y `overscroll-behavior: contain` para el menú lateral `#A3161A`) y `.scrollbar-subtle` para tablas y modales.
+- Mejorados estados de foco (`:focus-visible`, rings suaves en inputs de login), selección de texto (`::selection`) y micro-interacciones (`active:scale`, hover lift, `tabular-nums` en métricas y transición `ease-out` en `BarraProgreso.tsx`).
+- Archivos actualizados: `globals.css`, `page.tsx`, `login/page.tsx`, `dashboard/page.tsx`, `Sidebar.tsx`, `SidebarShell.tsx`, `BarraProgreso.tsx`.
+
 ### `e9a23d1` — Tiempo real, push y pulido de UI
 - Integrados WebSockets con **Pusher Sandbox** (`src/lib/pusher.ts`, implementado con `fetch` + `node:crypto`).
 - Integradas **Expo Push Notifications** (`src/lib/expo-push.ts`).

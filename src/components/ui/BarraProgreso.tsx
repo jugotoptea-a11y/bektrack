@@ -8,9 +8,9 @@ export function BarraProgreso({ porcentaje }: { porcentaje: number }) {
         : 'bg-[#A3161A]';
 
   return (
-    <div className="h-3 w-full rounded-full bg-[#CCCCCC]/60 overflow-hidden">
+    <div className="h-2.5 w-full rounded-full bg-neutral-200/80 overflow-hidden">
       <div
-        className={`h-3 rounded-full transition-all duration-300 ${barColor}`}
+        className={`h-full rounded-full transition-all duration-500 ease-out ${barColor}`}
         style={{ width: `${safePct}%` }}
       />
     </div>

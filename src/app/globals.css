@@ -13,12 +13,16 @@
   --background: #f7f7f7;
   --foreground: #262626;
   --cuc-auburn: #a3161a;
+  --cuc-auburn-dark: #7a1013;
   --cuc-satin-gold: #c9a227;
   --cuc-gold: #fcd116;
   --cuc-forest-green: #078930;
   --cuc-davys-gray: #595959;
   --cuc-silver-dark: #a5a5a5;
   --cuc-silver: #cccccc;
+  --scrollbar-thumb: rgba(89, 89, 89, 0.24);
+  --scrollbar-thumb-hover: rgba(89, 89, 89, 0.44);
+  --scrollbar-thumb-active: rgba(163, 22, 26, 0.55);
 }
 
 @theme inline {
@@ -27,12 +31,99 @@
   --font-sans: var(--font-red-hat), ui-sans-serif, system-ui, sans-serif;
 }
 
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-red-hat), ui-sans-serif, system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(163, 22, 26, 0.14);
+  color: #7a1013;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(163, 22, 26, 0.45);
+  outline-offset: 2px;
+}
+
+/* Barras de desplazamiento suaves y discretas (global: Chromium, Edge, Safari, Firefox) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background-color 180ms ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Variante translúcida para el Sidebar institucional (#A3161A) */
+.scrollbar-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+  overscroll-behavior: contain;
+}
+
+.scrollbar-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scrollbar-sidebar::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+}
+
+.scrollbar-sidebar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.42);
+}
+
+/* Variante contenida para tablas, modales y listas largas */
+.scrollbar-subtle {
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
 }
 
 .cuc-gradient {
-  background: linear-gradient(135deg, #a3161a 0%, #680d10 100%);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(252, 209, 22, 0.12), transparent 42%),
+    linear-gradient(135deg, #a3161a 0%, #680d10 100%);
 }

@@ -54,7 +54,7 @@ export function Sidebar({
 
   return (
     <SidebarShell>
-      <div className="h-full overflow-y-auto bg-[#A3161A] text-white flex flex-col justify-between shadow-xl border-r border-[#7A1013]">
+      <div className="h-full overflow-y-auto scrollbar-sidebar bg-[#A3161A] text-white flex flex-col justify-between shadow-xl border-r border-[#7A1013]">
         <div>
           {/* Bloque de marca oficial CUC: Imagotipo blanco sobre fondo Auburn (#A3161A) */}
           <div className="p-5 border-b border-white/15">
