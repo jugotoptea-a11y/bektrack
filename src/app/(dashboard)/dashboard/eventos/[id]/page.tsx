@@ -5,6 +5,7 @@ import { requireModule } from '@/lib/guards';
 import { detalleEvento } from '@/modules/asistencia/queries';
 import { ETIQUETA_ESTADO, formatoFecha } from '@/modules/asistencia/resumen';
 import { AutoRefresco } from '@/modules/asistencia/components/AutoRefresco';
+import { BotonCerrarAsistencia } from './BotonCerrarAsistencia';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,7 +58,8 @@ export default async function ReporteEventoPage({
             <span>· actualización en vivo</span>
           </p>
         </div>
-        <div className="flex gap-2 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <BotonCerrarAsistencia eventoId={evento.id} />
           <Link
             href={`/dashboard/eventos/${evento.id}/escanear`}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-2 text-white hover:bg-[#7A1013]"

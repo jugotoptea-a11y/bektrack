@@ -5,10 +5,12 @@ import {
   Building2,
   CalendarCheck2,
   CalendarClock,
+  CalendarRange,
   Clock,
   FilePlus2,
   ListTodo,
   QrCode,
+  ShieldAlert,
   Users,
 } from 'lucide-react';
 import { auth } from '@/auth';
@@ -40,6 +42,10 @@ const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
     'Gestión de unidades académicas y administrativas habilitadas en la CUC.',
   solicitudesStaff:
     'Solicitud de apoyo de becarios por jornada con asignación desde Disponibilidad y valoración 1–5.',
+  disciplina:
+    'Radicación y revisión de excusas con soporte privado, llamados de atención y actas de compromiso.',
+  periodos:
+    'Configuración del periodo académico activo y visibilidad histórica por rol.',
   tareas:
     'To-Do List interno con alerta visual de semáforo progresivo por fecha y hora límite.',
 };
@@ -54,6 +60,8 @@ const ICONOS_TARJETA: Record<Modulo, React.ReactNode> = {
   registroHoras: <FilePlus2 className="h-6 w-6 text-[#C9A227]" />,
   dependencias: <Building2 className="h-6 w-6 text-[#A3161A]" />,
   solicitudesStaff: <CalendarCheck2 className="h-6 w-6 text-[#A3161A]" />,
+  disciplina: <ShieldAlert className="h-6 w-6 text-[#A3161A]" />,
+  periodos: <CalendarRange className="h-6 w-6 text-[#A3161A]" />,
   tareas: <ListTodo className="h-6 w-6 text-[#A3161A]" />,
 };
 

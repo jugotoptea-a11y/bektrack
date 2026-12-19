@@ -42,6 +42,43 @@ enum EstadoEvento {
   CANCELADA
 }
 
+enum EstadoExcusa {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
+enum EstadoLlamado {
+  VIGENTE
+  ANULADO
+}
+
+enum EstadoActa {
+  PENDIENTE
+  FIRMADA
+  ANULADA
+}
+
+model PeriodoAcademico {
+  id                 String            @id @default(cuid())
+  codigo             String            @unique // ej. "2026-1", "2026-2", "2027-2"
+  nombre             String
+  activo             Boolean           @default(false)
+  visibleAdmin       Boolean           @default(true)
+  visibleBecario     Boolean           @default(true)
+  visibleDependencia Boolean           @default(true)
+  creadoEn           DateTime          @default(now())
+  actualizadoEn      DateTime          @updatedAt
+  eventos            Evento[]
+  registrosHoras     RegistroHoras[]
+  solicitudesStaff   SolicitudStaff[]
+  excusas            Excusa[]
+  llamados           LlamadoAtencion[]
+  actas              ActaCompromiso[]
+
+  @@index([activo])
+}
+
 model Usuario {
   id                  String       @id @default(cuid())
   nombre              String
@@ -82,6 +119,9 @@ model Becario {
   seguimientos           Seguimiento[]
   promedios              PromedioAcademico[]
   convocatorias          EventoConvocado[]
+  excusas                Excusa[]
+  llamados               LlamadoAtencion[]
+  actas                  ActaCompromiso[]
   escaneos               Escaneo[]
   creadoEn               DateTime                @default(now())
 }
@@ -147,6 +187,8 @@ model SolicitudStaff {
   id                String                  @id @default(cuid())
   dependenciaId     String
   dependencia       Dependencia             @relation(fields: [dependenciaId], references: [id], onDelete: Cascade)
+  periodoId         String?
+  periodo           PeriodoAcademico?       @relation(fields: [periodoId], references: [id], onDelete: SetNull)
   nombreEvento      String
   fecha             DateTime
   horaInicio        String
@@ -174,6 +216,8 @@ model SolicitudStaffJornada {
   horaFin           String
   cantidadRequerida Int
   becarios          SolicitudStaffBecario[]
+  excusas           Excusa[]
+  llamados          LlamadoAtencion[]
 
   @@index([solicitudId, orden])
 }
@@ -200,7 +244,9 @@ model RegistroHoras {
   becarioId     String
   becario       Becario        @relation(fields: [becarioId], references: [id], onDelete: Cascade)
   dependenciaId String
-  dependencia   Dependencia    @relation(fields: [dependenciaId], references: [id])
+  dependencia   Dependencia       @relation(fields: [dependenciaId], references: [id])
+  periodoId     String?
+  periodo       PeriodoAcademico? @relation(fields: [periodoId], references: [id], onDelete: SetNull)
   fecha         DateTime
   horas         Decimal        @db.Decimal(4, 1)
   actividad     String
@@ -229,13 +275,83 @@ model Evento {
   cupos                Int               @default(0)
   estado               EstadoEvento      @default(ACTIVA)
   criterioConvocatoria String?
+  periodoId            String?
+  periodo              PeriodoAcademico? @relation(fields: [periodoId], references: [id], onDelete: SetNull)
   creadoEn             DateTime          @default(now())
   asignaciones         AsignacionStaff[]
   convocados           EventoConvocado[]
+  excusas              Excusa[]
+  llamados             LlamadoAtencion[]
   escaneos             Escaneo[]
 
   @@index([fecha(sort: Desc)])
   @@index([estado, fecha])
+  @@index([periodoId])
+}
+
+model Excusa {
+  id                String                 @id @default(cuid())
+  becarioId         String
+  becario           Becario                @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  periodoId         String
+  periodo           PeriodoAcademico       @relation(fields: [periodoId], references: [id])
+  eventoId          String?
+  evento            Evento?                @relation(fields: [eventoId], references: [id], onDelete: SetNull)
+  jornadaStaffId    String?
+  jornadaStaff      SolicitudStaffJornada? @relation(fields: [jornadaStaffId], references: [id], onDelete: SetNull)
+  motivo            String
+  estado            EstadoExcusa           @default(PENDIENTE)
+  observacionAdmin  String?
+  soporteNombre     String
+  soporteMime       String
+  soporteTamano     Int
+  soporteStorageKey String
+  revisadoPorId     String?
+  revisadoEn        DateTime?
+  creadoEn          DateTime               @default(now())
+
+  @@index([becarioId, periodoId])
+  @@index([estado])
+}
+
+model LlamadoAtencion {
+  id              String                 @id @default(cuid())
+  becarioId       String
+  becario         Becario                @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  periodoId       String
+  periodo         PeriodoAcademico       @relation(fields: [periodoId], references: [id])
+  eventoId        String?
+  evento          Evento?                @relation(fields: [eventoId], references: [id], onDelete: SetNull)
+  jornadaStaffId  String?
+  jornadaStaff    SolicitudStaffJornada? @relation(fields: [jornadaStaffId], references: [id], onDelete: SetNull)
+  motivo          String
+  estado          EstadoLlamado          @default(VIGENTE)
+  excusaId        String?
+  motivoAnulacion String?
+  anuladoPorId    String?
+  anuladoEn       DateTime?
+  creadoEn        DateTime               @default(now())
+
+  @@unique([becarioId, eventoId])
+  @@index([becarioId, periodoId, estado])
+}
+
+model ActaCompromiso {
+  id              String           @id @default(cuid())
+  becarioId       String
+  becario         Becario          @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  periodoId       String
+  periodo         PeriodoAcademico @relation(fields: [periodoId], references: [id])
+  numeroCiclo     Int              @default(1)
+  estado          EstadoActa       @default(PENDIENTE)
+  observaciones   String?
+  motivoAnulacion String?
+  anuladaEn       DateTime?
+  creadoEn        DateTime         @default(now())
+  actualizadoEn   DateTime         @updatedAt
+
+  @@unique([becarioId, periodoId, numeroCiclo])
+  @@index([becarioId, periodoId, estado])
 }
 
 model EventoConvocado {

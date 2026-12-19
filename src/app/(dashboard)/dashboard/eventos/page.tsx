@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
+import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import {
   fechaYmdBogota,
   historialBecario,
@@ -37,8 +39,18 @@ const CLASE_ESTADO: Record<EstadoAsistencia, string> = {
   AUSENTE: 'bg-[#A3161A]/15 text-[#A3161A]',
 };
 
-export default async function EventosPage() {
+export default async function EventosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periodo?: string }>;
+}) {
   const usuario = await requireModule('eventos');
+  const { periodo: codigoSolicitado } = await searchParams;
+  const { visibles, seleccionado } = await resolverPeriodoConsulta(
+    usuario.rol,
+    codigoSolicitado,
+  );
+  const wherePeriodo = filtroPeriodoPrisma(seleccionado);
 
   if (usuario.rol === 'BECARIO') {
     const [becario, historial, itemsCalendario] = await Promise.all([
@@ -159,6 +171,7 @@ export default async function EventosPage() {
   // Vista Directiva OP-A: Calendario + Crear Reuniones + Control de Asistencia y QR
   const [eventos, itemsCalendario, becariosActivos] = await Promise.all([
     db.evento.findMany({
+      where: wherePeriodo,
       orderBy: { fecha: 'desc' },
       include: {
         _count: { select: { escaneos: true, convocados: true } },
@@ -199,15 +212,22 @@ export default async function EventosPage() {
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-          <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
-          <span>Reuniones, Calendario y QR</span>
-        </h1>
-        <p className="mt-1 text-sm text-[#595959]">
-          Gestiona reuniones con convocatoria congelada, visualiza el calendario junto
-          con las jornadas de Apoyo Staff aprobadas y controla la asistencia QR.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+            <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
+            <span>Reuniones, Calendario y QR</span>
+          </h1>
+          <p className="mt-1 text-sm text-[#595959]">
+            Gestiona reuniones con convocatoria congelada, visualiza el calendario junto
+            con las jornadas de Apoyo Staff aprobadas y controla la asistencia QR.
+          </p>
+        </div>
+        <SelectorPeriodoBarra
+          rutaBase="/dashboard/eventos"
+          visibles={visibles}
+          seleccionadoId={seleccionado?.id}
+        />
       </div>
 
       {/* Calendario Directiva OP-A */}

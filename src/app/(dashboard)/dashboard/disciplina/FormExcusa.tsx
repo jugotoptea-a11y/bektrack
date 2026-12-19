@@ -1,0 +1,111 @@
+'use client';
+import { useActionState } from 'react';
+import { FileUp } from 'lucide-react';
+import { radicarExcusa } from '@/modules/disciplina/actions';
+
+export function FormExcusa({
+  eventos,
+  jornadasStaff = [],
+  r2Listo,
+}: {
+  eventos: { id: string; nombre: string; fechaTexto: string }[];
+  jornadasStaff?: { id: string; titulo: string; fechaTexto: string }[];
+  r2Listo: boolean;
+}) {
+  const [mensaje, accion, cargando] = useActionState(radicarExcusa, undefined);
+
+  return (
+    <form
+      action={accion}
+      className="grid gap-3 rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 md:grid-cols-2"
+    >
+      <div className="md:col-span-2">
+        <h2 className="text-base font-bold text-[#262626] flex items-center gap-2">
+          <FileUp className="h-5 w-5 text-[#A3161A]" />
+          <span>Radicar excusa (EX) con soporte</span>
+        </h2>
+        <p className="text-xs text-[#595959]">
+          Adjunta tu soporte privado (PDF, JPG, PNG o WEBP, máx. 3 MB). Directiva OP-A la
+          revisará y, si se aprueba, anulará automáticamente el llamado y el acta
+          asociados.
+        </p>
+      </div>
+
+      <label className="space-y-1 text-xs font-bold text-[#595959]">
+        <span>Reunión / evento asociado (opcional)</span>
+        <select
+          name="eventoId"
+          className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+        >
+          <option value="">General / Sin reunión específica</option>
+          {eventos.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.nombre} ({e.fechaTexto})
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {jornadasStaff.length > 0 && (
+        <label className="space-y-1 text-xs font-bold text-[#595959]">
+          <span>Jornada de Apoyo Staff asociada (opcional)</span>
+          <select
+            name="jornadaStaffId"
+            className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+          >
+            <option value="">Sin jornada Staff específica</option>
+            {jornadasStaff.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.titulo} ({j.fechaTexto})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <label className="space-y-1 text-xs font-bold text-[#595959]">
+        <span>Archivo de soporte (obligatorio, máx. 3 MB)</span>
+        <input
+          name="soporte"
+          type="file"
+          accept=".pdf,image/jpeg,image/png,image/webp"
+          required
+          disabled={!r2Listo}
+          className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2 text-xs text-[#262626] file:mr-3 file:rounded-md file:border-0 file:bg-[#A3161A] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-[#7A1013]"
+        />
+      </label>
+
+      <textarea
+        name="motivo"
+        rows={3}
+        required
+        minLength={10}
+        placeholder="Explica el motivo de la inasistencia o justificación..."
+        className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm md:col-span-2 focus:border-[#A3161A] focus:outline-none"
+      />
+
+      {!r2Listo && (
+        <p className="md:col-span-2 text-xs font-bold text-[#A3161A]">
+          El almacenamiento de soportes (Cloudflare R2) aún no tiene variables configuradas en el servidor.
+        </p>
+      )}
+
+      <button
+        disabled={cargando || !r2Listo}
+        className="rounded-lg bg-[#A3161A] p-2.5 text-sm font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 md:col-span-2 cursor-pointer"
+      >
+        {cargando ? 'Subiendo soporte y radicando...' : 'Radicar excusa'}
+      </button>
+
+      {mensaje && (
+        <p
+          className={`md:col-span-2 text-xs font-bold ${
+            mensaje.includes('correctamente') ? 'text-[#078930]' : 'text-[#A3161A]'
+          }`}
+        >
+          {mensaje}
+        </p>
+      )}
+    </form>
+  );
+}

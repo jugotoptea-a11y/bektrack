@@ -9,6 +9,8 @@ import {
   FilePlus2,
   Building2,
   CalendarCheck2,
+  CalendarRange,
+  ShieldAlert,
   ListTodo,
   LogOut,
   KeyRound,
@@ -34,6 +36,8 @@ const ICONOS_MODULO: Record<Modulo, React.ReactNode> = {
   registroHoras: <FilePlus2 className="h-4 w-4" />,
   dependencias: <Building2 className="h-4 w-4" />,
   solicitudesStaff: <CalendarCheck2 className="h-4 w-4" />,
+  disciplina: <ShieldAlert className="h-4 w-4" />,
+  periodos: <CalendarRange className="h-4 w-4" />,
   tareas: <ListTodo className="h-4 w-4" />,
 };
 
