@@ -1,23 +1,74 @@
 import { db } from '@/lib/db';
+import { solicitudesAsignadasBecario } from '@/modules/solicitudes-staff/becario';
 import { estadoAsistencia, contarAsistencia, horasEntre } from './resumen';
 
-/** Becarios activos con su estado en el evento (todos los becarios están convocados). */
+export interface ItemCalendario {
+  id: string;
+  tipo: 'EVENTO' | 'STAFF';
+  titulo: string;
+  fechaIso: string; // YYYY-MM-DD en America/Bogota
+  horaInicio: string;
+  horaFin: string;
+  lugar?: string;
+  notas?: string | null;
+  estado?: 'ACTIVA' | 'CANCELADA';
+  criterioConvocatoria?: string | null;
+  convocadosCount?: number;
+  escaneosCount?: number;
+  dependencia?: {
+    nombre: string;
+    responsable: string;
+    email: string | null;
+  };
+  jornadaOrden?: number;
+}
+
+export function fechaYmdBogota(fecha: Date): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(fecha);
+  const y = partes.find((p) => p.type === 'year')?.value ?? '2026';
+  const m = partes.find((p) => p.type === 'month')?.value ?? '01';
+  const d = partes.find((p) => p.type === 'day')?.value ?? '01';
+  return `${y}-${m}-${d}`;
+}
+
+/** Becarios convocados (lista congelada si existe; legacy = todos los activos) con su asistencia. */
 export async function detalleEvento(eventoId: string) {
-  const [evento, becarios] = await Promise.all([
+  const [evento, convocados] = await Promise.all([
     db.evento.findUnique({ where: { id: eventoId } }),
-    db.becario.findMany({
-      where: { usuario: { activo: true } },
-      orderBy: { usuario: { nombre: 'asc' } },
-      select: {
-        id: true,
-        documento: true,
-        programa: true,
-        usuario: { select: { nombre: true } },
-        escaneos: { where: { eventoId }, select: { tipo: true, fecha: true } },
-      },
+    db.eventoConvocado.findMany({
+      where: { eventoId },
+      select: { becarioId: true },
     }),
   ]);
   if (!evento) return null;
+
+  const idsConvocados = convocados.map((c) => c.becarioId);
+  const whereBecarios =
+    idsConvocados.length > 0
+      ? {
+          OR: [
+            { id: { in: idsConvocados } },
+            { escaneos: { some: { eventoId } } },
+          ],
+        }
+      : { usuario: { activo: true } };
+
+  const becarios = await db.becario.findMany({
+    where: whereBecarios,
+    orderBy: { usuario: { nombre: 'asc' } },
+    select: {
+      id: true,
+      documento: true,
+      programa: true,
+      usuario: { select: { nombre: true } },
+      escaneos: { where: { eventoId }, select: { tipo: true, fecha: true } },
+    },
+  });
 
   const filas = becarios.map((b) => {
     const inicio = b.escaneos.find((e) => e.tipo === 'INICIO')?.fecha;
@@ -38,20 +89,30 @@ export async function detalleEvento(eventoId: string) {
 
 export async function historialBecarioPorId(becarioId: string) {
   const eventos = await db.evento.findMany({
+    where: {
+      OR: [
+        { convocados: { none: {} } },
+        { convocados: { some: { becarioId } } },
+      ],
+    },
     orderBy: { fecha: 'desc' },
-    take: 30,
+    take: 50,
     select: {
       id: true,
       nombre: true,
       fecha: true,
       horaInicio: true,
+      horaFin: true,
       lugar: true,
+      estado: true,
       escaneos: { where: { becarioId }, select: { tipo: true, fecha: true } },
     },
   });
   return eventos.map((e) => ({
     ...e,
+    estadoAsistencia: estadoAsistencia(e.escaneos.map((s) => s.tipo)),
     estado: estadoAsistencia(e.escaneos.map((s) => s.tipo)),
+    estadoEvento: e.estado,
   }));
 }
 
@@ -62,4 +123,128 @@ export async function historialBecario(usuarioId: string) {
   });
   if (!becario) return [];
   return historialBecarioPorId(becario.id);
+}
+
+/** Feed unificado para calendario de Directiva OP-A: todos los eventos + jornadas Staff aprobadas. */
+export async function itemsCalendarioAdmin(): Promise<ItemCalendario[]> {
+  const [eventos, jornadasStaff] = await Promise.all([
+    db.evento.findMany({
+      orderBy: { fecha: 'asc' },
+      include: {
+        _count: { select: { convocados: true, escaneos: true } },
+      },
+    }),
+    db.solicitudStaffJornada.findMany({
+      where: { solicitud: { estado: 'APROBADA' } },
+      orderBy: { fecha: 'asc' },
+      include: {
+        solicitud: {
+          select: {
+            nombreEvento: true,
+            descripcion: true,
+            dependencia: { select: { nombre: true, responsable: true, email: true } },
+          },
+        },
+        _count: { select: { becarios: true } },
+      },
+    }),
+  ]);
+
+  const itemsEventos: ItemCalendario[] = eventos.map((e) => ({
+    id: e.id,
+    tipo: 'EVENTO',
+    titulo: e.nombre,
+    fechaIso: fechaYmdBogota(e.fecha),
+    horaInicio: e.horaInicio,
+    horaFin: e.horaFin,
+    lugar: e.lugar,
+    notas: e.notas,
+    estado: e.estado,
+    criterioConvocatoria: e.criterioConvocatoria,
+    convocadosCount: e._count.convocados,
+    escaneosCount: e._count.escaneos,
+  }));
+
+  const itemsStaff: ItemCalendario[] = jornadasStaff.map((j) => ({
+    id: j.id,
+    tipo: 'STAFF',
+    titulo: j.solicitud.nombreEvento,
+    fechaIso: fechaYmdBogota(j.fecha),
+    horaInicio: j.horaInicio,
+    horaFin: j.horaFin,
+    notas: j.solicitud.descripcion,
+    jornadaOrden: j.orden,
+    convocadosCount: j._count.becarios,
+    dependencia: j.solicitud.dependencia,
+  }));
+
+  return [...itemsEventos, ...itemsStaff].sort((a, b) =>
+    `${a.fechaIso} ${a.horaInicio}`.localeCompare(`${b.fechaIso} ${b.horaInicio}`),
+  );
+}
+
+/** Feed unificado para calendario de Becario: sus reuniones convocadas + sus apoyos Staff con dependencia. */
+export async function itemsCalendarioBecario(usuarioId: string): Promise<ItemCalendario[]> {
+  const becario = await db.becario.findUnique({
+    where: { usuarioId },
+    select: { id: true },
+  });
+  if (!becario) return [];
+
+  const [eventos, solicitudes] = await Promise.all([
+    db.evento.findMany({
+      where: {
+        OR: [
+          { convocados: { none: {} } },
+          { convocados: { some: { becarioId: becario.id } } },
+        ],
+      },
+      orderBy: { fecha: 'asc' },
+      select: {
+        id: true,
+        nombre: true,
+        fecha: true,
+        horaInicio: true,
+        horaFin: true,
+        lugar: true,
+        notas: true,
+        estado: true,
+      },
+    }),
+    solicitudesAsignadasBecario(usuarioId),
+  ]);
+
+  const itemsEventos: ItemCalendario[] = eventos.map((e) => ({
+    id: e.id,
+    tipo: 'EVENTO',
+    titulo: e.nombre,
+    fechaIso: fechaYmdBogota(e.fecha),
+    horaInicio: e.horaInicio,
+    horaFin: e.horaFin,
+    lugar: e.lugar,
+    notas: e.notas,
+    estado: e.estado,
+  }));
+
+  const itemsStaff: ItemCalendario[] = [];
+  for (const sol of solicitudes) {
+    for (const j of sol.jornadas) {
+      if (!j.estoyAsignado) continue;
+      itemsStaff.push({
+        id: j.id,
+        tipo: 'STAFF',
+        titulo: sol.nombreEvento,
+        fechaIso: fechaYmdBogota(new Date(j.fechaIso)),
+        horaInicio: j.horaInicio,
+        horaFin: j.horaFin,
+        notas: sol.descripcion,
+        jornadaOrden: j.orden,
+        dependencia: sol.dependencia,
+      });
+    }
+  }
+
+  return [...itemsEventos, ...itemsStaff].sort((a, b) =>
+    `${a.fechaIso} ${a.horaInicio}`.localeCompare(`${b.fechaIso} ${b.horaInicio}`),
+  );
 }

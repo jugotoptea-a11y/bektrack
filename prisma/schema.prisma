@@ -37,6 +37,11 @@ enum EstadoSolicitudStaff {
   RECHAZADA
 }
 
+enum EstadoEvento {
+  ACTIVA
+  CANCELADA
+}
+
 model Usuario {
   id                  String       @id @default(cuid())
   nombre              String
@@ -65,6 +70,8 @@ model Becario {
   promocion              String?
   programa               String
   semestre               Int?
+  municipio              String?
+  nivelIngles            String?
   telefono               String?
   horasRequeridas        Int                     @default(100)
   servicioPeriodoLectivo String                  @default("En curso")
@@ -73,8 +80,25 @@ model Becario {
   dependenciasAsignadas  AsignacionDependencia[]
   solicitudesStaff       SolicitudStaffBecario[]
   seguimientos           Seguimiento[]
+  promedios              PromedioAcademico[]
+  convocatorias          EventoConvocado[]
   escaneos               Escaneo[]
   creadoEn               DateTime                @default(now())
+}
+
+// CRM: historial de promedios académicos por periodo y corte
+model PromedioAcademico {
+  id            String   @id @default(cuid())
+  becarioId     String
+  becario       Becario  @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  periodo       String   // ej. "2026-1"
+  corte         String   @default("FINAL") // ej. "C1", "C2", "C3", "FINAL"
+  promedio      Decimal  @db.Decimal(3, 2)
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@unique([becarioId, periodo, corte])
+  @@index([becarioId, periodo])
 }
 
 // CRM: historial de contacto con el becario
@@ -93,9 +117,10 @@ model Dependencia {
   id          String          @id @default(cuid())
   nombre      String          @unique
   responsable String
-  email       String?
-  activa      Boolean         @default(true)
-  usuarioId        String?                 @unique
+  email           String?
+  activa          Boolean                 @default(true)
+  esInstitucional Boolean                 @default(false)
+  usuarioId       String?                 @unique
   usuario          Usuario?                @relation(fields: [usuarioId], references: [id])
   registros        RegistroHoras[]
   becarios         AsignacionDependencia[]
@@ -179,7 +204,11 @@ model RegistroHoras {
   fecha         DateTime
   horas         Decimal        @db.Decimal(4, 1)
   actividad     String
-  estado        EstadoRegistro @default(PENDIENTE)
+  diasSemana    String?
+  responsable   String?
+  calificacion  Int?
+  comentario    String?
+  estado        EstadoRegistro @default(APROBADO)
   creadoEn      DateTime       @default(now())
 
   @@index([becarioId])
@@ -190,18 +219,36 @@ model RegistroHoras {
 }
 
 model Evento {
-  id           String            @id @default(cuid())
-  nombre       String
-  fecha        DateTime          @default(now())
-  horaInicio   String            @default("")
-  lugar        String            @default("")
-  notas        String?
-  cupos        Int               @default(0)
-  creadoEn     DateTime          @default(now())
-  asignaciones AsignacionStaff[]
-  escaneos     Escaneo[]
+  id                   String            @id @default(cuid())
+  nombre               String
+  fecha                DateTime          @default(now())
+  horaInicio           String            @default("")
+  horaFin              String            @default("")
+  lugar                String            @default("")
+  notas                String?
+  cupos                Int               @default(0)
+  estado               EstadoEvento      @default(ACTIVA)
+  criterioConvocatoria String?
+  creadoEn             DateTime          @default(now())
+  asignaciones         AsignacionStaff[]
+  convocados           EventoConvocado[]
+  escaneos             Escaneo[]
 
   @@index([fecha(sort: Desc)])
+  @@index([estado, fecha])
+}
+
+model EventoConvocado {
+  id        String   @id @default(cuid())
+  eventoId  String
+  evento    Evento   @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  becarioId String
+  becario   Becario  @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  creadoEn  DateTime @default(now())
+
+  @@unique([eventoId, becarioId])
+  @@index([becarioId])
+  @@index([eventoId])
 }
 
 model AsignacionStaff {

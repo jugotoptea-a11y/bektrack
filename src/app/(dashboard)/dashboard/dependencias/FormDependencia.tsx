@@ -16,6 +16,7 @@ type Perfil = {
   nombre: string;
   responsable: string;
   email: string | null;
+  esInstitucional?: boolean;
 };
 export type BecarioResumen = {
   id: string;
@@ -66,6 +67,17 @@ export function FormDependencia({ perfil }: { perfil?: Perfil }) {
         required
         className={input}
       />
+      <label className="flex items-center gap-2 text-xs font-semibold text-[#262626] cursor-pointer">
+        <input
+          type="checkbox"
+          name="esInstitucional"
+          defaultChecked={Boolean(perfil?.esInstitucional)}
+          className="accent-[#A3161A]"
+        />
+        <span>
+          Dependencia propia de Directiva OP-A (habilita valoración de Staff y Servicio Social por OP-A)
+        </span>
+      </label>
       <button disabled={cargando} className={button}>
         {perfil ? 'Guardar cambios' : 'Crear dependencia'}
       </button>

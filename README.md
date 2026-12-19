@@ -7,6 +7,16 @@
 
 🌐 **Dominio público:** [https://bktrack.tech](https://bktrack.tech)
 
+## Documentación del proyecto
+
+| Archivo | Propósito |
+| :--- | :--- |
+| [CONTEXT.md](CONTEXT.md) | Bitácora viva: dónde quedaste, bloqueos y próximo paso |
+| [CHANGELOG.md](CHANGELOG.md) | Historial corto de lo que ya se terminó |
+| [docs/PRD.md](docs/PRD.md) | Requerimientos, casos de uso, roles y alcance |
+| [docs/SDD.md](docs/SDD.md) | Arquitectura y diseño técnico detallado |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Fases y tareas grandes (Bloque A, Bloque B y futuro) |
+
 ---
 
 ## 1. Galería Visual y Arquitectura de Seguridad (`docs/img/`)

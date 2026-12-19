@@ -1,17 +1,25 @@
 import Link from 'next/link';
 import {
   ArrowLeft,
+  BookOpen,
   GraduationCap,
+  Globe,
   Mail,
+  MapPin,
   Phone,
   IdCard,
   MessageSquarePlus,
   Calendar,
   Star,
+  Trash2,
 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
-import { agregarSeguimiento } from '@/modules/crm/actions';
+import {
+  agregarSeguimiento,
+  eliminarPromedioAcademico,
+  guardarPromedioAcademico,
+} from '@/modules/crm/actions';
 import { resumenHoras } from '@/modules/horas/queries';
 import { BarraProgreso } from '@/components/ui/BarraProgreso';
 import { SelectorSimple } from '@/components/ui/SelectorSimple';
@@ -34,9 +42,15 @@ export default async function FichaBecario({
         promocion: true,
         programa: true,
         semestre: true,
+        municipio: true,
+        nivelIngles: true,
         telefono: true,
         horasRequeridas: true,
         servicioPeriodoLectivo: true,
+        promedios: {
+          orderBy: [{ periodo: 'desc' }, { corte: 'asc' }],
+          select: { id: true, periodo: true, corte: true, promedio: true },
+        },
         usuario: {
           select: {
             nombre: true,
@@ -156,6 +170,24 @@ export default async function FichaBecario({
                 <span>{becario.telefono}</span>
               </p>
             )}
+            {becario.municipio && (
+              <p className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-[#A3161A]" />
+                <span>
+                  Municipio:{' '}
+                  <strong className="text-[#262626]">{becario.municipio}</strong>
+                </span>
+              </p>
+            )}
+            {becario.nivelIngles && (
+              <p className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-[#A3161A]" />
+                <span>
+                  Inglés:{' '}
+                  <strong className="text-[#262626]">{becario.nivelIngles}</strong>
+                </span>
+              </p>
+            )}
           </div>
         </div>
 
@@ -198,6 +230,8 @@ export default async function FichaBecario({
           promocion: becario.promocion,
           programa: becario.programa,
           semestre: becario.semestre,
+          municipio: becario.municipio,
+          nivelIngles: becario.nivelIngles,
           telefono: becario.telefono,
           horasRequeridas: becario.horasRequeridas,
           activo: becario.usuario.activo,
@@ -207,6 +241,88 @@ export default async function FichaBecario({
             : null,
         }}
       />
+
+      {/* Promedios académicos por semestre y corte */}
+      <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[#262626] flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-[#A3161A]" />
+            <span>Promedios académicos por semestre y corte ({becario.promedios.length})</span>
+          </h2>
+        </div>
+
+        <form
+          action={guardarPromedioAcademico.bind(null, becario.id)}
+          className="grid gap-2.5 sm:grid-cols-4 rounded-xl bg-[#F7F7F7] p-3.5 border border-[#CCCCCC]/60"
+        >
+          <input
+            name="periodo"
+            placeholder="Periodo (ej. 2026-1)"
+            pattern="\d{4}-[12]"
+            required
+            className="rounded-lg border border-[#CCCCCC] bg-white p-2 text-xs focus:border-[#A3161A] focus:outline-none"
+          />
+          <SelectorSimple
+            name="corte"
+            defaultValue="FINAL"
+            ariaLabel="Corte académico"
+            opciones={[
+              { value: 'C1', label: 'Corte 1 (C1)' },
+              { value: 'C2', label: 'Corte 2 (C2)' },
+              { value: 'C3', label: 'Corte 3 (C3)' },
+              { value: 'FINAL', label: 'Definitiva (FINAL)' },
+            ]}
+          />
+          <input
+            name="promedio"
+            type="number"
+            step="0.01"
+            min="0"
+            max="5"
+            placeholder="Promedio (0.00 - 5.00)"
+            required
+            className="rounded-lg border border-[#CCCCCC] bg-white p-2 text-xs focus:border-[#A3161A] focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="rounded-lg bg-[#A3161A] px-3 py-2 text-xs font-bold text-white hover:bg-[#7A1013] cursor-pointer"
+          >
+            Guardar promedio
+          </button>
+        </form>
+
+        {becario.promedios.length === 0 ? (
+          <p className="text-xs text-[#595959]">
+            Aún no hay promedios académicos registrados.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {becario.promedios.map((p) => (
+              <div
+                key={p.id}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#CCCCCC]/70 bg-[#F7F7F7] px-3 py-2 text-xs"
+              >
+                <span className="font-bold text-[#262626]">{p.periodo}</span>
+                <span className="rounded bg-[#A3161A]/10 px-1.5 py-0.5 text-[10px] font-extrabold text-[#A3161A]">
+                  {p.corte}
+                </span>
+                <span className="font-extrabold text-[#078930]">
+                  {Number(p.promedio).toFixed(2)}
+                </span>
+                <form action={eliminarPromedioAcademico.bind(null, becario.id, p.id)}>
+                  <button
+                    type="submit"
+                    title="Eliminar promedio"
+                    className="text-[#A5A5A5] hover:text-[#A3161A] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Valoraciones de Staff (1 a 5) */}
       <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-3">

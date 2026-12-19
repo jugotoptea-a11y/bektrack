@@ -53,7 +53,13 @@ export async function obtenerDatosSolicitudesStaff(
         where: esAdmin ? {} : { dependencia: { usuarioId } },
         include: {
           dependencia: {
-            select: { id: true, nombre: true, responsable: true, email: true },
+            select: {
+              id: true,
+              nombre: true,
+              responsable: true,
+              email: true,
+              esInstitucional: true,
+            },
           },
           jornadas: {
             orderBy: { orden: 'asc' },

@@ -25,6 +25,8 @@ export async function guardarDependencia(
     const datos = perfil.safeParse(Object.fromEntries(form));
     if (!datos.success) return 'Revisa el nombre, el responsable y el correo.';
     const { nombre } = datos.data;
+    const esInstitucional =
+        form.get('esInstitucional') === 'on' || form.get('esInstitucional') === 'true';
     const claveInicial = id ? null : CLAVE_INICIAL_DEPENDENCIA;
     try {
         await db.$transaction(async (tx) => {
@@ -42,7 +44,7 @@ export async function guardarDependencia(
                         debeCambiarClave: true,
                     },
                 });
-            const data = { ...datos.data, usuarioId: usuario.id };
+            const data = { ...datos.data, esInstitucional, usuarioId: usuario.id };
             if (id) await tx.dependencia.update({ where: { id }, data });
             else await tx.dependencia.create({ data });
         });
@@ -53,6 +55,8 @@ export async function guardarDependencia(
     }
     invalidarEstadoUsuarios();
     revalidatePath(ruta);
+    revalidatePath('/dashboard/solicitudes-staff');
+    revalidatePath('/dashboard/registro-horas');
     return claveInicial
         ? `Dependencia creada. Acceso con el correo registrado y clave inicial: ${claveInicial}.`
         : 'Perfil actualizado.';

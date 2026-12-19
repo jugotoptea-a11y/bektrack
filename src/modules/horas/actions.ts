@@ -5,17 +5,66 @@ import { db } from '@/lib/db';
 import { enviarNotificacionesExpo } from '@/lib/expo-push';
 import { requireModule } from '@/lib/guards';
 
+function parseFechaBogota(v: string): Date {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T12:00:00-05:00`);
+  return new Date(v);
+}
+
+function finDeHoyBogota(): Date {
+  const hoy = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  return new Date(`${hoy}T23:59:59-05:00`);
+}
+
 const RegistroSchema = z.object({
   documento: z.string().min(5),
   dependenciaId: z.string().optional(),
-  fecha: z.coerce
-    .date()
-    .refine((f) => f <= new Date(), 'La fecha no puede ser futura'),
+  fecha: z
+    .string()
+    .trim()
+    .min(1, 'Selecciona una fecha.')
+    .transform(parseFechaBogota)
+    .refine((f) => !Number.isNaN(f.getTime()), 'Fecha inválida.')
+    .refine((f) => f <= finDeHoyBogota(), 'La fecha no puede ser futura.'),
   horas: z.coerce
     .number()
+    .finite('Ingresa un número válido de horas.')
     .positive('Ingresa una cantidad de horas mayor a 0.')
-    .max(999.9, 'El valor máximo por registro es 999.9 horas.'),
+    .max(500, 'El valor máximo por registro es 500 horas.'),
   actividad: z.string().trim().min(5, 'Describe brevemente la actividad realizada.'),
+  diasSemana: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => v || null),
+  responsable: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => v || null),
+  calificacion: z
+    .union([z.string(), z.number(), z.undefined()])
+    .transform((v) => {
+      if (v === undefined || v === '') return null;
+      const n = Number(v);
+      return Number.isInteger(n) ? n : Number.NaN;
+    })
+    .refine(
+      (n) => n === null || (Number.isInteger(n) && n >= 1 && n <= 5),
+      'La calificación debe ser un entero entre 1 y 5.',
+    ),
+  comentario: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .transform((v) => v || null),
 });
 
 export async function registrarHoras(
@@ -23,11 +72,15 @@ export async function registrarHoras(
   formData: FormData,
 ) {
   const usuario = await requireModule('registroHoras');
+  if (usuario.rol === 'BECARIO') {
+    throw new Error('Los becarios no pueden registrar horas sociales.');
+  }
+
   const datos = RegistroSchema.safeParse(Object.fromEntries(formData));
   if (!datos.success) {
     return (
       datos.error.issues[0]?.message ??
-      'Revisa los datos: fecha no futura, horas mayores a 0 y actividad descrita.'
+      'Revisa los datos: fecha no futura, horas entre 0.1 y 500, y actividad descrita.'
     );
   }
 
@@ -64,6 +117,17 @@ export async function registrarHoras(
     }
   }
 
+  // Solo la dependencia solicitante (o Directiva OP-A si la dependencia es propia de OP-A) puede calificar/comentar.
+  const puedeValorar =
+    usuario.rol === 'DEPENDENCIA' ||
+    (usuario.rol === 'ADMIN' && dependencia.esInstitucional);
+  if (
+    !puedeValorar &&
+    (datos.data.calificacion !== null || datos.data.comentario !== null)
+  ) {
+    return 'Solo la dependencia dueña (o Directiva OP-A en sus asignaciones propias) puede calificar o comentar el servicio social.';
+  }
+
   // Las horas de servicio social se registran directamente como vigentes (sin flujo de aprobación)
   await db.registroHoras.create({
     data: {
@@ -72,6 +136,10 @@ export async function registrarHoras(
       fecha: datos.data.fecha,
       horas: datos.data.horas,
       actividad: datos.data.actividad,
+      diasSemana: datos.data.diasSemana,
+      responsable: datos.data.responsable ?? dependencia.responsable,
+      calificacion: puedeValorar ? datos.data.calificacion : null,
+      comentario: puedeValorar ? datos.data.comentario : null,
       estado: 'APROBADO',
     },
   });
