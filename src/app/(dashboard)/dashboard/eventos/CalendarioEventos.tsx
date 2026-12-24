@@ -481,10 +481,10 @@ export function CalendarioEventos({
               )}
               {seleccionado.tipo === 'STAFF' && esAdmin && (
                 <Link
-                  href="/dashboard/solicitudes-staff"
+                  href={`/dashboard/solicitudes-staff/jornadas/${seleccionado.id}`}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#078930] px-3.5 py-2 text-xs font-bold text-white hover:opacity-90"
                 >
-                  Ir a Solicitudes Staff
+                  Gestionar asistencia de la jornada
                 </Link>
               )}
               {seleccionado.tipo === 'EVENTO' && esAdmin && (

@@ -37,14 +37,15 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 ## 3. Diseño Técnico — Bloque A
 
 > [!IMPORTANT]
-> Junto con la migración Prisma de Bloque A, actualizar `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts` para invalidar el cliente cacheado en desarrollo.
+> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v7-bloque-b-periodos-disciplina-r2'`. Ya existen las migraciones SQL versionadas `prisma/migrations/20261224000100_bloque_a/` y `prisma/migrations/20261224000200_bloque_b/` en el working tree (ver §4.4 para el procedimiento en bases existentes).
 
 ### 3.1. Calendario (`src/app/(dashboard)/dashboard/eventos/CalendarioEventos.tsx`)
 - **Esquema Prisma (`Evento` + `EventoConvocado`):**
   - `Evento`: agregar `horaFin String @default("")` (validar formato `HH:mm` y `horaFin > horaInicio` cuando ambos existan), `estado EstadoEvento @default(ACTIVA)` (`ACTIVA | CANCELADA`) y `criterioConvocatoria String?`.
   - `EventoConvocado`: tabla intermedia `(eventoId, becarioId)` con `@@unique([eventoId, becarioId])` para almacenar la lista congelada de convocados.
 - **Acciones y queries:**
-  - `src/modules/asistencia/actions.ts`: agregar `editarEvento` (protegido con `soloAdmin()`, valida `horaFin` y actualiza lista congelada en transacción), `reactivarEvento(id)` y cambiar `eliminarEvento` para marcar `estado = 'CANCELADA'` si existen `escaneos`. Revalidar `/dashboard/eventos`.
+  - `src/modules/asistencia/actions.ts`: `editarEvento` (protegido con `soloAdmin()`, actualiza lista congelada en transacción), `reactivarEvento(id)` y `eliminarEvento` (marca `estado = 'CANCELADA'` si existen `escaneos`). Revalida `/dashboard/eventos`. **Validación:** `HoraEventoSchema` (`src/modules/asistencia/horario.ts`) exige cadena vacía o formato `HH:mm` válido (`00:00`–`23:59`) y orden cronológico cuando ambos están presentes.
+  - **Fallback legacy de convocatoria (`src/modules/asistencia/queries.ts`):** `detalleEvento`, `historialBecarioPorId` e `itemsCalendarioBecario` comprueban `criterioConvocatoria !== null` / `criterioConvocatoria: null` para evitar que reuniones con convocatoria explícitamente vacía caigan al fallback legacy de "todos los becarios activos".
   - `src/modules/solicitudes-staff/becario.ts`: exponer `fechaIso` (`j.fecha.toISOString()`) en cada jornada (hoy solo retorna `fechaTexto` en `es-CO`).
 - **Feed unificado `ItemCalendario`:**
   - `tipo: 'EVENTO' | 'STAFF'`, `id`, `titulo`, `fechaIso`, `horaInicio`, `horaFin`, `estado`, `lugar?`, `dependencia?: { nombre, responsable?, email? }`.
@@ -77,12 +78,13 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 ## 4. Diseño Técnico — Bloque B (Decisiones cerradas)
 
 > [!IMPORTANT]
-> Junto con la migración Prisma de Bloque B, actualizar `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts` a `'v7-bloque-b-periodos-disciplina-r2'` y documentar en `.env.example` las variables solo de servidor de Cloudflare R2 (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`).
+> Las variables de Cloudflare R2 se documentan en `.env.example`. Ver §4.4 para el historial de migraciones.
 
 ### 4.1. Periodo Académico Global (`PeriodoAcademico`)
 - **Modelo:** `PeriodoAcademico(id, codigo @unique, nombre, activo, visibleAdmin, visibleBecario, visibleDependencia, creadoEn, actualizadoEn)`.
 - **Alcance transversal:** relación opcional `periodoId` en `Evento`, `RegistroHoras`, `SolicitudStaff`, `Excusa`, `LlamadoAtencion` y `ActaCompromiso`. Al crear registros se etiqueta con el periodo `activo = true`.
 - **Gestión y filtro:** `src/lib/periodo.ts` (`obtenerPeriodoActivo`, `obtenerPeriodosVisibles(rol)`, `resolverPeriodoConsulta`) y módulo `/dashboard/periodos` exclusivo para `Directiva OP-A`.
+- **Regla de arranque (diseño cerrado de auditoría, pendiente implementación):** eliminar tanto la auto-creación `'2026-2'` (`src/lib/periodo.ts` líneas 22–31) como la auto-activación silenciosa del último periodo inactivo (líneas 12–20). `obtenerPeriodoActivo()` lanza un error si no hay periodo activo. Exponer `obtenerPeriodoActivoOpcional()` (retorna `null`) para `obtenerPeriodosVisibles()` y `src/app/(dashboard)/dashboard/periodos/page.tsx` para que `Directiva OP-A` siempre pueda crear/activar el primer periodo.
 
 ### 4.2. Disciplina (`Excusa`, `LlamadoAtencion`, `ActaCompromiso`) y Cloudflare R2
 - **Enums y modelos Prisma:**
@@ -90,14 +92,14 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
   - `EstadoLlamado`: `VIGENTE | ANULADO`.
   - `EstadoActa`: `PENDIENTE | FIRMADA | ANULADA`.
   - `Excusa`: `becarioId`, `periodoId`, `eventoId?`, `jornadaStaffId?`, `motivo`, `estado`, `observacionAdmin?`, `soporteNombre`, `soporteMime`, `soporteTamano`, `soporteStorageKey`, `revisadoPorId?`, `revisadoEn?`, `creadoEn`.
-  - `LlamadoAtencion`: `becarioId`, `periodoId`, `eventoId?`, `jornadaStaffId?`, `motivo`, `estado`, `excusaId?`, `motivoAnulacion?`, `anuladoPorId?`, `anuladoEn?`, `creadoEn` con `@@unique([becarioId, eventoId])`.
+  - `LlamadoAtencion`: `becarioId`, `periodoId`, `eventoId?`, `jornadaStaffId?`, `motivo`, `estado`, `excusaId?`, `motivoAnulacion?`, `anuladoPorId?`, `anuladoEn?`, `creadoEn` con `@@unique([becarioId, eventoId])` y `@@unique([becarioId, jornadaStaffId])`.
   - `ActaCompromiso`: `becarioId`, `periodoId`, `numeroCiclo @default(1)`, `estado`, `observaciones?`, `motivoAnulacion?`, `anuladaEn?`, `creadoEn`, `actualizadoEn` con `@@unique([becarioId, periodoId, numeroCiclo])`.
 - **Almacenamiento privado Cloudflare R2 Free (10 GB):**
   - Cliente liviano `src/lib/r2.ts` con AWS Signature V4 (`node:crypto` + `fetch`, sin SDK pesado).
   - Validación previa en servidor: MIME allowlist (`application/pdf`, `image/jpeg`, `image/png`, `image/webp`), máximo `3 MB` por archivo y cuota acumulada en BD `SUM(Excusa.soporteTamano) + size <= 9.5 GB`. Limpieza en R2 si falla la inserción SQL.
   - Descarga privada por `GET /api/excusas/[id]/soporte` (solo `ADMIN` o `BECARIO` dueño, con `X-Content-Type-Options: nosniff`).
 - **Flujo transaccional y permisos:**
-  - Al cerrar asistencia de un `Evento` (`/dashboard/eventos/[id]`), `Directiva OP-A` emite `LlamadoAtencion` para convocados ausentes sin excusa aprobada; al llegar a múltiplos de 3 llamados vigentes en el mismo `periodoId`, se crea/activa `ActaCompromiso` dentro de la misma transacción.
+  - Al cerrar asistencia de un `Evento` (`/dashboard/eventos/[id]`), `cerrarAsistenciaYEmitirLlamados` emite `LlamadoAtencion` para convocados ausentes sin excusa aprobada; al llegar a múltiplos de 3 llamados vigentes en el mismo `periodoId`, se crea/activa `ActaCompromiso` dentro de la misma transacción. Para Staff, Directiva confirma las ausencias desde el detalle de la jornada finalizada. Se excluyen excusas aprobadas.
   - Solo `Directiva OP-A` aprueba/rechaza excusas o levanta llamados. Si una excusa aprobada o un levantamiento reduce los llamados vigentes por debajo de `3 * numeroCiclo`, el llamado pasa a `ANULADO` y el acta asociada pasa a `ANULADA` con `motivoAnulacion`.
   - El `Becario` radica excusas y consulta sus excusas, llamados y actas en `/dashboard/disciplina` (para periodos con `visibleBecario = true`).
 
@@ -106,7 +108,23 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 - Límite de `2 MB` / `500` filas y sanitización contra formula injection (`=`, `+`, `-`, `@`).
 - **Dos fases (`src/modules/dependencias/importar.ts` + `ImportadorDependencias.tsx`):**
   1. `analizarArchivoDependencias`: clasifica filas en `nuevas`, `duplicadas` (cruce por `Dependencia.nombre`) e `invalidas`.
-  2. `confirmarImportacionDependencias`: ejecuta en transacción aplicando la decisión **caso por caso** (`CREAR`, `ACTUALIZAR`, `OMITIR`) elegida por `Directiva OP-A`, creando cuentas `Usuario` (`rol: 'DEPENDENCIA'`, clave inicial `dependencia2026`) para las nuevas.
+  2. `confirmarImportacionDependencias`: ejecuta en transacción aplicando la decisión **caso por caso** (`CREAR`, `ACTUALIZAR`, `OMITIR`) elegida por `Directiva OP-A`, creando cuentas `Usuario` (`rol: 'DEPENDENCIA'`, clave inicial `dependencia2026`, `debeCambiarClave: true`) para las nuevas. El correo se conserva en `Dependencia.email`. `src/lib/acceso.ts` autentica estas cuentas mediante la relación con la dependencia activa, por lo que no requiere duplicarlo en `Usuario.email`.
+- **Unicidad de `Dependencia.email` (diseño cerrado de auditoría, pendiente implementación):** cambiar `Dependencia.email` a `String? @unique` y eliminar `@@index([email])` en `prisma/schema.prisma`, con pre-chequeo SQL de duplicados `LOWER(TRIM(email))`, backfill `LOWER(TRIM(email))`, rollback y bump de `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts`. `guardarDependencia` ya normaliza en minúsculas y captura `P2002` (ajustar para distinguir `nombre` vs. `email` e informar si la dueña está inactiva). En `importar.ts`: detectar colisiones de correo (BD y archivo) en `analizarArchivoDependencias`, y revalidar con Zod + normalizar + capturar `P2002` con rollback total atómico en `confirmarImportacionDependencias`.
+
+### 4.4. Cierre técnico
+
+- Las migraciones `20261224000100_bloque_a` y `20261224000200_bloque_b` completan el historial SQL. La primera conserva los escaneos de reuniones legacy y las asociaciones históricas de tareas. Si existen identificadores duplicados entre `Reunion` y `Evento`, la migración se detiene para que se resuelvan antes de continuar.
+- La base previamente sincronizada mediante `db push` requiere comparar su esquema con el historial y establecer la línea base de las migraciones ya aplicadas antes de ejecutar `migrate deploy`. Respaldar la base y verificar la diferencia en un entorno de ensayo. No ejecutar las migraciones de creación sobre tablas ya existentes.
+- Las ausencias de Staff se confirman por Directiva en `/dashboard/solicitudes-staff/jornadas/[id]` (`cerrarJornadaStaff` en `src/modules/disciplina/actions.ts`, enlazado desde `CalendarioEventos.tsx`) para jornadas aprobadas y finalizadas. No existe un registro QR de Staff del cual inferir ausencias. Se excluyen excusas aprobadas y se evita duplicar llamados por becario y jornada (`@@unique([becarioId, jornadaStaffId])`).
+- **Relación legacy `Tarea`–`Becario`:** `prisma/schema.prisma` añade `becarioId String?` (`onDelete: Restrict`) en `Tarea` y `tareasLegacy Tarea[]` en `Becario`.
+- **Ajustes aprobados de auditoría (pendientes de implementación):**
+  - Eliminar código muerto `src/modules/staff/actions.ts` y `src/app/(dashboard)/dashboard/staff/FormStaff.tsx` (verificar con `npx tsc --noEmit`).
+  - `GET /api/mobile/becario/resumen` (`src/app/api/mobile/becario/resumen/route.ts`): eliminar `eventosStaff` del JSON y quitar la consulta a `db.asignacionStaff.findMany`, dejando `turnosStaff` como fuente única (no existe cliente móvil en producción).
+  - `alternarActiva` (`src/modules/dependencias/actions.ts` líneas 79–122): renombrar el parámetro `activa: boolean` a `desactivar: boolean` (mantiene intactos los callers en `FormDependencia.tsx` líneas 408 y 421).
+  - `src/modules/horas/queries.ts` (líneas 28, 31, 89 y 92): eliminar `const total = horasRegistro;`, usar `horasRegistro` en `total` y `porcentaje`, y aclarar en comentario que `cantidadStaff` no se suma a las horas.
+  - `src/modules/asistencia/queries.ts` (`historialBecarioPorId` líneas 112–117): documentar explícitamente que `estado` refleja asistencia del becario y `estadoEvento` el estado de la reunión.
+  - `src/modules/solicitudes-staff/actions.ts`: validar fecha calendario real `YYYY-MM-DD` en `JornadaInputSchema` y bloquear fechas anteriores al día actual en `America/Bogota` **solo cuando `usuario.rol === 'DEPENDENCIA'`** dentro de `crearSolicitudStaff` (permitiendo a `ADMIN` regularizar), reutilizando `fechaYmdBogota`.
+  - Cobertura de pruebas en `tests/auditoria-hallazgos.test.ts` (separado de `tests/cierre-tecnico.test.ts` para no chocar con su mock global de `obtenerPeriodoActivo`).
 
 ---
 
@@ -115,3 +133,4 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 - **RBAC backend:** mantener rechazo en Server Actions (`{ ok: false }` / error) cuando `ADMIN` intenta editar la valoración de Staff o Servicio Social de una dependencia no institucional (`!esInstitucional`), permitiendo solo lectura, y validar ámbito en `DEPENDENCIA`.
 - **Pusher Sandbox:** priorizar canales privados (`private-*`) y emisión agrupada en operaciones por lote.
 - **Migraciones:** actualizar `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts` junto con cada migración de Prisma.
+- **Sistema visual y micro-interacciones (`87916c9`):** `src/app/globals.css` define estilos de barras de desplazamiento suaves (`::-webkit-scrollbar*`, `scrollbar-width: thin`), utilidades `.scrollbar-sidebar` y `.scrollbar-subtle`, `scroll-behavior: smooth` (respetando `prefers-reduced-motion`), `scrollbar-gutter: stable`, `::selection` y `:focus-visible` institucionales. `Sidebar.tsx`, `SidebarShell.tsx`, `BarraProgreso.tsx`, `src/app/page.tsx`, `src/app/login/page.tsx` y `src/app/(dashboard)/dashboard/page.tsx` incorporan micro-interacciones (`active:scale`, hover lift, `tabular-nums`, `backdrop-blur-[2px]` en drawer móvil y anillos de foco).

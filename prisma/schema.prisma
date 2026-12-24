@@ -123,6 +123,7 @@ model Becario {
   llamados               LlamadoAtencion[]
   actas                  ActaCompromiso[]
   escaneos               Escaneo[]
+  tareasLegacy           Tarea[]
   creadoEn               DateTime                @default(now())
 }
 
@@ -154,20 +155,19 @@ model Seguimiento {
 }
 
 model Dependencia {
-  id          String          @id @default(cuid())
-  nombre      String          @unique
-  responsable String
-  email           String?
-  activa          Boolean                 @default(true)
-  esInstitucional Boolean                 @default(false)
-  usuarioId       String?                 @unique
-  usuario          Usuario?                @relation(fields: [usuarioId], references: [id])
+  id               String          @id @default(cuid())
+  nombre           String          @unique
+  responsable      String
+  email            String?         @unique
+  activa           Boolean         @default(true)
+  esInstitucional  Boolean         @default(false)
+  usuarioId        String?         @unique
+  usuario          Usuario?        @relation(fields: [usuarioId], references: [id])
   registros        RegistroHoras[]
   becarios         AsignacionDependencia[]
   solicitudesStaff SolicitudStaff[]
 
   @@index([activa])
-  @@index([email])
 }
 
 model AsignacionDependencia {
@@ -333,6 +333,7 @@ model LlamadoAtencion {
   creadoEn        DateTime               @default(now())
 
   @@unique([becarioId, eventoId])
+  @@unique([becarioId, jornadaStaffId])
   @@index([becarioId, periodoId, estado])
 }
 
@@ -382,6 +383,8 @@ model AsignacionStaff {
 
 model Tarea {
   id          String      @id @default(cuid())
+  becarioId   String?
+  becario     Becario?    @relation(fields: [becarioId], references: [id], onDelete: Restrict)
   titulo      String
   descripcion String?
   fechaLimite DateTime

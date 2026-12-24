@@ -1,38 +1,27 @@
 import { db } from '@/lib/db';
 import type { Rol } from '@/lib/permissions';
 
-/** Obtiene el periodo académico activo; si no existe ninguno, crea "2026-2" como periodo inicial. */
-export async function obtenerPeriodoActivo() {
-  const activo = await db.periodoAcademico.findFirst({
+/** Obtiene el periodo académico activo sin efectos secundarios; retorna `null` si no existe. */
+export async function obtenerPeriodoActivoOpcional() {
+  return db.periodoAcademico.findFirst({
     where: { activo: true },
     orderBy: { creadoEn: 'desc' },
   });
-  if (activo) return activo;
+}
 
-  const existente = await db.periodoAcademico.findFirst({
-    orderBy: { creadoEn: 'desc' },
-  });
-  if (existente) {
-    return db.periodoAcademico.update({
-      where: { id: existente.id },
-      data: { activo: true },
-    });
+/** Obtiene el periodo activo; lanza un error si no hay ninguno (no auto-crea ni auto-activa). */
+export async function obtenerPeriodoActivo() {
+  const activo = await obtenerPeriodoActivoOpcional();
+  if (!activo) {
+    throw new Error(
+      'No hay un periodo académico activo. Créalo o actívalo en /dashboard/periodos.',
+    );
   }
-
-  return db.periodoAcademico.create({
-    data: {
-      codigo: '2026-2',
-      nombre: '2026-2 (Periodo actual)',
-      activo: true,
-      visibleAdmin: true,
-      visibleBecario: true,
-      visibleDependencia: true,
-    },
-  });
+  return activo;
 }
 
 export async function obtenerPeriodosVisibles(rol: Rol) {
-  await obtenerPeriodoActivo();
+  await obtenerPeriodoActivoOpcional();
   const where =
     rol === 'ADMIN'
       ? { visibleAdmin: true }

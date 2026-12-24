@@ -49,8 +49,20 @@ export async function guardarDependencia(
             else await tx.dependencia.create({ data });
         });
     } catch (e) {
-        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
-            return 'El nombre o el correo ya está en uso.';
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+            const target = Array.isArray(e.meta?.target) ? (e.meta.target as string[]) : [];
+            if (target.includes('email')) {
+                const email = datos.data.email;
+                const existente = await db.dependencia.findUnique({
+                    where: { email },
+                    select: { nombre: true, activa: true },
+                });
+                return existente
+                    ? `El correo ${email} ya está asignado a "${existente.nombre}"${existente.activa ? '' : ' (dependencia inactiva)'}.`
+                    : `El correo ${email} ya está en uso.`;
+            }
+            return 'El nombre de la dependencia ya está en uso.';
+        }
         throw e;
     }
     invalidarEstadoUsuarios();
@@ -78,11 +90,10 @@ export async function cambiarClave(id: string | null, _prev: string | undefined,
 
 export async function alternarActiva(
     id: string,
-    activa: boolean,
+    desactivar: boolean,
     motivo?: string,
 ): Promise<{ ok: boolean; mensaje?: string }> {
     await requireModule('dependencias');
-    const desactivar = activa;
     const motivoLimpio = motivo?.trim() ?? '';
     if (desactivar && motivoLimpio.length < 3) {
         return {
@@ -100,7 +111,7 @@ export async function alternarActiva(
 
         await tx.dependencia.update({
             where: { id: dep.id },
-            data: { activa: !activa },
+            data: { activa: !desactivar },
         });
         await tx.usuario.update({
             where: { id: dep.usuarioId },
@@ -173,4 +184,3 @@ export async function quitarBecarioDependencia(
     revalidatePath(ruta);
     revalidatePath('/dashboard/registro-horas');
 }
-

@@ -6,11 +6,33 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
-### Rama `diseño` (pendiente de commit) — Pulido UI/UX y barras de desplazamiento suaves
-- Suavizadas las barras de desplazamiento a nivel global (`src/app/globals.css`: `scroll-behavior: smooth`, `scrollbar-gutter: stable`, scrollbars delgadas y translúcidas para Chromium/Edge/Safari y Firefox).
+### Working tree (pendiente de commit) — Cierre técnico y consolidación documental de auditoría
+- Generadas las migraciones SQL versionadas `prisma/migrations/20261224000100_bloque_a/` y `prisma/migrations/20261224000200_bloque_b/` (preservan escaneos legacy y asociaciones históricas de `Tarea`).
+- Añadida validación estricta de horario `HH:mm` con `HoraEventoSchema` (`src/modules/asistencia/horario.ts`) conectada a `EventoUnificadoSchema`.
+- Ajustado el fallback legacy de convocatoria en `src/modules/asistencia/queries.ts` (`criterioConvocatoria !== null` / `null`) para no abrir reuniones con convocatoria explícitamente vacía.
+- Implementado cierre de jornadas de Staff (`cerrarJornadaStaff` en `src/modules/disciplina/actions.ts`), `@@unique([becarioId, jornadaStaffId])` en `LlamadoAtencion`, ruta `/dashboard/solicitudes-staff/jornadas/[id]` y enlace desde `CalendarioEventos.tsx`.
+- Añadida relación `Tarea.becarioId` (`onDelete: Restrict`) y `Becario.tareasLegacy` en `prisma/schema.prisma`.
+- Añadidas pruebas automatizadas de Bloque A y B en `tests/cierre-tecnico.test.ts`.
+- Integrado el diseño cerrado de los 9 hallazgos confirmados de auditoría (tras 1 iteración de Goldfish Review) en `docs/SDD.md`, `docs/PRD.md`, `docs/ROADMAP.md` (dividido en `ACTOR 1` y `ACTOR 2`) y `CONTEXT.md`.
+- Eliminados archivos `.md` temporales/obsoletos (`2026-12-19_DRIFT_REPORT.md`, `2026-12-24_DRIFT_REPORT.md`, `CONTEXT-AGENT.md`, `design_draft_auditoria.md` y `goldfish_review_report.md`).
+
+### `87916c9` — UI/UX responsive, barras de desplazamiento suaves y vista de inicio de becarios
+- Suavizadas las barras de desplazamiento a nivel global (`src/app/globals.css`: `scroll-behavior: smooth`, `scrollbar-gutter: stable`, scrollbars delgadas y translúcidas para Chromium/Edge/Safari y Firefox, respetando `prefers-reduced-motion`).
 - Añadidas utilidades `.scrollbar-sidebar` (thumb blanco translúcido y `overscroll-behavior: contain` para el menú lateral `#A3161A`) y `.scrollbar-subtle` para tablas y modales.
 - Mejorados estados de foco (`:focus-visible`, rings suaves en inputs de login), selección de texto (`::selection`) y micro-interacciones (`active:scale`, hover lift, `tabular-nums` en métricas y transición `ease-out` en `BarraProgreso.tsx`).
 - Archivos actualizados: `globals.css`, `page.tsx`, `login/page.tsx`, `dashboard/page.tsx`, `Sidebar.tsx`, `SidebarShell.tsx`, `BarraProgreso.tsx`.
+
+### `48d88c6` — Bloque A y Bloque B completos (periodos, disciplina con R2 e importador)
+- **Periodo Académico Global (`PeriodoAcademico`):** gestión en `/dashboard/periodos` con periodo activo único y matriz de visibilidad por rol (`ADMIN`, `BECARIO`, `DEPENDENCIA`), helpers en `src/lib/periodo.ts`.
+- **Módulo Disciplinario (`/dashboard/disciplina`):** `Excusa` radicada por `Becario` con soporte privado en Cloudflare R2 (`src/lib/r2.ts` y `GET /api/excusas/[id]/soporte`, límite 3 MB por archivo / 9.5 GB global), `LlamadoAtencion` al cerrar asistencia de reuniones (`Evento`), `ActaCompromiso` automática cada 3 llamados vigentes y reversión a `ANULADA` ante excusa aprobada o levantamiento.
+- **Importador Masivo de Dependencias (`src/modules/dependencias/importar.ts` + `ImportadorDependencias.tsx`):** carga CSV/Excel en dos fases (análisis con `csv-parse`/`exceljs` y confirmación caso por caso) con sanitización contra formula injection.
+- Actualizado `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts` a `'v7-bloque-b-periodos-disciplina-r2'`.
+
+### `70b8f5f` — Bloque A (calendario, horas extendidas, CRM académico y docs)
+- **Calendario unificado (`/dashboard/eventos`):** `Evento.horaFin`, `Evento.estado` (`ACTIVA | CANCELADA` conservando escaneos QR), `editarEvento`, `reactivarEvento` y lista congelada de convocados (`EventoConvocado`).
+- **Servicio Social extendido (`RegistroHoras`):** `diasSemana`, `responsable`, `calificacion` (1–5), `comentario`, tope de 500 h, `estado @default(APROBADO)` y regla `Dependencia.esInstitucional` para `Directiva OP-A`.
+- **CRM extendido (`Becario`):** `municipio` sincronizado hacia `Student`, `nivelIngles` y modelo `PromedioAcademico` por semestre y corte.
+- Reorganización inicial de la documentación en `docs/PRD.md`, `docs/SDD.md`, `docs/ROADMAP.md` y `CONTEXT.md`.
 
 ### `e9a23d1` — Tiempo real, push y pulido de UI
 - Integrados WebSockets con **Pusher Sandbox** (`src/lib/pusher.ts`, implementado con `fetch` + `node:crypto`).
