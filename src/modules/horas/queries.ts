@@ -25,16 +25,16 @@ export async function resumenHoras(becarioId: string) {
     }),
   ]);
   const horasRegistro = Number(registro._sum.horas ?? 0);
-  const total = horasRegistro;
+  // Los apoyos Staff se cuentan por cantidad y no se suman a las horas.
   const porcentaje = Math.min(
     100,
-    Math.round((total / becario.horasRequeridas) * 100),
+    Math.round((horasRegistro / becario.horasRequeridas) * 100),
   );
   return {
     becario,
     horasRegistro,
     cantidadStaff,
-    total,
+    total: horasRegistro,
     requeridas: becario.horasRequeridas,
     porcentaje,
   };
@@ -87,16 +87,16 @@ export async function resumenHorasListado(usuarioId?: string) {
   return becarios.map((becario) => {
     const horasRegistro = mapaRegistro.get(becario.id) ?? 0;
     const cantidadStaff = mapaStaff.get(becario.id) ?? 0;
-    const total = horasRegistro;
+    // Los apoyos Staff se cuentan por cantidad y no se suman a las horas.
     const porcentaje = Math.min(
       100,
-      Math.round((total / becario.horasRequeridas) * 100),
+      Math.round((horasRegistro / becario.horasRequeridas) * 100),
     );
     return {
       becario,
       horasRegistro,
       cantidadStaff,
-      total,
+      total: horasRegistro,
       requeridas: becario.horasRequeridas,
       porcentaje,
     };

@@ -49,14 +49,14 @@ export async function detalleEvento(eventoId: string) {
 
   const idsConvocados = convocados.map((c) => c.becarioId);
   const whereBecarios =
-    idsConvocados.length > 0
+    idsConvocados.length > 0 || evento.criterioConvocatoria !== null
       ? {
           OR: [
             { id: { in: idsConvocados } },
             { escaneos: { some: { eventoId } } },
           ],
         }
-      : { usuario: { activo: true } };
+        : { usuario: { activo: true } };
 
   const becarios = await db.becario.findMany({
     where: whereBecarios,
@@ -91,7 +91,7 @@ export async function historialBecarioPorId(becarioId: string) {
   const eventos = await db.evento.findMany({
     where: {
       OR: [
-        { convocados: { none: {} } },
+        { convocados: { none: {} }, criterioConvocatoria: null },
         { convocados: { some: { becarioId } } },
       ],
     },
@@ -108,6 +108,7 @@ export async function historialBecarioPorId(becarioId: string) {
       escaneos: { where: { becarioId }, select: { tipo: true, fecha: true } },
     },
   });
+  // estado representa la asistencia del becario y estadoEvento el estado de la reunión.
   return eventos.map((e) => ({
     ...e,
     estadoAsistencia: estadoAsistencia(e.escaneos.map((s) => s.tipo)),
@@ -195,7 +196,7 @@ export async function itemsCalendarioBecario(usuarioId: string): Promise<ItemCal
     db.evento.findMany({
       where: {
         OR: [
-          { convocados: { none: {} } },
+          { convocados: { none: {} }, criterioConvocatoria: null },
           { convocados: { some: { becarioId: becario.id } } },
         ],
       },

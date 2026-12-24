@@ -1,14 +1,16 @@
 import { CalendarRange } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
-import { obtenerPeriodoActivo } from '@/lib/periodo';
+import { obtenerPeriodoActivoOpcional } from '@/lib/periodo';
 import { GestorPeriodos } from './GestorPeriodos';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PeriodosPage() {
   await requireModule('periodos');
-  await obtenerPeriodoActivo();
+  // No auto-crea ni auto-activa: permite que Directiva OP-A cree/active el primer periodo
+  // incluso cuando aún no existe ningún periodo activo.
+  await obtenerPeriodoActivoOpcional();
 
   const periodos = await db.periodoAcademico.findMany({
     orderBy: [{ activo: 'desc' }, { codigo: 'desc' }],

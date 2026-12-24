@@ -37,24 +37,13 @@ export async function GET(request: Request) {
     );
   }
 
-  const [resumen, pendientesAgg, turnosStaff, eventosStaff] = await Promise.all([
+  const [resumen, pendientesAgg, turnosStaff] = await Promise.all([
     resumenHoras(becario.id),
     db.registroHoras.aggregate({
       where: { becarioId: becario.id, estado: 'PENDIENTE' },
       _sum: { horas: true },
     }),
     solicitudesAsignadasBecario(user.id),
-    db.asignacionStaff.findMany({
-      where: { becarioId: becario.id },
-      orderBy: { evento: { fecha: 'desc' } },
-      take: 20,
-      select: {
-        id: true,
-        funcion: true,
-        horas: true,
-        evento: { select: { id: true, nombre: true, fecha: true, lugar: true } },
-      },
-    }),
   ]);
 
   return NextResponse.json({
@@ -78,16 +67,5 @@ export async function GET(request: Request) {
       porcentaje: resumen.porcentaje,
     },
     turnosStaff,
-    eventosStaff: eventosStaff.map((a) => ({
-      id: a.id,
-      funcion: a.funcion,
-      horas: Number(a.horas),
-      evento: {
-        id: a.evento.id,
-        nombre: a.evento.nombre,
-        fecha: a.evento.fecha.toISOString(),
-        lugar: a.evento.lugar,
-      },
-    })),
   });
 }

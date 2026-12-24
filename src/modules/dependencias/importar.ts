@@ -2,6 +2,7 @@
 import bcrypt from 'bcryptjs';
 import { parse as parseCsv } from 'csv-parse/sync';
 import ExcelJS from 'exceljs';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
@@ -62,6 +63,26 @@ function parseBool(v: string): boolean {
 }
 
 const EmailSchema = z.string().email();
+
+const FilaNuevaImportacionSchema = z.object({
+  fila: z.number().int().positive(),
+  nombre: z.string().trim().min(1),
+  responsable: z.string().trim().min(1),
+  email: z.string().trim().toLowerCase().email(),
+  esInstitucional: z.boolean(),
+});
+
+const FilaActualizarImportacionSchema = z.object({
+  dependenciaId: z.string().min(1),
+  responsable: z.string().trim().min(1),
+  email: z.string().trim().toLowerCase().email(),
+  esInstitucional: z.boolean(),
+});
+
+const ConfirmacionImportacionSchema = z.object({
+  nuevas: z.array(FilaNuevaImportacionSchema),
+  actualizar: z.array(FilaActualizarImportacionSchema),
+});
 
 async function extraerFilas(
   file: File,
@@ -190,16 +211,23 @@ export async function analizarArchivoDependencias(
       responsable: true,
       email: true,
       esInstitucional: true,
+      activa: true,
     },
   });
   const porNombre = new Map(
     existentes.map((d) => [normalizarClave(d.nombre), d]),
+  );
+  const porEmail = new Map(
+    existentes
+      .filter((d) => d.email)
+      .map((d) => [normalizarClave(d.email!), d]),
   );
 
   const nuevas: FilaDependenciaNueva[] = [];
   const duplicadas: FilaDependenciaDuplicada[] = [];
   const invalidas: FilaDependenciaInvalida[] = [];
   const vistosEnArchivo = new Set<string>();
+  const vistosEmailEnArchivo = new Set<string>();
 
   for (const f of filas) {
     if (!f.nombre || !f.responsable || !EmailSchema.safeParse(f.email).success) {
@@ -211,6 +239,7 @@ export async function analizarArchivoDependencias(
       continue;
     }
     const key = normalizarClave(f.nombre);
+    const emailKey = normalizarClave(f.email);
     if (vistosEnArchivo.has(key)) {
       invalidas.push({
         fila: f.fila,
@@ -221,7 +250,29 @@ export async function analizarArchivoDependencias(
     }
     vistosEnArchivo.add(key);
 
+    if (vistosEmailEnArchivo.has(emailKey)) {
+      invalidas.push({
+        fila: f.fila,
+        nombre: f.nombre,
+        motivo: `El correo ${f.email} está duplicado dentro del mismo archivo.`,
+      });
+      continue;
+    }
+    vistosEmailEnArchivo.add(emailKey);
+
     const match = porNombre.get(key);
+    const emailMatch = porEmail.get(emailKey);
+
+    // Colisión de correo contra la BD: el correo pertenece a OTRA dependencia.
+    if (emailMatch && emailMatch.id !== match?.id) {
+      invalidas.push({
+        fila: f.fila,
+        nombre: f.nombre,
+        motivo: `El correo ${f.email} ya está asignado a "${emailMatch.nombre}"${emailMatch.activa ? '' : ' (dependencia inactiva)'}.`,
+      });
+      continue;
+    }
+
     if (match) {
       duplicadas.push({
         fila: f.fila,
@@ -260,44 +311,64 @@ export async function confirmarImportacionDependencias(entrada: {
     return { ok: false, mensaje: 'Solo Directiva OP-A puede confirmar la importación.' };
   }
 
+  const parsed = ConfirmacionImportacionSchema.safeParse(entrada);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      mensaje: 'Los datos de la importación no son válidos. Vuelve a previsualizar el archivo.',
+    };
+  }
+  const { nuevas, actualizar } = parsed.data;
+
   const hashInicial = await bcrypt.hash(CLAVE_INICIAL, 10);
   let creadas = 0;
   let actualizadas = 0;
 
-  await db.$transaction(async (tx) => {
-    for (const n of entrada.nuevas) {
-      const user = await tx.usuario.create({
-        data: {
-          nombre: n.nombre,
-          rol: 'DEPENDENCIA',
-          passwordHash: hashInicial,
-          debeCambiarClave: true,
-        },
-      });
-      await tx.dependencia.create({
-        data: {
-          nombre: n.nombre,
-          responsable: n.responsable,
-          email: n.email,
-          esInstitucional: n.esInstitucional,
-          usuarioId: user.id,
-        },
-      });
-      creadas += 1;
-    }
+  try {
+    await db.$transaction(async (tx) => {
+      for (const n of nuevas) {
+        const user = await tx.usuario.create({
+          data: {
+            nombre: n.nombre,
+            rol: 'DEPENDENCIA',
+            passwordHash: hashInicial,
+            debeCambiarClave: true,
+          },
+        });
+        await tx.dependencia.create({
+          data: {
+            nombre: n.nombre,
+            responsable: n.responsable,
+            email: n.email,
+            esInstitucional: n.esInstitucional,
+            usuarioId: user.id,
+          },
+        });
+        creadas += 1;
+      }
 
-    for (const a of entrada.actualizar) {
-      await tx.dependencia.update({
-        where: { id: a.dependenciaId },
-        data: {
-          responsable: a.responsable,
-          email: a.email,
-          esInstitucional: a.esInstitucional,
-        },
-      });
-      actualizadas += 1;
+      for (const a of actualizar) {
+        await tx.dependencia.update({
+          where: { id: a.dependenciaId },
+          data: {
+            responsable: a.responsable,
+            email: a.email,
+            esInstitucional: a.esInstitucional,
+          },
+        });
+        actualizadas += 1;
+      }
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      return {
+        ok: false,
+        mensaje:
+          'La importación se canceló: el nombre o el correo de una dependencia ya está en uso (no se aplicó ningún cambio).',
+      };
     }
-  });
+    throw e;
+  }
 
   invalidarEstadoUsuarios();
   revalidatePath('/dashboard/dependencias');

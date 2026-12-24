@@ -6,6 +6,7 @@ import { requireModule } from '@/lib/guards';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
 import { firmarToken } from './token';
 import { procesarEscaneoQr, type RespuestaEscaneo } from './procesar-escaneo';
+import { HoraEventoSchema } from './horario';
 
 export type { RespuestaEscaneo };
 
@@ -33,8 +34,8 @@ const EventoUnificadoSchema = z
         return new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(v) ? v : `${v}-05:00`);
       })
       .refine((d) => !Number.isNaN(d.getTime()), 'Fecha inválida.'),
-    horaInicio: z.string().trim().max(20).optional().default(''),
-    horaFin: z.string().trim().max(20).optional().default(''),
+    horaInicio: HoraEventoSchema,
+    horaFin: HoraEventoSchema,
     lugar: z.string().trim().min(2, 'Indica la ubicación del evento.').max(160),
     notas: z
       .string()

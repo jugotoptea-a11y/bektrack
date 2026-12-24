@@ -13,7 +13,7 @@ import {
   eliminarObjetoR2,
   subirObjetoR2,
 } from '@/lib/r2';
-import { detalleEvento } from '@/modules/asistencia/queries';
+import { detalleEvento, fechaYmdBogota } from '@/modules/asistencia/queries';
 
 const RUTA = '/dashboard/disciplina';
 
@@ -288,6 +288,60 @@ export async function cerrarAsistenciaYEmitirLlamados(
     ok: true,
     mensaje: `Asistencia cerrada: se emitieron ${creados} llamado(s) de atención.`,
   };
+}
+
+/** Directiva confirma las ausencias de una jornada de Staff asignada. */
+export async function cerrarJornadaStaff(
+  _prev: string | undefined,
+  form: FormData,
+): Promise<string> {
+  await soloAdminDisciplina();
+  const jornadaId = String(form.get('jornadaId') ?? '');
+  const ausentes = [...new Set(form.getAll('ausentes').map(String))];
+  const jornada = await db.solicitudStaffJornada.findUnique({
+    where: { id: jornadaId },
+    include: {
+      solicitud: true,
+      becarios: { select: { becarioId: true } },
+    },
+  });
+  if (!jornada || jornada.solicitud.estado !== 'APROBADA') {
+    return 'La jornada no existe o la solicitud no está aprobada.';
+  }
+  const fin = fechaYmdBogota(jornada.fecha);
+  const finIso = new Date(`${fin}T${jornada.horaFin}-05:00`);
+  if (Number.isNaN(finIso.getTime()) || finIso > new Date()) {
+    return 'Solo se puede cerrar una jornada que ya terminó.';
+  }
+  const asignados = new Set(jornada.becarios.map(b => b.becarioId));
+  if (ausentes.some(id => !asignados.has(id))) return 'Hay becarios que no pertenecen a la jornada.';
+  const periodo = jornada.solicitud.periodoId
+    ? { id: jornada.solicitud.periodoId }
+    : await obtenerPeriodoActivo();
+  let creados = 0;
+  await db.$transaction(async tx => {
+    const excusas = await tx.excusa.findMany({
+      where: { jornadaStaffId: jornadaId, estado: 'APROBADA', becarioId: { in: ausentes } },
+      select: { becarioId: true },
+    });
+    const excusados = new Set(excusas.map(e => e.becarioId));
+    for (const becarioId of ausentes) {
+      if (excusados.has(becarioId)) continue;
+      const existente = await tx.llamadoAtencion.findFirst({
+        where: { becarioId, jornadaStaffId: jornadaId }, select: { id: true },
+      });
+      if (existente) continue;
+      await tx.llamadoAtencion.create({ data: {
+        becarioId, jornadaStaffId: jornadaId, periodoId: periodo.id,
+        motivo: `Inasistencia a apoyo Staff: ${jornada.solicitud.nombreEvento}`,
+      } });
+      creados++;
+      await reconciliarActasEnTx(tx, becarioId, periodo.id);
+    }
+  });
+  revalidatePath(RUTA);
+  revalidatePath('/dashboard/solicitudes-staff');
+  return `Se emitieron ${creados} llamado(s) de atención.`;
 }
 
 const LlamadoManualSchema = z.object({

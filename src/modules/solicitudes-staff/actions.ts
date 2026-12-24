@@ -7,6 +7,7 @@ import { enviarNotificacionesExpo } from '@/lib/expo-push';
 import { requireModule } from '@/lib/guards';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
 import { HORAS, toMin } from '@/modules/horario/constants';
+import { fechaYmdBogota } from '@/modules/asistencia/queries';
 import {
   EvaluacionesJornadaSchema,
   type EvaluacionesJornadaInput,
@@ -18,7 +19,11 @@ const JornadaInputSchema = z
   .object({
     fecha: z
       .string()
-      .min(10, 'Selecciona una fecha válida en cada jornada.')
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Selecciona una fecha válida en cada jornada.')
+      .refine((v) => {
+        const fecha = new Date(`${v}T00:00:00Z`);
+        return !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === v;
+      }, 'La fecha de la jornada no existe en el calendario.')
       .transform((v) => new Date(`${v}T12:00:00-05:00`))
       .refine((d) => !Number.isNaN(d.getTime()), 'Fecha inválida en una jornada.'),
     horaInicio: z
@@ -95,6 +100,13 @@ export async function crearSolicitudStaff(
 
   if (!datos.success) {
     return datos.error.issues[0]?.message ?? 'Revisa los datos de la solicitud.';
+  }
+
+  if (usuario.rol === 'DEPENDENCIA') {
+    const hoy = fechaYmdBogota(new Date());
+    if (datos.data.jornadas.some((j) => fechaYmdBogota(j.fecha) < hoy)) {
+      return 'Las jornadas deben programarse desde el día actual en adelante.';
+    }
   }
 
   const dependencia = await db.dependencia.findFirst({

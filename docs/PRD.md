@@ -22,7 +22,7 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 ### 2.1. Calendario de Reuniones y Apoyos Staff *(Bloque A)*
 - **Vista `Directiva OP-A`:**
   - Visualiza en un calendario mensual/semanal todas las reuniones (`Evento`) y todas las jornadas de solicitudes de Staff aprobadas.
-  - Puede **crear, editar y cancelar** reuniones indicando fecha, `horaInicio`, `horaFin` y lugar.
+  - Puede **crear, editar y cancelar** reuniones indicando fecha, `horaInicio`, `horaFin` y lugar. La hora se valida en formato HH:mm y el fin debe ser posterior al inicio.
   - **Audiencia configurable (lista congelada):** al crear o editar una reunión, define a quiénes citar (general, por promociones, carreras, municipios o selección manual de becarios). La lista de convocados queda **congelada** al guardar para que cambios futuros en el perfil de un becario no alteren convocatorias pasadas.
   - **Cancelación con historial preservado:** si se elimina una reunión que ya cuenta con asistencias QR escaneadas, no se borran sus registros; pasa a estado `CANCELADA` conservando el historial para auditoría.
 - **Vista `Becario`:**
@@ -38,6 +38,7 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 - Botón **"Abrir Horario y Disponibilidad"** prefiltrado con día, hora inicio y hora fin de la jornada (`J1`, `J2`, ...).
 - Botón **"Guardar Valoraciones"** resaltado cuando existen cambios sin guardar.
 - **Regla de valoración:** cada dependencia valora su propio Staff; `Directiva OP-A` valora el Staff asignado a OP-A misma y ve en **solo lectura** las valoraciones realizadas por otras dependencias.
+- **Regla de fechas en solicitudes de Staff:** `DEPENDENCIA` solo puede solicitar jornadas desde el día actual en adelante (`America/Bogota`); `Directiva OP-A` (`ADMIN`) puede regularizar fechas pasadas si lo requiere. *(Aprobado en diseño de auditoría; pendiente implementación.)*
 - **Métrica de Apoyos Staff:** se contabiliza exclusivamente como **cantidad** de asignaciones de solicitudes Staff aprobadas (no en horas, ni mezclada con reuniones/eventos).
 
 ### 2.3. Servicio Social — Registro de Horas *(Bloque A)*
@@ -60,15 +61,16 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 
 ### 2.5. Periodo Académico Global y Disciplina *(Bloque B — Diseño cerrado)*
 Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
-- **Periodo Académico Global (`PeriodoAcademico`):** `Directiva OP-A` crea periodos (`2026-1`, `2026-2`, `2027-2`, ...), define el periodo activo del sistema y configura qué periodos son visibles para cada rol (`Directiva OP-A`, `Becario`, `Dependencia`). El conteo de llamados se reinicia cada semestre.
+- **Periodo Académico Global (`PeriodoAcademico`):** `Directiva OP-A` crea periodos (`2026-1`, `2026-2`, `2027-2`, ...), define el periodo activo del sistema y configura qué periodos son visibles para cada rol (`Directiva OP-A`, `Becario`, `Dependencia`). El conteo de llamados se reinicia cada semestre. **Regla cerrada:** el sistema no auto-crea ni auto-activa periodos silenciosamente; `Directiva OP-A` crea/activa explícitamente cada periodo desde `/dashboard/periodos` (o seed). *(Alcance futuro anotado: cambios administrativos como desactivar/eliminar dependencias acotados por `periodoId`.)*
 - **Excusas (`Excusa` — `EX`):** radicadas por el `Becario` desde su portal con **archivo de soporte privado obligatorio** (PDF/imagen en Cloudflare R2 Free con tope de cuota controlado) y revisadas (aprobadas/rechazadas) únicamente por `Directiva OP-A`.
-- **Llamados de Atención (`LlamadoAtencion`):** emitidos al cerrar la asistencia de una reunión para ausentes sin excusa aprobada (o de forma manual por OP-A). **Solo `Directiva OP-A`** puede levantar/anular un llamado.
+- **Llamados de Atención (`LlamadoAtencion`):** emitidos al cerrar la asistencia de una reunión (`Evento`) para ausentes sin excusa aprobada (o de forma manual por OP-A). **Solo `Directiva OP-A`** puede levantar/anular un llamado.  Directiva también confirma ausencias en jornadas Staff finalizadas.
 - **Actas de Compromiso (`ActaCompromiso`):** al acumular **3 llamados vigentes** en el mismo periodo académico se genera el acta. Si una excusa se aprueba retroactivamente y baja el conteo de 3 a 2, el llamado y el acta se marcan automáticamente como **anulados** conservando historial.
 - **Visibilidad del Becario:** el `Becario` visualiza en su portal sus excusas, llamados de atención y actas de compromiso correspondientes a los periodos visibles para su rol.
 
 ### 2.6. Importador Masivo de Dependencias *(Bloque B — Diseño cerrado)*
 - Carga masiva mediante archivo **CSV/Excel** desde `Directiva OP-A` con previsualización previa (filas nuevas, duplicadas e inválidas).
 - Ante duplicados, `Directiva OP-A` decide **caso por caso** si omitir o actualizar cada fila antes de confirmar. *(La importación del archivo definitivo de ~70 dependencias se realizará posteriormente.)*
+- **Unicidad de correo (`Dependencia.email`):** dos dependencias no pueden compartir correo electrónico (normalizado en minúsculas) para evitar fallos silenciosos de autenticación. Si el correo pertenece a una dependencia inactiva, el sistema debe informarlo explícitamente. *(Aprobado en diseño de auditoría; pendiente implementación.)*
 
 ### 2.7. Alcance Futuro *(Fase 3 — Fuera de Bloques A y B)*
 - **Módulo de Proyectos:** gestión dedicada de proyectos realizados dentro de la beca, con visualización de sus fechas de realización en el calendario.
@@ -76,9 +78,11 @@ Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
 
 ---
 
-## 3. Criterios de Aceptación — Bloque A
+## 3. Criterios de Aceptación — Bloque A (Estado de Implementación y Pruebas)
 
-1. `Directiva OP-A` puede crear y editar una reunión con `horaInicio`, `horaFin` y convocatoria filtrada (general, promoción, carrera, municipio o manual), quedando guardada una lista congelada de convocados.
+> Los criterios cuentan con pruebas automatizadas en `tests/`.
+
+1. `Directiva OP-A` puede crear y editar una reunión con `horaInicio`, `horaFin` y convocatoria filtrada (general, promoción, carrera, municipio o manual), quedando guardada una lista congelada de convocados. 
 2. Si `Directiva OP-A` elimina una reunión con escaneos QR registrados, la reunión queda `CANCELADA` y los escaneos no se pierden.
 3. Un `Becario` solo ve en su calendario las reuniones donde está convocado y sus apoyos Staff aprobados con el nombre de la **Dependencia**, sin controles de creación/edición/borrado.
 4. Un `Becario` no tiene acceso a registrar horas ni a modificar `calificacion`/`comentario` en Servicio Social; el límite aceptado por registro es `0 < horas <= 500`.
