@@ -72,8 +72,20 @@ Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
 - Ante duplicados, `Directiva OP-A` decide **caso por caso** si omitir o actualizar cada fila antes de confirmar. *(La importación del archivo definitivo de ~70 dependencias se realizará posteriormente.)*
 - **Unicidad de correo (`Dependencia.email`):** dos dependencias no pueden compartir correo electrónico (normalizado en minúsculas) para evitar fallos silenciosos de autenticación. Si el correo pertenece a una dependencia inactiva, el sistema lo informa explícitamente. *(Implementado en `a96d4a9`.)*
 
-### 2.7. Alcance Futuro *(Fase 3 — Fuera de Bloques A y B)*
-- **Módulo de Proyectos:** gestión dedicada de proyectos realizados dentro de la beca, con visualización de sus fechas de realización en el calendario.
+### 2.7. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Diseño cerrado)*
+Requerimientos funcionales y decisiones cerradas para la planificación, seguimiento y control documental de proyectos de Opción Atlántico (reutiliza `PeriodoAcademico`, `Becario`, `Usuario`, Cloudflare R2 y el calendario de `/dashboard/eventos`):
+- **Entrega por tandas:**
+  - **MVP:** CRUD + archivado lógico de `Proyecto`, equipo por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`), 4 etapas plantilla editables (*Planificación y reunión inicial*, *Cotizaciones y presupuesto*, *Ejecución y seguimiento*, *Entregable final y cierre*), carga de archivos (≤ 3 MB) o enlaces `https:`, revisión de Dirección, % oficial por etapas aprobadas, indicadores de salud separados, descarga privada autenticada y exportación Excel + vista imprimible. Ficha con **3 pestañas** (*Resumen y Equipo*, *Etapas y Evidencias*, enlace al calendario filtrado).
+  - **v1.1:** integración de fechas de proyectos en el calendario único `/dashboard/eventos`, tabla separada `ProyectoTarea` (reutilizando `EstadoTarea` y calculando `VENCIDA` dinámicamente) y vista de carga de proyectos por becario.
+  - **v2 (si el uso real lo exige):** notificaciones/cron (§7), ponderación configurable por etapa, carpetas/versionado binario, log genérico `ProyectoHistorial`, vista diaria de calendario y PDF en servidor.
+- **Roles y permisos por proyecto (`DEPENDENCIA` sin acceso):**
+  - **`Directiva OP-A` (`ADMIN`):** control total (crear/editar/archivar proyecto, equipo, etapas, **única que crea/asigna tareas**, y aprobar/rechazar entregables).
+  - **`LIDER` y `COLIDER`:** cargan evidencias/entregables (archivos ≤ 3 MB o enlaces `https:`) y consultan seguimiento/observaciones. No crean tareas oficiales ni alteran alcance.
+  - **`EQUIPO_TRABAJO`:** registrado en BD con historial (`fechaVinculacion`/`fechaDesvinculacion`/`activo`); puede ver y descargar archivos/evidencias de sus proyectos activos y actualizar el estado de sus tareas asignadas.
+- **Progreso oficial y cierre `FINALIZADO`:** el porcentaje solo avanza cuando una etapa tiene entregable cargado y **aprobado** por `Directiva OP-A` (`aprobadas / totalEtapas`; si `totalEtapas === 0`, muestra `0%`). `Directiva OP-A` puede marcar un proyecto como `FINALIZADO` sin el 100% aprobado **únicamente ingresando una justificación textual**. Los indicadores de salud (entregables `EN_REVISION`, `RECHAZADO` y tareas vencidas) se muestran aparte sin mezclarse en el %.
+- **Almacenamiento R2 compartido (9.5 GB totales):** se reservan **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`**. Máximo **3 MB por archivo** (PDF, imágenes y OOXML sin macros); videos y archivos pesados se registran mediante **enlaces externos `https:`**.
+
+### 2.8. Alcance Futuro *(Resto de Fase 3)*
 - **Lector automático de notas académicas:** carga de documento de notas por parte del estudiante y lectura automática de los cortes/promedios por el sistema.
 
 ---

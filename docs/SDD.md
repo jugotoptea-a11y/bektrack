@@ -126,6 +126,24 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
   - `src/modules/solicitudes-staff/actions.ts`: validación de fecha calendario real `YYYY-MM-DD` en `JornadaInputSchema` y rechazo de fechas anteriores al día actual en `America/Bogota` solo cuando `usuario.rol === 'DEPENDENCIA'` en `crearSolicitudStaff` (permitiendo a `ADMIN` regularizar).
   - Cobertura de pruebas añadida en `tests/auditoria-hallazgos.test.ts` (separado de `tests/cierre-tecnico.test.ts` para no chocar con su mock global de `obtenerPeriodoActivo`).
 
+### 4.5. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Diseño cerrado, pendiente implementación)*
+- **Modelos y separación de dominio (`prisma/schema.prisma`):**
+  - `Proyecto`: vinculado a `PeriodoAcademico`, con `estado` (`NO_INICIADO | EN_PLANIFICACION | EN_EJECUCION | PAUSADO | FINALIZADO | CANCELADO`), fechas inicio/fin, objetivo, alcance, `observaciones`, `archivado Boolean @default(false)`, `justificacionCierre String?` (obligatoria si `FINALIZADO` con etapas sin aprobar).
+  - `ProyectoMiembro`: roles **por proyecto** `RolProyecto` (`LIDER | COLIDER | EQUIPO_TRABAJO`) — **no** se modifica `enum Rol` global. Incluye `fechaVinculacion`, `fechaDesvinculacion`, `activo` e **índice único parcial en PostgreSQL (`WHERE activo = true`)** para permitir re-vinculaciones sin perder historial.
+  - `ProyectoEtapa`: 4 etapas plantilla iniciales (*Planificación y reunión inicial*, *Cotizaciones y presupuesto*, *Ejecución y seguimiento*, *Entregable final y cierre*), editables/ampliables. Transiciones explícitas: `PENDIENTE → CARGADO → EN_REVISION → APROBADO | RECHAZADO`, `RECHAZADO → CARGADO`. Exige observación no vacía al rechazar; bloquea borrado de etapas con entregables `APROBADO` o archivos. Progreso oficial: `totalEtapas === 0 ? 0 : Math.round((aprobadas / totalEtapas) * 100)`.
+  - `ProyectoArchivo`: asociado directamente a `etapaId` (o general del proyecto). Soporta subida privada a R2 (**máx. 3 MB**) y `urlExterna` validada con `new URL()` (`https:` únicamente, sin credenciales/IPs privadas, `rel="noopener noreferrer nofollow"`, sin auto-fetch).
+  - `ProyectoTarea` *(tanda v1.1)*: tabla independiente de `Tarea` (`/dashboard/tareas`). Reutiliza `EstadoTarea` (`PENDIENTE | EN_PROGRESO | COMPLETADA`); **`VENCIDA` se calcula dinámicamente** (`fechaLimite < hoy_bogota && estado !== 'COMPLETADA'`).
+- **Cuota R2 compartida y seguridad de archivos (`src/lib/r2-quota.ts` + `src/lib/r2.ts`):**
+  - Mantener `src/lib/r2.ts` libre de imports de Prisma; crear `src/lib/r2-quota.ts` con reserva atómica (lock transaccional `pg_advisory_xact_lock` o tabla `StorageQuota`) y partición lógica: **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`** (9.5 GB totales). Migrar `radicarExcusa` (`src/modules/disciplina/actions.ts`) a este helper.
+  - Añadir `MIMES_PERMITIDOS_PROYECTO` (PDF, `jpeg`/`png`/`webp`, y OOXML estricto `.docx/.xlsx/.pptx`; rechazar HTML/SVG y macros `.docm/.xlsm/.pptm`), verificando *magic bytes* y `byteLength <= 3 * 1024 * 1024`. No ensanchar `MIMES_PERMITIDOS_SOPORTE`.
+  - Registrar errores (`key` + HTTP status) en `eliminarObjetoR2()` (`src/lib/r2.ts:168`) para evitar fugas silenciosas.
+- **Autorización y rutas:**
+  - Añadir `'proyectos'` a `MODULOS` y `PERMISOS` (`ADMIN` y `BECARIO`; nunca `DEPENDENCIA`) en `src/lib/permissions.ts`, y su icono en `ICONOS_MODULO` (`src/components/layout/Sidebar.tsx`).
+  - Helper único `requireProjectRole(userId, proyectoId, allowedRoles)`: resuelve `proyectoId` desde BD, permite acceso total a `ADMIN`, rechaza siempre a `DEPENDENCIA` (`403`) y exige `ProyectoMiembro.activo = true`. `EQUIPO_TRABAJO` puede descargar archivos de sus proyectos activos.
+  - Rutas API no cubiertas por `src/middleware.ts` (`/api/proyectos/archivos/[id]` y `/api/proyectos/exportar`): deben autenticar con `auth()`, validar pertenencia, enviar `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`, `Content-Disposition: attachment` para tipos no-inline, y sanitizar celdas `exceljs` contra *formula injection* (`=`, `+`, `-`, `@`, `\t`, `\r`).
+- **Calendario unificado *(tanda v1.1)*:**
+  - Extraer kernel compartido a `src/components/calendario/` para no acoplar `proyectos` dentro de `src/modules/asistencia/`, extendiendo `ItemCalendario` con `tipo: 'EVENTO' | 'STAFF' | 'PROYECTO'`, `proyectoId`, `subtipo` y `href`.
+
 ---
 
 ## 5. Transversales y Seguridad
