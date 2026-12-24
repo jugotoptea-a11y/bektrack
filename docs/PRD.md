@@ -38,7 +38,7 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 - Botón **"Abrir Horario y Disponibilidad"** prefiltrado con día, hora inicio y hora fin de la jornada (`J1`, `J2`, ...).
 - Botón **"Guardar Valoraciones"** resaltado cuando existen cambios sin guardar.
 - **Regla de valoración:** cada dependencia valora su propio Staff; `Directiva OP-A` valora el Staff asignado a OP-A misma y ve en **solo lectura** las valoraciones realizadas por otras dependencias.
-- **Regla de fechas en solicitudes de Staff:** `DEPENDENCIA` solo puede solicitar jornadas desde el día actual en adelante (`America/Bogota`); `Directiva OP-A` (`ADMIN`) puede regularizar fechas pasadas si lo requiere. *(Aprobado en diseño de auditoría; pendiente implementación.)*
+- **Regla de fechas en solicitudes de Staff:** `DEPENDENCIA` solo puede solicitar jornadas desde el día actual en adelante (`America/Bogota`); `Directiva OP-A` (`ADMIN`) puede regularizar fechas pasadas si lo requiere. *(Implementado en `a96d4a9`.)*
 - **Métrica de Apoyos Staff:** se contabiliza exclusivamente como **cantidad** de asignaciones de solicitudes Staff aprobadas (no en horas, ni mezclada con reuniones/eventos).
 
 ### 2.3. Servicio Social — Registro de Horas *(Bloque A)*
@@ -70,7 +70,7 @@ Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
 ### 2.6. Importador Masivo de Dependencias *(Bloque B — Diseño cerrado)*
 - Carga masiva mediante archivo **CSV/Excel** desde `Directiva OP-A` con previsualización previa (filas nuevas, duplicadas e inválidas).
 - Ante duplicados, `Directiva OP-A` decide **caso por caso** si omitir o actualizar cada fila antes de confirmar. *(La importación del archivo definitivo de ~70 dependencias se realizará posteriormente.)*
-- **Unicidad de correo (`Dependencia.email`):** dos dependencias no pueden compartir correo electrónico (normalizado en minúsculas) para evitar fallos silenciosos de autenticación. Si el correo pertenece a una dependencia inactiva, el sistema debe informarlo explícitamente. *(Aprobado en diseño de auditoría; pendiente implementación.)*
+- **Unicidad de correo (`Dependencia.email`):** dos dependencias no pueden compartir correo electrónico (normalizado en minúsculas) para evitar fallos silenciosos de autenticación. Si el correo pertenece a una dependencia inactiva, el sistema lo informa explícitamente. *(Implementado en `a96d4a9`.)*
 
 ### 2.7. Alcance Futuro *(Fase 3 — Fuera de Bloques A y B)*
 - **Módulo de Proyectos:** gestión dedicada de proyectos realizados dentro de la beca, con visualización de sus fechas de realización en el calendario.
