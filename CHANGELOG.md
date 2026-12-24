@@ -6,15 +6,12 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
-### Working tree (pendiente de commit) — Cierre técnico y consolidación documental de auditoría
-- Generadas las migraciones SQL versionadas `prisma/migrations/20261224000100_bloque_a/` y `prisma/migrations/20261224000200_bloque_b/` (preservan escaneos legacy y asociaciones históricas de `Tarea`).
-- Añadida validación estricta de horario `HH:mm` con `HoraEventoSchema` (`src/modules/asistencia/horario.ts`) conectada a `EventoUnificadoSchema`.
-- Ajustado el fallback legacy de convocatoria en `src/modules/asistencia/queries.ts` (`criterioConvocatoria !== null` / `null`) para no abrir reuniones con convocatoria explícitamente vacía.
-- Implementado cierre de jornadas de Staff (`cerrarJornadaStaff` en `src/modules/disciplina/actions.ts`), `@@unique([becarioId, jornadaStaffId])` en `LlamadoAtencion`, ruta `/dashboard/solicitudes-staff/jornadas/[id]` y enlace desde `CalendarioEventos.tsx`.
-- Añadida relación `Tarea.becarioId` (`onDelete: Restrict`) y `Becario.tareasLegacy` en `prisma/schema.prisma`.
-- Añadidas pruebas automatizadas de Bloque A y B en `tests/cierre-tecnico.test.ts`.
-- Integrado el diseño cerrado de los 9 hallazgos confirmados de auditoría (tras 1 iteración de Goldfish Review) en `docs/SDD.md`, `docs/PRD.md`, `docs/ROADMAP.md` (dividido en `ACTOR 1` y `ACTOR 2`) y `CONTEXT.md`.
-- Eliminados archivos `.md` temporales/obsoletos (`2026-12-19_DRIFT_REPORT.md`, `2026-12-24_DRIFT_REPORT.md`, `CONTEXT-AGENT.md`, `design_draft_auditoria.md` y `goldfish_review_report.md`).
+### `a96d4a9` — Cierre técnico de Bloques A/B y correcciones de auditoría (`ACTOR 1` y `ACTOR 2`)
+- **Esquema y migraciones:** `20261224000100_bloque_a/`, `20261224000200_bloque_b/` y `20261224000300_dependencia_email_unique/` (`Dependencia.email @unique`, pre-chequeo `LOWER(TRIM(email))`, backfill y rollback; retirado `@@index([email])`). `CURRENT_SCHEMA_VERSION = 'v8-dependencia-email-unique'` en `src/lib/db.ts`.
+- **Dependencias y periodos (`ACTOR 1`):** `guardarDependencia` distingue conflicto `nombre` vs. `email` (e inactiva); `alternarActiva` renombra parámetro a `desactivar: boolean`; `importar.ts` detecta colisiones de correo (BD/archivo) y confirma con Zod + rollback atómico `P2002`; `src/lib/periodo.ts` elimina `'2026-2'` y auto-activación silenciosa e incorpora `obtenerPeriodoActivoOpcional()` en `obtenerPeriodosVisibles()` y `/dashboard/periodos`.
+- **API, validaciones y limpieza (`ACTOR 2`):** eliminados `src/modules/staff/actions.ts`, `FormStaff.tsx` y `eventosStaff` en `GET /api/mobile/becario/resumen`; validada fecha calendario real `YYYY-MM-DD` y bloqueadas fechas pasadas en `America/Bogota` solo para `DEPENDENCIA` en `crearSolicitudStaff`; limpiados `horas/queries.ts` y `asistencia/queries.ts`.
+- **Cierre técnico y pruebas:** `HoraEventoSchema` (`HH:mm`), `criterioConvocatoria` fallback fix, `cerrarJornadaStaff` + `/dashboard/solicitudes-staff/jornadas/[id]`, `Tarea.becarioId`, `tests/cierre-tecnico.test.ts` y `tests/auditoria-hallazgos.test.ts`.
+- **Documentación:** consolidados `docs/PRD.md`, `docs/SDD.md`, `docs/ROADMAP.md` (`ACTOR 1` / `ACTOR 2`), `CONTEXT.md` y eliminados los `.md` temporales/obsoletos.
 
 ### `87916c9` — UI/UX responsive, barras de desplazamiento suaves y vista de inicio de becarios
 - Suavizadas las barras de desplazamiento a nivel global (`src/app/globals.css`: `scroll-behavior: smooth`, `scrollbar-gutter: stable`, scrollbars delgadas y translúcidas para Chromium/Edge/Safari y Firefox, respetando `prefers-reduced-motion`).

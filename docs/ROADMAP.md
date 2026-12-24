@@ -11,7 +11,8 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
 - [x] **Fase 1 — Bloque A (`70b8f5f`, `48d88c6`):** Calendario unificado (`Evento.horaFin`, `CANCELADA`, `EventoConvocado`), `RegistroHoras` extendido (`diasSemana`, `responsable`, `calificacion` 1–5, `comentario`, tope 500 h, regla `esInstitucional`), CRM extendido (`municipio` sincronizado a `Student`, `nivelIngles`, `PromedioAcademico`).
 - [x] **Fase 2 — Bloque B (`48d88c6`):** `PeriodoAcademico` (`/dashboard/periodos`), módulo disciplinario (`/dashboard/disciplina` con Cloudflare R2 y reversión de `ActaCompromiso`), importador masivo CSV/Excel en dos fases.
 - [x] **Fase 2.5 — UI/UX Responsive (`87916c9`):** barras de desplazamiento suaves (`globals.css`), micro-interacciones y vista overview para becarios.
-- [x] **Bloque de Cierre Técnico (working tree local, pendiente commit):** migraciones `20261224000100_bloque_a/` y `20261224000200_bloque_b/`, `HoraEventoSchema` (`HH:mm`), `criterioConvocatoria` fallback fix, `cerrarJornadaStaff` + `/dashboard/solicitudes-staff/jornadas/[id]`, `Tarea.becarioId` y `tests/cierre-tecnico.test.ts`.
+- [x] **Bloque de Cierre Técnico (`a96d4a9`):** migraciones `20261224000100_bloque_a/` y `20261224000200_bloque_b/`, `HoraEventoSchema` (`HH:mm`), `criterioConvocatoria` fallback fix, `cerrarJornadaStaff` + `/dashboard/solicitudes-staff/jornadas/[id]`, `Tarea.becarioId` y `tests/cierre-tecnico.test.ts`.
+- [x] **Bloque de Auditoría Técnica (`a96d4a9`):** completadas `A1.1–A1.4` (ACTOR 1) y `A2.1–A2.5` (ACTOR 2).
 
 ---
 
@@ -21,24 +22,19 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
 
 ### ACTOR 1 — Esquema, Migraciones, Dependencias y Periodos
 
-#### Bloque Auditoría (Prioridad inmediata)
-- [ ] **A1.1 — Unicidad de `Dependencia.email` y versión de esquema:**
-  - Archivos: `prisma/schema.prisma`, `prisma/migrations/<timestamp>_dependencia_email_unique/migration.sql`, `src/lib/db.ts`.
-  - Cambiar `Dependencia.email` a `String? @unique` y eliminar `@@index([email])`.
-  - Incluir pre-chequeo SQL de duplicados `LOWER(TRIM(email))`, backfill `LOWER(TRIM(email))` y nota de rollback en la migración.
-  - Actualizar `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts`.
-- [ ] **A1.2 — Acciones de dependencias (`guardarDependencia` y `alternarActiva`):**
+#### Bloque Auditoría *(Completado en `a96d4a9`)*
+- [x] **A1.1 — Unicidad de `Dependencia.email` y versión de esquema:**
+  - Archivos: `prisma/schema.prisma`, `prisma/migrations/20261224000300_dependencia_email_unique/migration.sql`, `src/lib/db.ts`.
+  - `Dependencia.email` en `String? @unique` sin `@@index([email])`, pre-chequeo/backfill/rollback SQL y `CURRENT_SCHEMA_VERSION = 'v8-dependencia-email-unique'`.
+- [x] **A1.2 — Acciones de dependencias (`guardarDependencia` y `alternarActiva`):**
   - Archivo: `src/modules/dependencias/actions.ts`.
-  - Distinguir conflicto `P2002` por `nombre` vs. `email` e informar si la dependencia dueña está inactiva.
-  - Renombrar el parámetro `activa: boolean` a `desactivar: boolean` en `alternarActiva` (sin cambiar los callers `FormDependencia.tsx:408, 421`).
-- [ ] **A1.3 — Importador masivo de dependencias:**
+  - Distingue conflicto `P2002` por `nombre` vs. `email` (indicando si la dependencia dueña está inactiva) y `alternarActiva` usa `desactivar: boolean`.
+- [x] **A1.3 — Importador masivo de dependencias:**
   - Archivo: `src/modules/dependencias/importar.ts`.
-  - En `analizarArchivoDependencias`: detectar colisiones de `email` en minúsculas contra BD (`emailMatch.id !== match?.id`, indicando si está inactiva) y dentro del archivo.
-  - En `confirmarImportacionDependencias`: revalidar `entrada` con Zod, normalizar `trim().toLowerCase()` y capturar `P2002` devolviendo `{ ok: false, mensaje }` con rollback total atómico.
-- [ ] **A1.4 — Periodos académicos sin auto-creación ni auto-activación:**
+  - Detecta colisiones de `email` en minúsculas contra BD y archivo en `analizarArchivoDependencias`; revalida con `ConfirmacionImportacionSchema` y hace rollback atómico ante `P2002` en `confirmarImportacionDependencias`.
+- [x] **A1.4 — Periodos académicos sin auto-creación ni auto-activación:**
   - Archivos: `src/lib/periodo.ts`, `src/app/(dashboard)/dashboard/periodos/page.tsx`.
-  - Eliminar auto-creación `'2026-2'` (líneas 22–31) y auto-activación silenciosa (líneas 12–20) en `obtenerPeriodoActivo()`.
-  - Añadir `obtenerPeriodoActivoOpcional()` (retorna `null`) y usarlo en `obtenerPeriodosVisibles()` y `dashboard/periodos/page.tsx` para evitar bloqueo circular cuando no haya periodo activo.
+  - Eliminados `'2026-2'` y la auto-activación silenciosa; añadido `obtenerPeriodoActivoOpcional()` usado en `obtenerPeriodosVisibles()` y `dashboard/periodos/page.tsx`.
 
 #### Fase 3 — Futuro (ACTOR 1)
 - [ ] **A1.5 — Esquema y migración del Módulo de Proyectos:** diseño de tablas/relaciones para proyectos de la beca e integración de fechas con el calendario.
@@ -49,7 +45,7 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
 
 ### ACTOR 2 — API, Validaciones, Limpieza Legacy, Pruebas y Observabilidad
 
-#### Bloque Auditoría (Prioridad inmediata)
+#### Bloque Auditoría *(Completado en `a96d4a9`)*
 - [x] **A2.1 — Eliminar código muerto de Staff legacy:**
   - Archivos a eliminar: `src/modules/staff/actions.ts`, `src/app/(dashboard)/dashboard/staff/FormStaff.tsx`.
   - Verificar con `npx tsc --noEmit` y resolver cualquier fallo de compilación que aparezca.

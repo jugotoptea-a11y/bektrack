@@ -37,7 +37,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 ## 3. Diseño Técnico — Bloque A
 
 > [!IMPORTANT]
-> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v7-bloque-b-periodos-disciplina-r2'`. Ya existen las migraciones SQL versionadas `prisma/migrations/20261224000100_bloque_a/` y `prisma/migrations/20261224000200_bloque_b/` en el working tree (ver §4.4 para el procedimiento en bases existentes).
+> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v8-dependencia-email-unique'`. Existen las migraciones SQL versionadas `20261224000100_bloque_a/`, `20261224000200_bloque_b/` y `20261224000300_dependencia_email_unique/` en `prisma/migrations/` (ver §4.4 para el procedimiento en bases existentes).
 
 ### 3.1. Calendario (`src/app/(dashboard)/dashboard/eventos/CalendarioEventos.tsx`)
 - **Esquema Prisma (`Evento` + `EventoConvocado`):**
@@ -83,8 +83,8 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 ### 4.1. Periodo Académico Global (`PeriodoAcademico`)
 - **Modelo:** `PeriodoAcademico(id, codigo @unique, nombre, activo, visibleAdmin, visibleBecario, visibleDependencia, creadoEn, actualizadoEn)`.
 - **Alcance transversal:** relación opcional `periodoId` en `Evento`, `RegistroHoras`, `SolicitudStaff`, `Excusa`, `LlamadoAtencion` y `ActaCompromiso`. Al crear registros se etiqueta con el periodo `activo = true`.
-- **Gestión y filtro:** `src/lib/periodo.ts` (`obtenerPeriodoActivo`, `obtenerPeriodosVisibles(rol)`, `resolverPeriodoConsulta`) y módulo `/dashboard/periodos` exclusivo para `Directiva OP-A`.
-- **Regla de arranque (diseño cerrado de auditoría, pendiente implementación):** eliminar tanto la auto-creación `'2026-2'` (`src/lib/periodo.ts` líneas 22–31) como la auto-activación silenciosa del último periodo inactivo (líneas 12–20). `obtenerPeriodoActivo()` lanza un error si no hay periodo activo. Exponer `obtenerPeriodoActivoOpcional()` (retorna `null`) para `obtenerPeriodosVisibles()` y `src/app/(dashboard)/dashboard/periodos/page.tsx` para que `Directiva OP-A` siempre pueda crear/activar el primer periodo.
+- **Gestión y filtro:** `src/lib/periodo.ts` (`obtenerPeriodoActivo`, `obtenerPeriodoActivoOpcional`, `obtenerPeriodosVisibles(rol)`, `resolverPeriodoConsulta`) y módulo `/dashboard/periodos` exclusivo para `Directiva OP-A`.
+- **Regla de arranque (`a96d4a9`):** eliminados tanto la auto-creación `'2026-2'` como la auto-activación silenciosa del último periodo inactivo. `obtenerPeriodoActivo()` lanza un error si no hay periodo activo. `obtenerPeriodoActivoOpcional()` (retorna `null`) se usa en `obtenerPeriodosVisibles()` y `src/app/(dashboard)/dashboard/periodos/page.tsx` para que `Directiva OP-A` siempre pueda crear/activar el primer periodo.
 
 ### 4.2. Disciplina (`Excusa`, `LlamadoAtencion`, `ActaCompromiso`) y Cloudflare R2
 - **Enums y modelos Prisma:**
@@ -109,7 +109,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 - **Dos fases (`src/modules/dependencias/importar.ts` + `ImportadorDependencias.tsx`):**
   1. `analizarArchivoDependencias`: clasifica filas en `nuevas`, `duplicadas` (cruce por `Dependencia.nombre`) e `invalidas`.
   2. `confirmarImportacionDependencias`: ejecuta en transacción aplicando la decisión **caso por caso** (`CREAR`, `ACTUALIZAR`, `OMITIR`) elegida por `Directiva OP-A`, creando cuentas `Usuario` (`rol: 'DEPENDENCIA'`, clave inicial `dependencia2026`, `debeCambiarClave: true`) para las nuevas. El correo se conserva en `Dependencia.email`. `src/lib/acceso.ts` autentica estas cuentas mediante la relación con la dependencia activa, por lo que no requiere duplicarlo en `Usuario.email`.
-- **Unicidad de `Dependencia.email` (diseño cerrado de auditoría, pendiente implementación):** cambiar `Dependencia.email` a `String? @unique` y eliminar `@@index([email])` en `prisma/schema.prisma`, con pre-chequeo SQL de duplicados `LOWER(TRIM(email))`, backfill `LOWER(TRIM(email))`, rollback y bump de `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts`. `guardarDependencia` ya normaliza en minúsculas y captura `P2002` (ajustar para distinguir `nombre` vs. `email` e informar si la dueña está inactiva). En `importar.ts`: detectar colisiones de correo (BD y archivo) en `analizarArchivoDependencias`, y revalidar con Zod + normalizar + capturar `P2002` con rollback total atómico en `confirmarImportacionDependencias`.
+- **Unicidad de `Dependencia.email` (`a96d4a9`):** `Dependencia.email` es `String? @unique` (sin `@@index([email])`) en `prisma/schema.prisma`, respaldado por `prisma/migrations/20261224000300_dependencia_email_unique/migration.sql` (pre-chequeo `LOWER(TRIM(email))`, backfill, reemplazo de índice y rollback manual) y `CURRENT_SCHEMA_VERSION = 'v8-dependencia-email-unique'` en `src/lib/db.ts`. `guardarDependencia` distingue `nombre` vs. `email` en `P2002` (indicando si la dueña está inactiva). `importar.ts` detecta colisiones de correo (BD y archivo) en `analizarArchivoDependencias`, y revalida con `ConfirmacionImportacionSchema` + rollback atómico ante `P2002` en `confirmarImportacionDependencias`.
 
 ### 4.4. Cierre técnico
 
@@ -117,14 +117,14 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 - La base previamente sincronizada mediante `db push` requiere comparar su esquema con el historial y establecer la línea base de las migraciones ya aplicadas antes de ejecutar `migrate deploy`. Respaldar la base y verificar la diferencia en un entorno de ensayo. No ejecutar las migraciones de creación sobre tablas ya existentes.
 - Las ausencias de Staff se confirman por Directiva en `/dashboard/solicitudes-staff/jornadas/[id]` (`cerrarJornadaStaff` en `src/modules/disciplina/actions.ts`, enlazado desde `CalendarioEventos.tsx`) para jornadas aprobadas y finalizadas. No existe un registro QR de Staff del cual inferir ausencias. Se excluyen excusas aprobadas y se evita duplicar llamados por becario y jornada (`@@unique([becarioId, jornadaStaffId])`).
 - **Relación legacy `Tarea`–`Becario`:** `prisma/schema.prisma` añade `becarioId String?` (`onDelete: Restrict`) en `Tarea` y `tareasLegacy Tarea[]` en `Becario`.
-- **Ajustes aprobados de auditoría (pendientes de implementación):**
-  - Eliminar código muerto `src/modules/staff/actions.ts` y `src/app/(dashboard)/dashboard/staff/FormStaff.tsx` (verificar con `npx tsc --noEmit`).
-  - `GET /api/mobile/becario/resumen` (`src/app/api/mobile/becario/resumen/route.ts`): eliminar `eventosStaff` del JSON y quitar la consulta a `db.asignacionStaff.findMany`, dejando `turnosStaff` como fuente única (no existe cliente móvil en producción).
-  - `alternarActiva` (`src/modules/dependencias/actions.ts` líneas 79–122): renombrar el parámetro `activa: boolean` a `desactivar: boolean` (mantiene intactos los callers en `FormDependencia.tsx` líneas 408 y 421).
-  - `src/modules/horas/queries.ts` (líneas 28, 31, 89 y 92): eliminar `const total = horasRegistro;`, usar `horasRegistro` en `total` y `porcentaje`, y aclarar en comentario que `cantidadStaff` no se suma a las horas.
-  - `src/modules/asistencia/queries.ts` (`historialBecarioPorId` líneas 112–117): documentar explícitamente que `estado` refleja asistencia del becario y `estadoEvento` el estado de la reunión.
-  - `src/modules/solicitudes-staff/actions.ts`: validar fecha calendario real `YYYY-MM-DD` en `JornadaInputSchema` y bloquear fechas anteriores al día actual en `America/Bogota` **solo cuando `usuario.rol === 'DEPENDENCIA'`** dentro de `crearSolicitudStaff` (permitiendo a `ADMIN` regularizar), reutilizando `fechaYmdBogota`.
-  - Cobertura de pruebas en `tests/auditoria-hallazgos.test.ts` (separado de `tests/cierre-tecnico.test.ts` para no chocar con su mock global de `obtenerPeriodoActivo`).
+- **Ajustes de auditoría implementados (`a96d4a9`):**
+  - Eliminados `src/modules/staff/actions.ts` y `src/app/(dashboard)/dashboard/staff/FormStaff.tsx`.
+  - `GET /api/mobile/becario/resumen` (`src/app/api/mobile/becario/resumen/route.ts`): eliminados `eventosStaff` del JSON y la consulta a `db.asignacionStaff.findMany`, dejando `turnosStaff` como fuente única.
+  - `alternarActiva` (`src/modules/dependencias/actions.ts`): parámetro renombrado a `desactivar: boolean`.
+  - `src/modules/horas/queries.ts`: eliminado `const total = horasRegistro;`, usa `horasRegistro` en `total` y `porcentaje` con comentario aclaratorio (`cantidadStaff` no se suma).
+  - `src/modules/asistencia/queries.ts` (`historialBecarioPorId`): comentario aclaratorio sobre `estado` (asistencia) vs. `estadoEvento` (reunión).
+  - `src/modules/solicitudes-staff/actions.ts`: validación de fecha calendario real `YYYY-MM-DD` en `JornadaInputSchema` y rechazo de fechas anteriores al día actual en `America/Bogota` solo cuando `usuario.rol === 'DEPENDENCIA'` en `crearSolicitudStaff` (permitiendo a `ADMIN` regularizar).
+  - Cobertura de pruebas añadida en `tests/auditoria-hallazgos.test.ts` (separado de `tests/cierre-tecnico.test.ts` para no chocar con su mock global de `obtenerPeriodoActivo`).
 
 ---
 
