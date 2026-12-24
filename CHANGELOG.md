@@ -6,6 +6,11 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
+### Documentación y BD (posterior a `a96d4a9`, pendiente de commit)
+- Verificada la suite completa (`prisma validate`, `tsc --noEmit`, **68/68 pruebas en verde**).
+- Sincronizada la BD Neon (`neondb`) sin pérdida de datos: aplicados `Tarea.becarioId` + FK, `LlamadoAtencion_becarioId_jornadaStaffId_key` y `Dependencia_email_key` (`LOWER(TRIM(email))`), y marcada la línea base de las 9 migraciones en `_prisma_migrations` (`Database schema is up to date!`).
+- Promovido el diseño cerrado del **Módulo de Gestión y Seguimiento de Proyectos** (tras revisión Goldfish de 4 lentes) a `docs/PRD.md`, `docs/SDD.md`, `docs/ROADMAP.md` (dividido sin solapamiento entre `ACTOR 1` y `ACTOR 2`) y `CONTEXT.md`. Eliminado el archivo temporal `concepts_brief.md`.
+
 ### `a96d4a9` — Cierre técnico de Bloques A/B y correcciones de auditoría (`ACTOR 1` y `ACTOR 2`)
 - **Esquema y migraciones:** `20261224000100_bloque_a/`, `20261224000200_bloque_b/` y `20261224000300_dependencia_email_unique/` (`Dependencia.email @unique`, pre-chequeo `LOWER(TRIM(email))`, backfill y rollback; retirado `@@index([email])`). `CURRENT_SCHEMA_VERSION = 'v8-dependencia-email-unique'` en `src/lib/db.ts`.
 - **Dependencias y periodos (`ACTOR 1`):** `guardarDependencia` distingue conflicto `nombre` vs. `email` (e inactiva); `alternarActiva` renombra parámetro a `desactivar: boolean`; `importar.ts` detecta colisiones de correo (BD/archivo) y confirma con Zod + rollback atómico `P2002`; `src/lib/periodo.ts` elimina `'2026-2'` y auto-activación silenciosa e incorpora `obtenerPeriodoActivoOpcional()` en `obtenerPeriodosVisibles()` y `/dashboard/periodos`.

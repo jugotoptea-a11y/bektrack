@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-24  
 **Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, commit `a96d4a9`)  
-**Estado actual:** Fases 0, 1, 2, 2.5, el cierre técnico y **todo el bloque de auditoría técnica (`A1.1–A1.4` de ACTOR 1 y `A2.1–A2.5` de ACTOR 2) están implementados y commiteados en `a96d4a9`** (`CURRENT_SCHEMA_VERSION = 'v8-dependencia-email-unique'`). Siguiente etapa: **Fase 3 (Futuro)**.
+**Estado actual:** Fases 0, 1, 2, 2.5, cierre técnico y auditoría (`A1.1–A1.4` y `A2.1–A2.5`) están **implementados y commiteados en `a96d4a9`**, con `npx prisma validate`, `npx tsc --noEmit` y **68/68 pruebas en verde** y la BD Neon (`neondb`) sincronizada con `_prisma_migrations` (`Database schema is up to date!`). El diseño de **Fase 3 — Módulo de Gestión y Seguimiento de Proyectos** quedó cerrado e integrado en `docs/PRD.md`, `docs/SDD.md` y `docs/ROADMAP.md` (dividido en `ACTOR 1` y `ACTOR 2`).
 
 ---
 
@@ -26,7 +26,12 @@
   - Periodos: eliminadas auto-creación `'2026-2'` y auto-activación silenciosa; añadido `obtenerPeriodoActivoOpcional()` para `obtenerPeriodosVisibles()` y `/dashboard/periodos`.
   - Solicitudes Staff: validada fecha calendario real `YYYY-MM-DD` y bloqueadas fechas pasadas en `America/Bogota` solo para `DEPENDENCIA` (`ADMIN` puede regularizar).
   - Smells y pruebas: `desactivar: boolean` en `alternarActiva`, eliminado `const total = horasRegistro;` en `horas/queries.ts`, comentario aclaratorio en `historialBecarioPorId` y suite `tests/auditoria-hallazgos.test.ts`.
-- **Diferido a Fase 3:** Módulo de Proyectos, lector automático de notas académicas, cambios administrativos acotados por `periodoId`, canales privados Pusher, métricas ampliadas y retiro de la tabla legacy `AsignacionStaff`.
+- **Proyectos (Fase 3 — diseño cerrado, pendiente implementación):**
+  - Entrega por tandas: **MVP** (3 pestañas, 4 etapas plantilla, R2 compartido / enlaces `https:`, Excel + impresión) → **v1.1** (calendario unificado `/dashboard/eventos` + `ProyectoTarea` separada con `VENCIDA` calculada) → **v2** (extras opcionales).
+  - Cuota R2 compartida con reserva atómica (`src/lib/r2-quota.ts`): **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`** (9.5 GB totales); **máx. 3 MB por archivo** y enlaces `https:` para videos.
+  - Roles por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`) sin modificar `enum Rol` global; solo `Directiva OP-A` edita proyectos/etapas, asigna tareas y aprueba entregables; `LIDER`/`COLIDER` cargan evidencias; `EQUIPO_TRABAJO` puede descargar archivos de sus proyectos activos.
+  - Progreso oficial solo por etapas aprobadas (`0%` si `totalEtapas === 0`); `FINALIZADO` con etapas pendientes permitido para `ADMIN` solo con justificación textual.
+- **Diferido a v2 / resto de Fase 3:** notificaciones/cron de proyectos (§7), pesos configurables, carpetas/versionado binario, `ProyectoHistorial` genérico, vista diaria de calendario, PDF en servidor, lector automático de notas académicas, alcance por `periodoId`, canales privados Pusher, métricas ampliadas y retiro de la tabla `AsignacionStaff`.
 
 ---
 
@@ -41,7 +46,8 @@
 
 ## 4. Próximo paso
 
-1. En bases previamente sincronizadas con `db push`, establecer línea base según `docs/SDD.md` §4.4 antes de `migrate deploy` (incluyendo `20261224000300_dependencia_email_unique`).
-2. Avanzar a **Fase 3 (Futuro)** siguiendo el reparto sin solapamiento en [docs/ROADMAP.md](docs/ROADMAP.md):
-   - **ACTOR 1 (`A1.5–A1.7`):** esquema/migración del Módulo de Proyectos, alcance por periodo (si se aprueba) y limpieza de la tabla legacy `AsignacionStaff`.
-   - **ACTOR 2 (`A2.6–A2.8`):** lector automático de notas académicas, canales privados Pusher / monitoreo Sandbox, ampliación de `/dashboard/metricas` y actualización de `README.md`.
+1. **Arrancar Fase 3 — Tanda 1 (Proyectos MVP) en paralelo sin solapamiento** según [docs/ROADMAP.md](docs/ROADMAP.md):
+   - **ACTOR 1:** `P1.1` (esquema + migración + `db.ts`), `P1.2` (`src/lib/r2-quota.ts` 2 GB/7.5 GB + `MIMES_PERMITIDOS_PROYECTO` + migrar `radicarExcusa`), `P1.3` (`requireProjectRole` + CRUD/etapas/archivos), `P1.4` (`/api/proyectos/archivos/[id]`).
+   - **ACTOR 2:** `P2.1` (`permissions.ts` + `Sidebar.tsx`), `P2.2` (UI listado + ficha 3 pestañas), `P2.3` (exportación Excel sanitizada + vista imprimible).
+2. Continuar con **Tanda 2 (Proyectos v1.1)**: `P1.5` (`ProyectoTarea`) y `P2.4–P2.5` (calendario unificado compartido, UI de tareas/carga y `tests/proyectos.test.ts`).
+3. Completar resto de **Fase 3** (`P1.6–P1.7` / `P2.6–P2.8`).
