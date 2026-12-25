@@ -334,6 +334,43 @@ export async function eliminarEtapa(
   return { ok: true, mensaje: 'Etapa eliminada.' };
 }
 
+/** Reordena una etapa intercambiando su `orden` con la etapa adyacente en transacción. */
+export async function reordenarEtapa(
+  etapaId: string,
+  direccion: 'ARRIBA' | 'ABAJO',
+): Promise<{ ok: boolean; mensaje: string }> {
+  const user = await sesion();
+  if (!user || user.rol !== 'ADMIN') {
+    return { ok: false, mensaje: 'Solo Directiva OP-A puede reordenar etapas.' };
+  }
+
+  const actual = await db.proyectoEtapa.findUnique({
+    where: { id: etapaId },
+    select: { id: true, proyectoId: true, orden: true },
+  });
+  if (!actual) return { ok: false, mensaje: 'Etapa no encontrada.' };
+
+  const etapas = await db.proyectoEtapa.findMany({
+    where: { proyectoId: actual.proyectoId },
+    orderBy: [{ orden: 'asc' }, { id: 'asc' }],
+    select: { id: true, orden: true },
+  });
+  const idx = etapas.findIndex((e) => e.id === actual.id);
+  const destinoIdx = direccion === 'ARRIBA' ? idx - 1 : idx + 1;
+  if (idx < 0 || destinoIdx < 0 || destinoIdx >= etapas.length) {
+    return { ok: false, mensaje: 'La etapa ya está en el límite del orden.' };
+  }
+
+  const vecina = etapas[destinoIdx];
+  await db.$transaction(async (tx) => {
+    await tx.proyectoEtapa.update({ where: { id: actual.id }, data: { orden: vecina.orden } });
+    await tx.proyectoEtapa.update({ where: { id: vecina.id }, data: { orden: actual.orden } });
+  });
+
+  revalidatePath(`${RUTA_LISTA}/${actual.proyectoId}`);
+  return { ok: true, mensaje: 'Orden de etapas actualizado.' };
+}
+
 async function autorizarCarga(userId: string, proyectoId: string) {
   return requireProjectRole(userId, proyectoId, ['LIDER', 'COLIDER']);
 }

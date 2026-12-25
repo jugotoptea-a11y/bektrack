@@ -120,10 +120,11 @@ export function Sidebar({
           >
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-bold text-[#A3161A] hover:bg-white/90 transition-colors shadow-sm cursor-pointer"
+              title={`Cerrar sesión (${ETIQUETA_ROL[rol]})`}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#A3161A] hover:bg-white/90 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
             >
-              <LogOut className="h-4 w-4" />
-              <span>Cerrar sesión ({ETIQUETA_ROL[rol]})</span>
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span>Cerrar sesión</span>
             </button>
           </form>
         </div>

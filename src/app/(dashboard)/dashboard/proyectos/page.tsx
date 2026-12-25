@@ -1,64 +1,201 @@
 import Link from 'next/link';
-import { requireModule } from '@/lib/guards';
 import { redirect } from 'next/navigation';
+import { Download, FolderKanban, Plus, Users } from 'lucide-react';
+import { EstadoProyecto } from '@prisma/client';
+import { db } from '@/lib/db';
+import { requireModule } from '@/lib/guards';
 import { listarProyectos } from '@/modules/proyectos/queries';
 import { crearProyecto } from '@/modules/proyectos/actions';
 import { FormularioProyecto, ImprimirProyecto } from '@/components/proyectos/ControlesProyecto';
 import { CamposProyecto } from '@/components/proyectos/CamposProyecto';
-import { EstadoProyecto } from '@prisma/client';
 import { hoyBogotaYmd } from '@/components/calendario/fechas';
 import { fechaYmdBogota } from '@/modules/asistencia/queries';
-import { db } from '@/lib/db';
+import {
+  CLASE_ESTADO_PROYECTO,
+  ETIQUETA_ESTADO_PROYECTO,
+  formatoFechaCorta,
+} from '@/lib/proyectos-etiquetas';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ProyectosPage({ searchParams }: { searchParams: Promise<{ estado?: string; periodo?: string }> }) {
+export default async function ProyectosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ estado?: string; periodo?: string }>;
+}) {
   const usuario = await requireModule('proyectos');
   if (usuario.rol !== 'ADMIN' && usuario.rol !== 'BECARIO') redirect('/dashboard');
   const filtros = await searchParams;
   const todos = await listarProyectos(usuario.rol, usuario.id);
   const periodos = [...new Set(todos.map((p) => p.periodo).filter((p): p is string => !!p))].sort();
-  const proyectos = todos.filter((p) => (!filtros.estado || p.estado === filtros.estado) && (!filtros.periodo || p.periodo === filtros.periodo));
+  const proyectos = todos.filter(
+    (p) =>
+      (!filtros.estado || p.estado === filtros.estado) &&
+      (!filtros.periodo || p.periodo === filtros.periodo),
+  );
   const hoy = hoyBogotaYmd();
   const vencidas = await db.proyectoTarea.groupBy({
     by: ['proyectoId'],
-    where: { proyectoId: { in: proyectos.map((p) => p.id) }, estado: { not: 'COMPLETADA' }, fechaLimite: { lt: new Date(`${hoy}T00:00:00-05:00`) } },
+    where: {
+      proyectoId: { in: proyectos.map((p) => p.id) },
+      estado: { not: 'COMPLETADA' },
+      fechaLimite: { lt: new Date(`${hoy}T00:00:00-05:00`) },
+    },
     _count: { _all: true },
   });
   const vencidasPorProyecto = new Map(vencidas.map((v) => [v.proyectoId, v._count._all]));
-  return <section className="space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-extrabold">Proyectos</h1>
-      <div className="flex gap-2 print:hidden"><ImprimirProyecto />
-        {usuario.rol === 'ADMIN' && <Link href="/dashboard/proyectos/carga" className="rounded-lg border border-[#A3161A] px-3 py-2 text-sm font-bold text-[#A3161A]">Carga por becario</Link>}
-        <a href="/api/proyectos/exportar" className="rounded-lg bg-[#078930] px-3 py-2 text-sm font-bold text-white">Exportar Excel</a>
-      </div>
-    </header>
-    <form className="flex flex-wrap gap-3 print:hidden">
-      <select name="estado" defaultValue={filtros.estado ?? ''} aria-label="Estado" className="rounded border border-[#CCCCCC] p-2 text-sm">
-        <option value="">Todos los estados</option>{Object.values(EstadoProyecto).map((e) => <option key={e}>{e}</option>)}
-      </select>
-      <select name="periodo" defaultValue={filtros.periodo ?? ''} aria-label="Periodo" className="rounded border border-[#CCCCCC] p-2 text-sm">
-        <option value="">Todos los periodos</option>{periodos.map((p) => <option key={p}>{p}</option>)}
-      </select>
-      <button className="rounded bg-[#A3161A] px-3 py-2 text-sm font-bold text-white">Filtrar</button>
-    </form>
-    {usuario.rol === 'ADMIN' && <details className="print:hidden">
-      <summary className="cursor-pointer font-bold text-[#A3161A]">Crear proyecto</summary>
-      <FormularioProyecto action={crearProyecto} titulo="Crear proyecto"><CamposProyecto /></FormularioProyecto>
-    </details>}
-    {proyectos.length === 0 && <p className="rounded-xl bg-white p-5 text-sm text-[#595959]">
-      {usuario.rol === 'BECARIO' && todos.length === 0 ? 'No participas en proyectos activos.' : 'No hay proyectos para estos filtros.'}
-    </p>}
-    <div className="grid gap-4 lg:grid-cols-2">{proyectos.map((p) => {
-      const vencido = fechaYmdBogota(p.fechaFin) < hoy && !['FINALIZADO', 'CANCELADO'].includes(p.estado);
-      return <article key={p.id} className="space-y-3 rounded-xl border border-[#CCCCCC]/70 bg-white p-5">
-        <Link href={`/dashboard/proyectos/${p.id}`} className="text-lg font-bold text-[#A3161A]">{p.nombre}</Link>
-        <p className="text-xs text-[#595959]">{p.estado} · {p.periodo ?? 'Sin periodo'} {p.archivado && '· Archivado'}</p>
-        <p className="text-sm font-bold">Progreso oficial {p.progresoOficial}%</p>
-        <progress value={p.progresoOficial} max={100} className="w-full" />
-        <p className="text-xs text-[#595959]">En revisión {p.enRevision} · Rechazadas {p.rechazadas} · Tareas vencidas {vencidasPorProyecto.get(p.id) ?? 0} {vencido && '· Proyecto vencido'}</p>
-      </article>;
-    })}</div>
-  </section>;
+
+  const selectClase =
+    'w-full sm:w-auto rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-[#262626] focus:border-[#A3161A] focus:outline-none focus:ring-2 focus:ring-[#A3161A]/15';
+
+  return (
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2.5 text-2xl font-semibold text-[#262626]">
+            <FolderKanban className="h-6 w-6 shrink-0 text-[#A3161A]" />
+            <span>Proyectos</span>
+          </h1>
+          <p className="mt-1 text-sm text-[#595959]">
+            Seguimiento de etapas, evidencias y avance oficial por proyecto
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <ImprimirProyecto />
+          {usuario.rol === 'ADMIN' && (
+            <Link
+              href="/dashboard/proyectos/carga"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-[#262626] transition-colors hover:bg-neutral-50"
+            >
+              <Users className="h-4 w-4 text-[#595959]" />
+              <span>Carga por becario</span>
+            </Link>
+          )}
+          <a
+            href="/api/proyectos/exportar"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#078930] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#067027]"
+          >
+            <Download className="h-4 w-4" />
+            <span>Exportar Excel</span>
+          </a>
+        </div>
+      </header>
+
+      <form className="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 print:hidden">
+        <select
+          name="estado"
+          defaultValue={filtros.estado ?? ''}
+          aria-label="Estado"
+          className={selectClase}
+        >
+          <option value="">Todos los estados</option>
+          {Object.values(EstadoProyecto).map((e) => (
+            <option key={e} value={e}>
+              {ETIQUETA_ESTADO_PROYECTO[e]}
+            </option>
+          ))}
+        </select>
+        <select
+          name="periodo"
+          defaultValue={filtros.periodo ?? ''}
+          aria-label="Periodo"
+          className={selectClase}
+        >
+          <option value="">Todos los periodos</option>
+          {periodos.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <button className="w-full sm:w-auto rounded-lg bg-[#A3161A] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#8a1216] cursor-pointer">
+          Filtrar
+        </button>
+      </form>
+
+      {usuario.rol === 'ADMIN' && (
+        <details className="rounded-xl border border-neutral-200 bg-white p-4 print:hidden">
+          <summary className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#A3161A]">
+            <Plus className="h-4 w-4" />
+            <span>Nuevo proyecto</span>
+          </summary>
+          <div className="mt-4">
+            <FormularioProyecto action={crearProyecto} titulo="Crear proyecto">
+              <CamposProyecto />
+            </FormularioProyecto>
+          </div>
+        </details>
+      )}
+
+      {proyectos.length === 0 ? (
+        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-[#595959]">
+          {usuario.rol === 'BECARIO' && todos.length === 0
+            ? 'No participas en proyectos activos'
+            : 'No hay proyectos para los filtros seleccionados'}
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {proyectos.map((p) => {
+            const vencido =
+              fechaYmdBogota(p.fechaFin) < hoy && !['FINALIZADO', 'CANCELADO'].includes(p.estado);
+            const tareasVencidas = vencidasPorProyecto.get(p.id) ?? 0;
+            return (
+              <article
+                key={p.id}
+                className="flex flex-col justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-5 transition-colors hover:border-neutral-300"
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <Link
+                      href={`/dashboard/proyectos/${p.id}`}
+                      className="text-base font-semibold text-[#262626] hover:text-[#A3161A] transition-colors"
+                    >
+                      {p.nombre}
+                    </Link>
+                    <span
+                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${CLASE_ESTADO_PROYECTO[p.estado]}`}
+                    >
+                      {ETIQUETA_ESTADO_PROYECTO[p.estado]}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-[#595959]">
+                    {p.periodo ?? 'Sin periodo'} · {formatoFechaCorta(p.fechaInicio)} –{' '}
+                    {formatoFechaCorta(p.fechaFin)}
+                    {p.archivado && ' · Archivado'}
+                  </p>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-[#595959]">Avance oficial</span>
+                      <span className="font-semibold tabular-nums text-[#262626]">
+                        {p.progresoOficial}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100">
+                      <div
+                        className={`h-full rounded-full transition-colors ${
+                          p.progresoOficial === 100 ? 'bg-[#078930]' : 'bg-[#A3161A]'
+                        }`}
+                        style={{ width: `${p.progresoOficial}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-neutral-100 pt-3 text-xs text-[#595959] tabular-nums">
+                  <span>En revisión: {p.enRevision}</span>
+                  <span>Rechazadas: {p.rechazadas}</span>
+                  <span className={tareasVencidas > 0 ? 'font-medium text-[#A3161A]' : ''}>
+                    Tareas vencidas: {tareasVencidas}
+                  </span>
+                  {vencido && <span className="font-medium text-[#A3161A]">Plazo vencido</span>}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
 }
