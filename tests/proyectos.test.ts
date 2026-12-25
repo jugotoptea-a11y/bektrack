@@ -4,9 +4,10 @@ const mocks = vi.hoisted(() => ({
   usuario: { findUnique: vi.fn() },
   proyecto: { findUnique: vi.fn(), update: vi.fn() },
   proyectoMiembro: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
-  proyectoEtapa: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+  proyectoEtapa: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   proyectoArchivo: { aggregate: vi.fn() },
   proyectoTarea: { create: vi.fn() },
+  $transaction: vi.fn(),
   auth: vi.fn(),
 }));
 vi.mock('@/lib/db', () => ({ db: mocks }));
@@ -15,7 +16,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import { requireProjectRole } from '@/modules/proyectos/auth';
 import { progresoOficial } from '@/modules/proyectos/queries';
-import { actualizarEstadoProyecto, editarEtapa, enviarEtapaARevision, finalizarProyecto, revisarEtapa, subirEvidencia, vincularMiembro } from '@/modules/proyectos/actions';
+import { actualizarEstadoProyecto, editarEtapa, enviarEtapaARevision, finalizarProyecto, reordenarEtapa, revisarEtapa, subirEvidencia, vincularMiembro } from '@/modules/proyectos/actions';
 import { crearProyectoTarea } from '@/modules/proyectos/tareas';
 import { esVencida } from '@/lib/proyecto-fechas';
 import { verificarMagicBytes } from '@/lib/r2';
@@ -97,6 +98,19 @@ describe('etapas y cierre', () => {
   it('restringe la edición de etapas a Directiva', async () => {
     mocks.auth.mockResolvedValue({ user: { id: 'u', rol: 'BECARIO' } });
     await expect(editarEtapa('e', undefined, new FormData())).rejects.toThrow(/Directiva/);
+  });
+  it('permite a Directiva reordenar etapas intercambiando orden con la adyacente', async () => {
+    mocks.proyectoEtapa.findUnique.mockResolvedValue({ id: 'e2', proyectoId: 'p', orden: 2 });
+    mocks.proyectoEtapa.findMany.mockResolvedValue([
+      { id: 'e1', orden: 1 },
+      { id: 'e2', orden: 2 },
+    ]);
+    const tx = { proyectoEtapa: { update: vi.fn() } };
+    mocks.$transaction.mockImplementation(async (fn) => fn(tx));
+    expect((await reordenarEtapa('e2', 'ARRIBA')).ok).toBe(true);
+    expect(tx.proyectoEtapa.update).toHaveBeenCalledWith({ where: { id: 'e2' }, data: { orden: 1 } });
+    expect(tx.proyectoEtapa.update).toHaveBeenCalledWith({ where: { id: 'e1' }, data: { orden: 2 } });
+    expect((await reordenarEtapa('e2', 'ABAJO')).ok).toBe(false);
   });
   it('permite enviar una etapa cargada a revisión', async () => {
     mocks.proyectoEtapa.findUnique.mockResolvedValue({ proyectoId: 'p', estado: 'CARGADO' });
