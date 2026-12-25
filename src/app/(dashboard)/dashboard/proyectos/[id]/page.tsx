@@ -190,69 +190,76 @@ export default async function ProyectoPage({
       </div>
 
       {admin && (
-        <div className="grid gap-4 lg:grid-cols-2 print:hidden">
-          <FormularioProyecto
-            action={actualizarEstadoProyecto.bind(null, id)}
-            titulo="Actualizar estado"
-          >
-            <div className="space-y-4">
-              <label className="block text-sm font-medium text-[#262626]">
-                Estado del proyecto
-                <select name="estado" defaultValue={p.estado} className={input}>
-                  {Object.values(EstadoProyecto).map((estado) => (
-                    <option key={estado} value={estado}>
-                      {ETIQUETA_ESTADO_PROYECTO[estado]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {p.progresoOficial < 100 && (
-                <label className="block text-sm font-medium text-[#262626]">
-                  Justificación de cierre
-                  <span className="mt-0.5 block text-xs font-normal text-[#595959]">
-                    Obligatoria solo si finalizas el proyecto con etapas pendientes
-                  </span>
-                  <textarea
-                    name="justificacionCierre"
-                    rows={3}
-                    placeholder="Motivo del cierre anticipado"
-                    className={input}
-                  />
-                </label>
-              )}
-            </div>
-          </FormularioProyecto>
-
-          <div className="space-y-4">
-            <div className="rounded-xl border border-neutral-200 bg-white p-5 space-y-3">
-              <h3 className="text-sm font-semibold text-[#262626]">Archivado</h3>
-              <p className="text-xs text-[#595959]">
-                {p.archivado
-                  ? 'El proyecto está archivado y oculto para becarios.'
-                  : 'Archivar oculta el proyecto a los becarios conservando sus evidencias.'}
-              </p>
-              <OperacionProyecto
-                titulo={p.archivado ? 'Desarchivar proyecto' : 'Archivar proyecto'}
-                variante="sutil"
-                action={archivarProyecto.bind(null, id, !p.archivado)}
-              />
-            </div>
-
-            <details className="rounded-xl border border-neutral-200 bg-white p-5">
-              <summary className="cursor-pointer text-sm font-semibold text-[#A3161A]">
-                Editar datos generales del proyecto
-              </summary>
-              <div className="mt-4">
-                <FormularioProyecto action={editarProyecto.bind(null, id)} titulo="Guardar cambios">
-                  <CamposProyecto proyecto={p} />
-                </FormularioProyecto>
-              </div>
-            </details>
-          </div>
-        </div>
+        <p className="text-xs text-[#595959] print:hidden">
+          Para cambiar el estado, editar datos generales o archivar el proyecto, abre la pestaña{' '}
+          <strong className="font-semibold text-[#262626]">Gestión</strong>.
+        </p>
       )}
     </div>
   );
+
+  const gestion = admin ? (
+    <div className="max-w-2xl space-y-6 print:hidden">
+      <FormularioProyecto
+        action={actualizarEstadoProyecto.bind(null, id)}
+        titulo="Actualizar estado"
+      >
+        <div className="space-y-4">
+          <label className="block text-sm font-medium text-[#262626]">
+            Estado del proyecto
+            <select name="estado" defaultValue={p.estado} className={input}>
+              {Object.values(EstadoProyecto).map((estado) => (
+                <option key={estado} value={estado}>
+                  {ETIQUETA_ESTADO_PROYECTO[estado]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {p.progresoOficial < 100 && (
+            <label className="block text-sm font-medium text-[#262626]">
+              Justificación de cierre
+              <span className="mt-0.5 block text-xs font-normal text-[#595959]">
+                Obligatoria solo si finalizas el proyecto con etapas pendientes
+              </span>
+              <textarea
+                name="justificacionCierre"
+                rows={3}
+                placeholder="Motivo del cierre anticipado"
+                className={input}
+              />
+            </label>
+          )}
+        </div>
+      </FormularioProyecto>
+
+      <details className="rounded-xl border border-neutral-200 bg-white p-5">
+        <summary className="cursor-pointer text-sm font-semibold text-[#A3161A]">
+          Editar datos generales del proyecto
+        </summary>
+        <div className="mt-4">
+          <FormularioProyecto action={editarProyecto.bind(null, id)} titulo="Guardar cambios">
+            <CamposProyecto proyecto={p} />
+          </FormularioProyecto>
+        </div>
+      </details>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white px-5 py-4">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-[#262626]">Archivado</h3>
+          <p className="text-xs text-[#595959]">
+            {p.archivado
+              ? 'El proyecto está archivado y oculto para becarios.'
+              : 'Oculta el proyecto a los becarios conservando sus evidencias.'}
+          </p>
+        </div>
+        <OperacionProyecto
+          titulo={p.archivado ? 'Desarchivar proyecto' : 'Archivar proyecto'}
+          variante="sutil"
+          action={archivarProyecto.bind(null, id, !p.archivado)}
+        />
+      </div>
+    </div>
+  ) : undefined;
 
   const etapas = (
     <div className="space-y-4">
@@ -639,9 +646,9 @@ export default async function ProyectoPage({
             </Link>
             <a
               href={`/api/proyectos/exportar?proyectoId=${encodeURIComponent(id)}`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#078930] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#067027]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-[#262626] transition-colors hover:bg-neutral-50"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4 text-[#078930]" />
               <span>Excel</span>
             </a>
           </div>
@@ -657,7 +664,7 @@ export default async function ProyectoPage({
         </div>
       </header>
 
-      <PestañasProyecto resumen={resumen} etapas={etapas} tareas={panelTareas} />
+      <PestañasProyecto resumen={resumen} etapas={etapas} tareas={panelTareas} gestion={gestion} />
     </section>
   );
 }

@@ -447,7 +447,7 @@ export function TablaCrmBecarios({
               </th>
               <th className="p-2.5">
                 <FiltroColumnaExcel
-                  titulo="Periodo Lectivo"
+                  titulo="Estado"
                   ordenActivo={
                     columnaOrden === 'servicioPeriodoLectivo'
                       ? direccionOrden
@@ -469,20 +469,24 @@ export function TablaCrmBecarios({
             {filasFiltradasYOrdenadas.map((b) => (
               <tr
                 key={b.id}
-                className={`border-t border-[#CCCCCC]/50 hover:bg-[#F7F7F7]/50 ${
-                  !b.activo ? 'bg-[#A3161A]/[0.03]' : ''
+                className={`border-t border-[#CCCCCC]/50 transition-colors ${
+                  !b.activo
+                    ? 'bg-neutral-100/90 border-l-4 border-l-neutral-400 hover:bg-neutral-100'
+                    : 'hover:bg-[#F7F7F7]/50'
                 }`}
               >
-                <td className="p-3.5 font-semibold text-[#595959] whitespace-nowrap">
+                <td className={`p-3.5 font-semibold text-[#595959] whitespace-nowrap ${!b.activo ? 'opacity-65' : ''}`}>
                   {b.promocion}
                 </td>
-                <td className="p-3.5 font-mono font-bold">{b.documento}</td>
-                <td className="p-3.5">
+                <td className={`p-3.5 font-mono font-bold ${!b.activo ? 'opacity-65' : ''}`}>{b.documento}</td>
+                <td className={`p-3.5 ${!b.activo ? 'opacity-75' : ''}`}>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="font-bold text-[#262626]">{b.nombre}</p>
+                    <p className={`font-bold ${!b.activo ? 'text-[#595959] line-through' : 'text-[#262626]'}`}>
+                      {b.nombre}
+                    </p>
                     {!b.activo && (
-                      <span className="rounded-full bg-[#A3161A]/15 px-2 py-0.5 text-[10px] font-bold text-[#A3161A]">
-                        Inactivo
+                      <span className="rounded-md border border-neutral-300 bg-neutral-200 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
+                        Desvinculado
                       </span>
                     )}
                   </div>
@@ -493,7 +497,7 @@ export function TablaCrmBecarios({
                     </p>
                   )}
                 </td>
-                <td className="p-3.5">
+                <td className={`p-3.5 ${!b.activo ? 'opacity-65' : ''}`}>
                   <p className="font-medium flex items-center gap-1.5">
                     <GraduationCap className="h-4 w-4 shrink-0 text-[#A3161A]" />
                     <span>{b.programa || 'Sin programa registrado'}</span>
@@ -504,13 +508,13 @@ export function TablaCrmBecarios({
                     </p>
                   )}
                 </td>
-                <td className="p-3.5 text-xs text-[#595959] whitespace-nowrap">
+                <td className={`p-3.5 text-xs text-[#595959] whitespace-nowrap ${!b.activo ? 'opacity-65' : ''}`}>
                   {b.municipio}
                 </td>
-                <td className="p-3.5 text-xs font-bold text-[#262626] whitespace-nowrap">
+                <td className={`p-3.5 text-xs font-bold text-[#262626] whitespace-nowrap ${!b.activo ? 'opacity-65' : ''}`}>
                   {b.nivelIngles}
                 </td>
-                <td className="p-3.5">
+                <td className={`p-3.5 ${!b.activo ? 'opacity-65' : ''}`}>
                   <SelectorHorasMeta
                     becarioId={b.id}
                     horasLlevadas={b.horasLlevadas}
@@ -521,35 +525,38 @@ export function TablaCrmBecarios({
                   <SelectorPeriodoLectivo
                     becarioId={b.id}
                     estadoInicial={b.servicioPeriodoLectivo}
+                    desvinculado={!b.activo}
                   />
                 </td>
-                <td className="p-3.5 text-right whitespace-nowrap space-x-2">
-                  <GestionBecario
-                    compacto
-                    becario={{
-                      id: b.id,
-                      nombre: b.nombre,
-                      email: b.email,
-                      documento: b.documento,
-                      promocion: b.promocionRaw,
-                      programa: b.programa,
-                      semestre: b.semestre,
-                      municipio: b.municipioRaw,
-                      nivelIngles: b.nivelInglesRaw,
-                      telefono: b.telefono,
-                      horasRequeridas: b.horasRequeridas,
-                      activo: b.activo,
-                      motivoDesactivacion: b.motivoDesactivacion,
-                      desactivadoEn: b.desactivadoEn,
-                    }}
-                  />
-                  <Link
-                    href={`/dashboard/crm/${b.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013]"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    Ver ficha
-                  </Link>
+                <td className="p-3.5 text-right whitespace-nowrap">
+                  <div className="flex items-center justify-end gap-2">
+                    <GestionBecario
+                      compacto
+                      becario={{
+                        id: b.id,
+                        nombre: b.nombre,
+                        email: b.email,
+                        documento: b.documento,
+                        promocion: b.promocionRaw,
+                        programa: b.programa,
+                        semestre: b.semestre,
+                        municipio: b.municipioRaw,
+                        nivelIngles: b.nivelInglesRaw,
+                        telefono: b.telefono,
+                        horasRequeridas: b.horasRequeridas,
+                        activo: b.activo,
+                        motivoDesactivacion: b.motivoDesactivacion,
+                        desactivadoEn: b.desactivadoEn,
+                      }}
+                    />
+                    <Link
+                      href={`/dashboard/crm/${b.id}`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013] whitespace-nowrap"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Ver ficha
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}

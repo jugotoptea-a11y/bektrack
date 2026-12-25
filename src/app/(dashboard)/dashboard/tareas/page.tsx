@@ -7,6 +7,7 @@ import {
   colorSemaforo,
   etiquetaTiempoRestante,
 } from '@/modules/tareas/semaforo';
+import { CLASE_ESTADO_TAREA, ETIQUETA_ESTADO_TAREA } from '@/lib/proyectos-etiquetas';
 import { FormTarea } from './FormTarea';
 
 export default async function TareasPage() {
@@ -88,12 +89,10 @@ export default async function TareasPage() {
                     >
                       {t.titulo}
                     </p>
-                    <span className="rounded-full bg-[#F7F7F7] px-2 py-0.5 text-[11px] font-semibold text-[#595959] border border-[#CCCCCC]/70">
-                      {t.estado === 'EN_PROGRESO'
-                        ? 'En progreso'
-                        : t.estado === 'COMPLETADA'
-                          ? 'Completada'
-                          : 'Pendiente'}
+                    <span
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${CLASE_ESTADO_TAREA[t.estado]}`}
+                    >
+                      {ETIQUETA_ESTADO_TAREA[t.estado]}
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
@@ -119,7 +118,7 @@ export default async function TareasPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {t.estado !== 'COMPLETADA' && (
                     <>
                       {t.estado === 'PENDIENTE' && (

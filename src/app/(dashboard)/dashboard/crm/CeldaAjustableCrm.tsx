@@ -88,9 +88,11 @@ const CLASE_PERIODO: Record<string, string> = {
 export function SelectorPeriodoLectivo({
   becarioId,
   estadoInicial,
+  desvinculado = false,
 }: {
   becarioId: string;
   estadoInicial: string;
+  desvinculado?: boolean;
 }) {
   const [estado, setEstado] = useState(estadoInicial);
   const [abierto, setAbierto] = useState(false);
@@ -98,6 +100,21 @@ export function SelectorPeriodoLectivo({
   const [pendiente, startTransition] = useTransition();
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setEstado(estadoInicial);
+  }, [estadoInicial]);
+
+  if (desvinculado) {
+    return (
+      <span
+        title="Reactiva la cuenta en Gestionar para cambiar el estado"
+        className="inline-flex items-center rounded-md border border-neutral-300 bg-neutral-200 px-2.5 py-1 text-xs font-semibold text-neutral-700 whitespace-nowrap"
+      >
+        Desvinculado
+      </span>
+    );
+  }
 
   function abrir() {
     if (abierto) {
@@ -112,7 +129,7 @@ export function SelectorPeriodoLectivo({
         left = Math.max(12, window.innerWidth - ancho - 12);
       }
       setCoords({
-        top: Math.min(rect.bottom + 6, window.innerHeight - 170),
+        top: Math.min(rect.bottom + 6, window.innerHeight - 210),
         left,
       });
     }
@@ -149,10 +166,12 @@ export function SelectorPeriodoLectivo({
   }, [abierto]);
 
   function alCambiar(nuevo: string) {
+    const anterior = estado;
     setEstado(nuevo);
     setAbierto(false);
     startTransition(async () => {
-      await actualizarServicioPeriodo(becarioId, nuevo);
+      const res = await actualizarServicioPeriodo(becarioId, nuevo);
+      if (res && !res.ok) setEstado(anterior);
     });
   }
 

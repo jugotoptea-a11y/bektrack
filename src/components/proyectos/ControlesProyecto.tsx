@@ -106,28 +106,30 @@ export function PestañasProyecto({
   resumen,
   etapas,
   tareas,
+  gestion,
 }: {
   resumen: ReactNode;
   etapas: ReactNode;
   tareas: ReactNode;
+  gestion?: ReactNode;
 }) {
-  const [pestana, setPestana] = useState<'resumen' | 'etapas' | 'tareas'>('resumen');
+  const [pestana, setPestana] = useState<'resumen' | 'etapas' | 'tareas' | 'gestion'>('resumen');
+  const lista = [
+    ['resumen', 'Resumen y equipo'] as const,
+    ['etapas', 'Etapas y evidencias'] as const,
+    ['tareas', 'Tareas'] as const,
+    ...(gestion ? [['gestion', 'Gestión'] as const] : []),
+  ];
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap gap-1 border-b border-neutral-200 print:hidden">
-        {(
-          [
-            ['resumen', 'Resumen y equipo'],
-            ['etapas', 'Etapas y evidencias'],
-            ['tareas', 'Tareas'],
-          ] as const
-        ).map(([id, nombre]) => (
+      <div className="flex overflow-x-auto whitespace-nowrap gap-1 border-b border-neutral-200 scrollbar-subtle print:hidden">
+        {lista.map(([id, nombre]) => (
           <button
             key={id}
             type="button"
             onClick={() => setPestana(id)}
             aria-pressed={pestana === id}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+            className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
               pestana === id
                 ? 'border-[#A3161A] text-[#A3161A]'
                 : 'border-transparent text-[#595959] hover:text-[#262626]'
@@ -140,6 +142,7 @@ export function PestañasProyecto({
       <div className={pestana === 'resumen' ? '' : 'hidden print:block'}>{resumen}</div>
       <div className={pestana === 'etapas' ? '' : 'hidden print:block'}>{etapas}</div>
       <div className={pestana === 'tareas' ? '' : 'hidden print:block'}>{tareas}</div>
+      {gestion && <div className={pestana === 'gestion' ? '' : 'hidden'}>{gestion}</div>}
     </div>
   );
 }

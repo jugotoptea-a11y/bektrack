@@ -298,40 +298,29 @@ export default function AvailableStudentsTable({
       >
         <button
           type="button"
-          className="horario-btn"
+          className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#262626] transition-colors hover:bg-neutral-50 cursor-pointer"
           onClick={() =>
             setSelectedRows(new Set(sortedAndFilteredResult.map((e) => e.id)))
           }
-          style={{
-            width: 'auto',
-            padding: '6px 10px',
-            fontSize: '12px',
-            marginBottom: 0,
-          }}
         >
           Seleccionar todo
         </button>
         <button
           type="button"
-          className="horario-btn"
+          className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#262626] transition-colors hover:bg-neutral-50 cursor-pointer"
           onClick={() => setSelectedRows(new Set())}
-          style={{
-            width: 'auto',
-            padding: '6px 10px',
-            fontSize: '12px',
-            marginBottom: 0,
-          }}
         >
           Quitar selección
         </button>
         <button
           type="button"
-          className="horario-btn"
+          disabled={selectedRows.size === 0}
+          className="rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#8a1216] disabled:opacity-40 cursor-pointer"
           onClick={() => {
             const sel = sortedAndFilteredResult.filter((e) =>
               selectedRows.has(e.id),
             );
-            if (sel.length === 0) return alert('Selecciona al menos una fila');
+            if (sel.length === 0) return;
             const text = ['Prom\tNombre\tDocumento\tCorreo\tContacto']
               .concat(
                 sel.map(
@@ -342,18 +331,14 @@ export default function AvailableStudentsTable({
               .join('\n');
             handleCopy(text, 'selected');
           }}
-          style={{
-            width: 'auto',
-            padding: '6px 10px',
-            fontSize: '12px',
-            marginBottom: 0,
-          }}
         >
-          {copiedId === 'selected' ? 'Copiado' : 'Copiar seleccionados'}
+          {copiedId === 'selected'
+            ? 'Copiado'
+            : `Copiar seleccionados (${selectedRows.size})`}
         </button>
         <button
           type="button"
-          className="horario-btn"
+          className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#262626] transition-colors hover:bg-neutral-50 cursor-pointer"
           onClick={() => {
             const text = ['Prom\tNombre\tDocumento\tCorreo\tContacto']
               .concat(
@@ -364,12 +349,6 @@ export default function AvailableStudentsTable({
               )
               .join('\n');
             handleCopy(text, 'all');
-          }}
-          style={{
-            width: 'auto',
-            padding: '6px 10px',
-            fontSize: '12px',
-            marginBottom: 0,
           }}
         >
           {copiedId === 'all' ? 'Copiado' : 'Copiar todo'}

@@ -314,14 +314,31 @@ export function GestionBecario({
               {guardandoEdicion ? 'Guardando...' : 'Guardar cambios'}
             </button>
             {mensajeEdicion && (
-              <p className="text-xs font-bold text-[#078930]">{mensajeEdicion}</p>
+              <p
+                className={`text-xs font-bold ${
+                  mensajeEdicion.toLowerCase().includes('actualizado')
+                    ? 'text-[#078930]'
+                    : 'text-[#A3161A]'
+                }`}
+              >
+                {mensajeEdicion}
+              </p>
             )}
           </div>
         </form>
       )}
 
       {estadoMsg && (
-        <p className="text-xs font-bold text-[#A3161A]">{estadoMsg}</p>
+        <p
+          className={`text-xs font-bold ${
+            estadoMsg.toLowerCase().includes('reactivado') ||
+            estadoMsg.toLowerCase().includes('desactivado')
+              ? 'text-[#078930]'
+              : 'text-[#A3161A]'
+          }`}
+        >
+          {estadoMsg}
+        </p>
       )}
     </div>
   );
@@ -338,11 +355,14 @@ export function GestionBecario({
   }
 
   return (
-    <details className="inline-block text-left">
-      <summary className="cursor-pointer rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A]">
+    <details className="relative inline-block text-left">
+      <summary className="list-none shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#262626] transition-colors hover:border-[#A3161A] hover:text-[#A3161A]">
         Gestionar
       </summary>
-      <div className="mt-2 min-w-[300px] rounded-xl border border-[#CCCCCC]/80 bg-white p-3 shadow-md">
+      <div className="fixed inset-x-4 top-1/2 z-50 -translate-y-1/2 mx-auto max-w-md whitespace-normal rounded-xl border border-neutral-200 bg-white p-4 shadow-2xl">
+        <p className="mb-3 text-xs font-semibold text-[#595959] truncate">
+          Gestionar · {becario.nombre}
+        </p>
         {controles}
       </div>
     </details>

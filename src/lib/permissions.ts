@@ -18,8 +18,8 @@ export const MODULOS = {
   solicitudesStaff: { nombre: 'Solicitudes Staff', ruta: '/dashboard/solicitudes-staff' },
   disciplina: { nombre: 'Excusas y Disciplina', ruta: '/dashboard/disciplina' },
   periodos: { nombre: 'Periodos académicos', ruta: '/dashboard/periodos' },
-  tareas: { nombre: 'Tareas pendientes', ruta: '/dashboard/tareas' },
   proyectos: { nombre: 'Proyectos', ruta: '/dashboard/proyectos' },
+  tareas: { nombre: 'Tareas pendientes', ruta: '/dashboard/tareas' },
 } as const;
 
 export type Modulo = keyof typeof MODULOS;
@@ -36,8 +36,8 @@ export const PERMISOS: Record<Rol, Modulo[]> = {
     'solicitudesStaff',
     'disciplina',
     'periodos',
-    'tareas',
     'proyectos',
+    'tareas',
   ],
   BECARIO: ['conteoHoras', 'eventos', 'apoyosStaff', 'disciplina', 'proyectos'],
   DEPENDENCIA: ['registroHoras', 'solicitudesStaff', 'eventos'],
