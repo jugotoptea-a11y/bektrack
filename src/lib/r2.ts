@@ -9,6 +9,62 @@ export const MIMES_PERMITIDOS_SOPORTE = [
   'image/webp',
 ] as const;
 
+// MIME permitidos para evidencias de proyectos: PDF, imágenes y OOXML estricto (sin macros).
+// Se excluyen HTML/SVG y formatos con macros (.docm/.xlsm/.pptm).
+export const MIMES_PERMITIDOS_PROYECTO = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation', // .pptx
+] as const;
+
+/**
+ * Verifica los *magic bytes* del buffer contra el MIME declarado (defensa en profundidad).
+ * No valida el contenido completo, solo el encabezado binario característico de cada formato.
+ */
+export function verificarMagicBytes(buffer: Buffer, mime: string): boolean {
+  if (mime === 'application/pdf') {
+    return buffer.length >= 5 && buffer.subarray(0, 5).toString('latin1') === '%PDF-';
+  }
+  if (mime === 'image/png') {
+    return (
+      buffer.length >= 8 &&
+      buffer.subarray(0, 8).equals(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      )
+    );
+  }
+  if (mime === 'image/jpeg') {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mime === 'image/webp') {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString('latin1') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('latin1') === 'WEBP'
+    );
+  }
+  if (
+    mime ===
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+    mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+    mime === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  ) {
+    // OOXML es un contenedor ZIP: PK\x03\x04 (o EOCD PK\x05\x06 en archivos vacíos).
+    return (
+      buffer.length >= 4 &&
+      buffer[0] === 0x50 &&
+      buffer[1] === 0x4b &&
+      (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07) &&
+      buffer[3] === 0x04
+    );
+  }
+  return false;
+}
+
 interface R2Config {
   accountId: string;
   bucket: string;
@@ -165,5 +221,10 @@ export async function eliminarObjetoR2(key: string): Promise<void> {
   if (!cfg) return;
   const payloadHash = sha256Hex('');
   const { url, headers } = firmarSolicitudR2(cfg, 'DELETE', key, payloadHash);
-  await fetch(url, { method: 'DELETE', headers }).catch(() => {});
+  const res = await fetch(url, { method: 'DELETE', headers }).catch(() => null);
+  if (!res || !res.ok) {
+    // Evita fugas silenciosas: registra la clave y el estado HTTP del borrado fallido.
+    const status = res ? res.status : 'network';
+    console.error(`[r2] No se pudo eliminar el objeto "${key}" (HTTP ${status}).`);
+  }
 }

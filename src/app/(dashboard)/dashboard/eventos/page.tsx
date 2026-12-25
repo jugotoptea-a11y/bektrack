@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import {
   CalendarCheck2,
   ClipboardList,
@@ -18,6 +19,7 @@ import {
   historialBecario,
   itemsCalendarioAdmin,
   itemsCalendarioBecario,
+  itemsCalendarioDependencia,
 } from '@/modules/asistencia/queries';
 import { reactivarEvento } from '@/modules/asistencia/actions';
 import {
@@ -42,10 +44,27 @@ const CLASE_ESTADO: Record<EstadoAsistencia, string> = {
 export default async function EventosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ periodo?: string }>;
+  searchParams: Promise<{ periodo?: string; proyecto?: string }>;
 }) {
   const usuario = await requireModule('eventos');
-  const { periodo: codigoSolicitado } = await searchParams;
+  const { periodo: codigoSolicitado, proyecto } = await searchParams;
+  if (usuario.rol === 'DEPENDENCIA') {
+    const items = await itemsCalendarioDependencia(usuario.id);
+    return (
+      <section className="space-y-4">
+        <h1 className="text-2xl font-extrabold text-[#262626]">Calendario de Staff</h1>
+        <p className="text-sm text-[#595959]">Consulta las jornadas aprobadas de tu dependencia.</p>
+        <CalendarioEventos items={items} esAdmin={false} esDependencia />
+      </section>
+    );
+  }
+  if (usuario.rol !== 'ADMIN' && usuario.rol !== 'BECARIO') redirect('/dashboard');
+  const filtrarProyecto = (items: Awaited<ReturnType<typeof itemsCalendarioAdmin>>) =>
+    proyecto ? items.filter((i) => i.tipo === 'PROYECTO' && i.proyectoId === proyecto) : items;
+  const avisoProyecto = proyecto && <div className="flex items-center gap-3 rounded-lg bg-white p-3 text-sm">
+    <span>Calendario filtrado por proyecto</span>
+    <Link href="/dashboard/eventos" className="font-bold text-[#A3161A]">Quitar filtro</Link>
+  </div>;
   const { visibles, seleccionado } = await resolverPeriodoConsulta(
     usuario.rol,
     codigoSolicitado,
@@ -85,7 +104,8 @@ export default async function EventosPage({
         </div>
 
         {/* Calendario del Becario (solo lectura: reuniones convocadas + Staff con dependencia) */}
-        <CalendarioEventos items={itemsCalendario} esAdmin={false} />
+        {avisoProyecto}
+        <CalendarioEventos items={filtrarProyecto(itemsCalendario)} esAdmin={false} />
 
         {/* Mi QR de Asistencia e Historial de Eventos */}
         <div className="grid gap-6 lg:grid-cols-5">
@@ -231,8 +251,9 @@ export default async function EventosPage({
       </div>
 
       {/* Calendario Directiva OP-A */}
+      {avisoProyecto}
       <CalendarioEventos
-        items={itemsCalendario}
+        items={filtrarProyecto(itemsCalendario)}
         esAdmin
         opcionesConvocatoria={opcionesConvocatoria}
       />

@@ -19,6 +19,7 @@ export const MODULOS = {
   disciplina: { nombre: 'Excusas y Disciplina', ruta: '/dashboard/disciplina' },
   periodos: { nombre: 'Periodos académicos', ruta: '/dashboard/periodos' },
   tareas: { nombre: 'Tareas pendientes', ruta: '/dashboard/tareas' },
+  proyectos: { nombre: 'Proyectos', ruta: '/dashboard/proyectos' },
 } as const;
 
 export type Modulo = keyof typeof MODULOS;
@@ -36,24 +37,31 @@ export const PERMISOS: Record<Rol, Modulo[]> = {
     'disciplina',
     'periodos',
     'tareas',
+    'proyectos',
   ],
-  BECARIO: ['conteoHoras', 'eventos', 'apoyosStaff', 'disciplina'],
-  DEPENDENCIA: ['registroHoras', 'solicitudesStaff'],
+  BECARIO: ['conteoHoras', 'eventos', 'apoyosStaff', 'disciplina', 'proyectos'],
+  DEPENDENCIA: ['registroHoras', 'solicitudesStaff', 'eventos'],
 };
+
+export function nombreModulo(modulo: Modulo, rol: Rol): string {
+  return modulo === 'eventos' && rol === 'DEPENDENCIA'
+    ? 'Calendario de Staff'
+    : MODULOS[modulo].nombre;
+}
 
 export function puede(rol: Rol | undefined, modulo: Modulo): boolean {
   return !!rol && PERMISOS[rol].includes(modulo);
 }
 
 export function moduloDeRuta(pathname: string): Modulo | null {
+  const coincide = (ruta: string) => pathname === ruta || pathname.startsWith(`${ruta}/`);
   if (
-    pathname.startsWith('/dashboard/staff') ||
-    pathname.startsWith('/dashboard/asistencia')
+    coincide('/dashboard/staff') || coincide('/dashboard/asistencia')
   ) {
     return 'eventos';
   }
   const entrada = Object.entries(MODULOS).find(([, m]) =>
-    pathname.startsWith(m.ruta),
+    coincide(m.ruta),
   );
   return entrada ? (entrada[0] as Modulo) : null;
 }

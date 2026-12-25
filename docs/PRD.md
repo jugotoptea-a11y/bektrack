@@ -5,13 +5,40 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 
 ---
 
-## 1. Roles y Reglas de Permisos
+## 1. Roles, Matriz de Vistas y Reglas de Permisos
 
-| Rol en BD | Etiqueta en UI | Capacidades principales |
-| :--- | :--- | :--- |
-| `ADMIN` | **Directiva OP-A** | Administración general: CRM de becarios, crear/editar/cancelar reuniones con audiencia configurable, aprobar y asignar solicitudes Staff, métricas (`/dashboard/metricas`), y (Bloque B) disciplina e importación masiva. **También actúa como dependencia propia** para becarios asignados a Opción Atlántico: registra/valora su propio Servicio Social y Staff, mientras que las valoraciones de **otras dependencias** las consulta únicamente en **solo lectura**. |
-| `BECARIO` | **Becario** | Código QR dinámico de asistencia, historial de asistencia, calendario en solo lectura (reuniones a las que fue convocado + apoyos Staff aprobados mostrando la **Dependencia**), y consulta de su conteo de horas y apoyos Staff. **No carga horas de Servicio Social.** |
-| `DEPENDENCIA` | **Dependencia** | Registro directo de horas de Servicio Social (incluyendo días, responsable, calificación 1–5 y comentario) para becarios asignados a ella, envío de solicitudes de apoyo Staff multijornada y valoración 1–5 de los becarios asignados a sus solicitudes. |
+| Rol en BD | Etiqueta en UI | Capacidades principales | Prohibiciones explícitas |
+| :--- | :--- | :--- | :--- |
+| `ADMIN` | **Directiva OP-A** | Control total: CRM de becarios, reuniones/QR/calendario completo, aprobación y asignación de Staff, cierre de jornadas Staff, Servicio Social institucional (`esInstitucional`), dependencias + importador masivo, periodos, disciplina, tareas admin, métricas y *(Fase 3)* Proyectos. | En valoraciones de Staff y Servicio Social de **otras dependencias** (`!esInstitucional`), solo **lectura**. |
+| `BECARIO` | **Becario** | Inicio con barra de avance, Mi QR dinámico e historial de reuniones convocadas, calendario (sus reuniones convocadas, su Staff aprobado y *v1.1* sus Proyectos activos), Apoyos Staff, conteo de horas, disciplina (radicar excusas y ver sus llamados/actas) y *(Fase 3)* Proyectos según `RolProyecto`. | No carga horas de Servicio Social, no crea/edita reuniones ni accede a `/dashboard/eventos/[id]*` (escaneo/reporte QR), CRM, Horario, Dependencias, Periodos, Tareas admin ni Métricas. |
+| `DEPENDENCIA` | **Dependencia** | Inicio con sus KPIs, registro directo de Servicio Social (para sus becarios asignados), solicitudes de Staff multijornada, valoración 1–5 de su propio Staff y *(v1.1)* calendario en **solo lectura** de sus propias jornadas de Staff aprobadas. | **Nunca** ve reuniones de OP-A, `/dashboard/eventos/[id]*` (QR), Proyectos (`403`), Disciplina, Periodos, CRM, Horario, Conteo de horas global, Tareas admin ni Métricas. |
+
+### 1.1. Matriz Maestra de Rutas / Vistas por Rol
+
+| Módulo / Ruta | `ADMIN` (Directiva OP-A) | `BECARIO` | `DEPENDENCIA` | Notas |
+| :--- | :---: | :---: | :---: | :--- |
+| Inicio `/dashboard` | KPIs (4) + 11 tarjetas | Barra avance + Staff + tarjetas | KPIs (3) + tarjetas | Ver §2.0 |
+| Mi cuenta `/dashboard/cuenta` | ✓ | ✓ | ✓ | Enlace fijo en `Sidebar.tsx` |
+| Dashboard `/dashboard/metricas` | ✓ | — | — | Métricas globales |
+| CRM `/dashboard/crm` + `[id]` | ✓ | — | — | Directorio, ficha y promedios |
+| Horario `/dashboard/horario` | ✓ | — | — | Carga CSV/PDF y disponibilidad |
+| Eventos / Calendario `/dashboard/eventos` | ✓ (CRUD + QR + todo) | ✓ (solo lectura + Mi QR) | *(v1.1)* Solo Staff propio | `/staff` y `/asistencia` redirigen aquí; hoy `DEPENDENCIA` **no** tiene acceso |
+| Eventos QR/Reporte `/dashboard/eventos/[id]*` | ✓ | — | — | Incluye `/escanear` y `/exportar`; solo `ADMIN` |
+| Apoyos Staff `/dashboard/apoyos-staff` | — | ✓ | — | Turnos asignados al becario |
+| Conteo de horas `/dashboard/conteo-horas` | ✓ (todos) | ✓ (solo las suyas) | — | Progreso de Servicio Social |
+| Registro de horas `/dashboard/registro-horas` | ✓ (OP-A / `esInstitucional`) | — | ✓ (sus becarios) | Registro directo, tope 500 h |
+| Dependencias `/dashboard/dependencias` | ✓ | — | — | CRUD, asignación e importador |
+| Solicitudes Staff `/dashboard/solicitudes-staff` | ✓ (bandeja/aprobación) | — | ✓ (propias + valoración) | Multijornada |
+| Cierre jornada `/dashboard/solicitudes-staff/jornadas/[id]` | ✓ | — | — | Confirmar ausencias de Staff finalizado |
+| Excusas y Disciplina `/dashboard/disciplina` | ✓ (revisión/llamados/actas) | ✓ (radicar/ver propias) | — | Soportes privados R2 |
+| Periodos `/dashboard/periodos` | ✓ | — | — | Sin auto-creación ni auto-activación |
+| Tareas admin `/dashboard/tareas` | ✓ | — | — | Tablero semáforo interno de OP-A |
+| Proyectos `/dashboard/proyectos` + `[id]` *(Fase 3)* | ✓ (total) | ✓ (solo activos; ver §2.7) | — (`403`) | Sub-roles por proyecto |
+
+### 2.0. Vista de Inicio (`/dashboard`)
+- **`ADMIN`:** 4 tarjetas KPI (*Becarios activos*, *Solicitudes Staff pendientes*, *Horas sociales acumuladas*, *Tareas pendientes*) + cuadrícula de módulos permitidos.
+- **`BECARIO`:** barra de progreso *Mi avance de Servicio Social* (`total / requeridas h (%)` + *Apoyos Staff: N*) + cuadrícula de módulos permitidos.
+- **`DEPENDENCIA`:** 3 tarjetas KPI (*Becarios asignados*, *Registros de horas enviados*, *Solicitudes de Staff*) + cuadrícula de módulos permitidos.
 
 **Requerimiento general de navegación:** la barra lateral puede ocultarse/colapsarse en todas las vistas *(implementado en `SidebarShell.tsx`)*.
 
@@ -19,18 +46,20 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 
 ## 2. Casos de Uso y Alcance por Módulo
 
-### 2.1. Calendario de Reuniones y Apoyos Staff *(Bloque A)*
-- **Vista `Directiva OP-A`:**
-  - Visualiza en un calendario mensual/semanal todas las reuniones (`Evento`) y todas las jornadas de solicitudes de Staff aprobadas.
-  - Puede **crear, editar y cancelar** reuniones indicando fecha, `horaInicio`, `horaFin` y lugar. La hora se valida en formato HH:mm y el fin debe ser posterior al inicio.
+### 2.1. Calendario Único (`/dashboard/eventos`) — Reuniones, Apoyos Staff y Proyectos
+Un **solo calendario compartido** para los 3 roles, con filtros estrictos en servidor según rol:
+- **Vista `Directiva OP-A` (`ADMIN`):**
+  - Visualiza **reuniones (`Evento`)**, **todas las jornadas de Staff aprobadas (`SolicitudStaff`)** y *(v1.1)* **todas las fechas de Proyectos (`PROYECTO`)**.
+  - Puede **crear, editar y cancelar** reuniones indicando fecha, `horaInicio`, `horaFin` y lugar. La hora se valida en formato `HH:mm` y el fin debe ser posterior al inicio.
   - **Audiencia configurable (lista congelada):** al crear o editar una reunión, define a quiénes citar (general, por promociones, carreras, municipios o selección manual de becarios). La lista de convocados queda **congelada** al guardar para que cambios futuros en el perfil de un becario no alteren convocatorias pasadas.
   - **Cancelación con historial preservado:** si se elimina una reunión que ya cuenta con asistencias QR escaneadas, no se borran sus registros; pasa a estado `CANCELADA` conservando el historial para auditoría.
-- **Vista `Becario`:**
-  - Visualiza en **solo lectura** únicamente las reuniones en cuya lista de convocados esté incluido y sus jornadas de apoyo Staff aprobadas.
-  - En cada apoyo Staff visualiza explícitamente la **Dependencia** solicitante/asignada.
+- **Vista `Becario` (`BECARIO`):**
+  - Visualiza en **solo lectura** únicamente **lo que le corresponde**: reuniones en cuya lista de convocados esté incluido, sus jornadas de **Staff** aprobadas (mostrando la **Dependencia** solicitante/asignada) y *(v1.1)* las fechas de sus **Proyectos** activos.
+- **Vista `Dependencia` (`DEPENDENCIA`) *(v1.1)*:**
+  - Visualiza en **solo lectura** únicamente sus propias jornadas de **Staff** aprobadas (`SolicitudStaff` de su dependencia). **No** ve reuniones de OP-A ni fechas de Proyectos.
 - **UI/UX del calendario:**
-  - Diferenciación por color entre Reunión/Evento y Apoyo Staff (y marca visual si una reunión está `CANCELADA`).
-  - Detalle al hacer clic: título, fecha, hora inicio/fin, lugar/salón y, cuando es Staff, la **Dependencia**.
+  - Diferenciación por color entre Reunión/Evento, Apoyo Staff y Proyecto (y marca visual si una reunión está `CANCELADA`).
+  - Detalle al hacer clic: título, fecha, hora inicio/fin, lugar/salón y, cuando es Staff, la **Dependencia** (y cuando es Proyecto, enlace a su ficha).
 
 ### 2.2. Solicitudes de Staff y Disponibilidad *(Base implementada + regla OP-A)*
 - Bandeja compacta con tarjetas colapsables por defecto.
@@ -38,6 +67,7 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 - Botón **"Abrir Horario y Disponibilidad"** prefiltrado con día, hora inicio y hora fin de la jornada (`J1`, `J2`, ...).
 - Botón **"Guardar Valoraciones"** resaltado cuando existen cambios sin guardar.
 - **Regla de valoración:** cada dependencia valora su propio Staff; `Directiva OP-A` valora el Staff asignado a OP-A misma y ve en **solo lectura** las valoraciones realizadas por otras dependencias.
+- **Cierre de jornada Staff (`/dashboard/solicitudes-staff/jornadas/[id]`):** exclusivo de `Directiva OP-A` para confirmar ausencias en jornadas aprobadas/finalizadas y emitir llamados de atención (excluyendo excusas aprobadas).
 - **Regla de fechas en solicitudes de Staff:** `DEPENDENCIA` solo puede solicitar jornadas desde el día actual en adelante (`America/Bogota`); `Directiva OP-A` (`ADMIN`) puede regularizar fechas pasadas si lo requiere. *(Implementado en `a96d4a9`.)*
 - **Métrica de Apoyos Staff:** se contabiliza exclusivamente como **cantidad** de asignaciones de solicitudes Staff aprobadas (no en horas, ni mezclada con reuniones/eventos).
 
@@ -75,13 +105,27 @@ Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
 ### 2.7. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Diseño cerrado)*
 Requerimientos funcionales y decisiones cerradas para la planificación, seguimiento y control documental de proyectos de Opción Atlántico (reutiliza `PeriodoAcademico`, `Becario`, `Usuario`, Cloudflare R2 y el calendario de `/dashboard/eventos`):
 - **Entrega por tandas:**
-  - **MVP:** CRUD + archivado lógico de `Proyecto`, equipo por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`), 4 etapas plantilla editables (*Planificación y reunión inicial*, *Cotizaciones y presupuesto*, *Ejecución y seguimiento*, *Entregable final y cierre*), carga de archivos (≤ 3 MB) o enlaces `https:`, revisión de Dirección, % oficial por etapas aprobadas, indicadores de salud separados, descarga privada autenticada y exportación Excel + vista imprimible. Ficha con **3 pestañas** (*Resumen y Equipo*, *Etapas y Evidencias*, enlace al calendario filtrado).
+  - **MVP:** CRUD + archivado lógico de `Proyecto`, equipo por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`), 4 etapas plantilla editables (*Planificación y reunión inicial*, *Cotizaciones y presupuesto*, *Ejecución y seguimiento*, *Entregable final y cierre*), carga de archivos (≤ 3 MB) o enlaces `https:`, revisión de Dirección, % oficial por etapas aprobadas, indicadores de salud separados, descarga privada autenticada y exportación Excel + vista imprimible. Ficha `/dashboard/proyectos/[id]` con **2 pestañas** (*Resumen y Equipo*, *Etapas y Evidencias*) y botón/enlace al calendario filtrado (`/dashboard/eventos?proyecto=<id>`).
   - **v1.1:** integración de fechas de proyectos en el calendario único `/dashboard/eventos`, tabla separada `ProyectoTarea` (reutilizando `EstadoTarea` y calculando `VENCIDA` dinámicamente) y vista de carga de proyectos por becario.
-  - **v2 (si el uso real lo exige):** notificaciones/cron (§7), ponderación configurable por etapa, carpetas/versionado binario, log genérico `ProyectoHistorial`, vista diaria de calendario y PDF en servidor.
-- **Roles y permisos por proyecto (`DEPENDENCIA` sin acceso):**
-  - **`Directiva OP-A` (`ADMIN`):** control total (crear/editar/archivar proyecto, equipo, etapas, **única que crea/asigna tareas**, y aprobar/rechazar entregables).
-  - **`LIDER` y `COLIDER`:** cargan evidencias/entregables (archivos ≤ 3 MB o enlaces `https:`) y consultan seguimiento/observaciones. No crean tareas oficiales ni alteran alcance.
-  - **`EQUIPO_TRABAJO`:** registrado en BD con historial (`fechaVinculacion`/`fechaDesvinculacion`/`activo`); puede ver y descargar archivos/evidencias de sus proyectos activos y actualizar el estado de sus tareas asignadas.
+  - **v2 (si el uso real lo exige):** notificaciones/cron, ponderación configurable por etapa, carpetas/versionado binario, log genérico `ProyectoHistorial`, vista diaria de calendario y PDF en servidor.
+- **Matriz de vistas y acciones dentro de Proyectos:**
+
+| Acción / Vista | `ADMIN` (OP-A) | `LIDER` / `COLIDER` | `EQUIPO_TRABAJO` | `BECARIO` sin proyecto activo | `DEPENDENCIA` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Sidebar **Proyectos** | ✓ | ✓ | ✓ | ✓ (estado vacío) | — (`403`) |
+| Listado `/dashboard/proyectos` | Todos (+ archivados) | Solo activos donde participa | Solo activos donde participa | Estado vacío | `403` |
+| Ficha `/dashboard/proyectos/[id]` | ✓ | ✓ (si activo) | ✓ (si activo) | `404`/`403` | `403` |
+| Crear/editar/archivar proyecto, equipo y etapas | ✓ | — | — | — | — |
+| Cargar evidencia/enlace en etapa (≤ 3 MB / `https:`) | ✓ | ✓ (si no `APROBADO`) | — | — | — |
+| Enviar a revisión (`CARGADO → EN_REVISION`) | ✓ | ✓ | — | — | — |
+| Aprobar / rechazar etapa (`observacionAdmin` obligatoria al rechazar) | ✓ | — | — | — | — |
+| Ver / descargar evidencias (`GET /api/proyectos/archivos/[id]`) | ✓ | ✓ | ✓ | — | `403` |
+| Exportar Excel (`GET /api/proyectos/exportar`) | Todos | Solo sus activos | Solo sus activos | Excel vacío o mensaje | `403` |
+| Crear/asignar `ProyectoTarea` *(v1.1)* | ✓ | — | — | — | — |
+| Actualizar estado de `ProyectoTarea` *(v1.1)* | Todas | Propias asignadas | Propias asignadas | — | — |
+| Cerrar proyecto como `FINALIZADO` (< 100% exige campo/modal `justificacionCierre`) | ✓ | — | — | — | — |
+
+  *Nota:* `LIDER` y `COLIDER` comparten permisos operativos en MVP/v1.1; la diferencia entre ambos es organizativa/de responsabilidad en `ProyectoMiembro`. Si un miembro es desvinculado (`activo = false` / `fechaDesvinculacion != null`) o un proyecto es archivado (`archivado = true`), el `BECARIO` pierde acceso de inmediato a edición/descarga y calendario.
 - **Progreso oficial y cierre `FINALIZADO`:** el porcentaje solo avanza cuando una etapa tiene entregable cargado y **aprobado** por `Directiva OP-A` (`aprobadas / totalEtapas`; si `totalEtapas === 0`, muestra `0%`). `Directiva OP-A` puede marcar un proyecto como `FINALIZADO` sin el 100% aprobado **únicamente ingresando una justificación textual**. Los indicadores de salud (entregables `EN_REVISION`, `RECHAZADO` y tareas vencidas) se muestran aparte sin mezclarse en el %.
 - **Almacenamiento R2 compartido (9.5 GB totales):** se reservan **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`**. Máximo **3 MB por archivo** (PDF, imágenes y OOXML sin macros); videos y archivos pesados se registran mediante **enlaces externos `https:`**.
 

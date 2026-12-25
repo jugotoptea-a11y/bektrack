@@ -59,6 +59,29 @@ enum EstadoActa {
   ANULADA
 }
 
+enum EstadoProyecto {
+  NO_INICIADO
+  EN_PLANIFICACION
+  EN_EJECUCION
+  PAUSADO
+  FINALIZADO
+  CANCELADO
+}
+
+enum RolProyecto {
+  LIDER
+  COLIDER
+  EQUIPO_TRABAJO
+}
+
+enum EstadoEtapa {
+  PENDIENTE
+  CARGADO
+  EN_REVISION
+  APROBADO
+  RECHAZADO
+}
+
 model PeriodoAcademico {
   id                 String            @id @default(cuid())
   codigo             String            @unique // ej. "2026-1", "2026-2", "2027-2"
@@ -75,6 +98,7 @@ model PeriodoAcademico {
   excusas            Excusa[]
   llamados           LlamadoAtencion[]
   actas              ActaCompromiso[]
+  proyectos          Proyecto[]
 
   @@index([activo])
 }
@@ -93,6 +117,7 @@ model Usuario {
   debeCambiarClave    Boolean      @default(false)
   becario             Becario?
   dependencia         Dependencia?
+  proyectosArchivos   ProyectoArchivo[]
   creadoEn            DateTime     @default(now())
 
   @@index([rol, activo])
@@ -124,6 +149,8 @@ model Becario {
   actas                  ActaCompromiso[]
   escaneos               Escaneo[]
   tareasLegacy           Tarea[]
+  proyectosMiembro       ProyectoMiembro[]
+  proyectoTareas         ProyectoTarea[]
   creadoEn               DateTime                @default(now())
 }
 
@@ -446,4 +473,102 @@ model Escaneo {
   // Un becario tiene como máximo un INICIO y un FIN por evento
   @@unique([eventoId, becarioId, tipo])
   @@index([becarioId])
+}
+
+// Módulo de Gestión y Seguimiento de Proyectos (Fase 3)
+model Proyecto {
+  id                  String             @id @default(cuid())
+  periodoId           String?
+  periodo             PeriodoAcademico?  @relation(fields: [periodoId], references: [id], onDelete: SetNull)
+  nombre              String
+  estado              EstadoProyecto     @default(NO_INICIADO)
+  fechaInicio         DateTime
+  fechaFin            DateTime
+  objetivo            String
+  alcance             String
+  observaciones       String?
+  archivado           Boolean            @default(false)
+  justificacionCierre String?
+  creadoEn            DateTime           @default(now())
+  actualizadoEn       DateTime           @updatedAt
+  miembros            ProyectoMiembro[]
+  etapas              ProyectoEtapa[]
+  archivos            ProyectoArchivo[]
+  tareas              ProyectoTarea[]
+
+  @@index([periodoId])
+  @@index([estado, archivado])
+}
+
+model ProyectoMiembro {
+  id                  String       @id @default(cuid())
+  proyectoId          String
+  proyecto            Proyecto     @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  becarioId           String
+  becario             Becario      @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  rol                 RolProyecto
+  fechaVinculacion    DateTime     @default(now())
+  fechaDesvinculacion DateTime?
+  activo              Boolean      @default(true)
+
+  @@index([proyectoId])
+  @@index([becarioId])
+}
+
+model ProyectoEtapa {
+  id               String           @id @default(cuid())
+  proyectoId       String
+  proyecto         Proyecto         @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  orden            Int              @default(1)
+  titulo           String
+  fechaLimite      DateTime?
+  estado           EstadoEtapa      @default(PENDIENTE)
+  observacionAdmin String?
+  revisadoPorId    String?
+  revisadoEn       DateTime?
+  creadoEn         DateTime         @default(now())
+  actualizadoEn    DateTime         @updatedAt
+  archivos         ProyectoArchivo[]
+  tareas           ProyectoTarea[]
+
+  @@index([proyectoId, orden])
+}
+
+model ProyectoArchivo {
+  id         String         @id @default(cuid())
+  proyectoId String
+  proyecto   Proyecto       @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  etapaId    String?
+  etapa      ProyectoEtapa? @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+  nombre     String
+  mime       String?
+  tamano     Int?
+  storageKey String?
+  urlExterna String?
+  subidoPorId String
+  subidoPor  Usuario        @relation(fields: [subidoPorId], references: [id], onDelete: Restrict)
+  creadoEn   DateTime       @default(now())
+
+  @@index([proyectoId])
+  @@index([etapaId])
+}
+
+model ProyectoTarea {
+  id            String          @id @default(cuid())
+  proyectoId    String
+  proyecto      Proyecto        @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  etapaId       String?
+  etapa         ProyectoEtapa?  @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+  asignadoAId   String
+  asignadoA     Becario         @relation(fields: [asignadoAId], references: [id], onDelete: Cascade)
+  titulo        String
+  descripcion   String?
+  fechaLimite   DateTime
+  estado        EstadoTarea     @default(PENDIENTE)
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  @@index([proyectoId])
+  @@index([asignadoAId])
+  @@index([fechaLimite])
 }

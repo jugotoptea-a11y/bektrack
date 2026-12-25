@@ -13,74 +13,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { ItemCalendario } from '@/modules/asistencia/queries';
+import type { ItemCalendario } from '@/components/calendario/types';
+import { DIAS_SEMANA, MESES, hoyBogotaYmd, parseYmd, formatYmd, addDaysYmd, labelFechaLarga, grillaCalendario } from '@/components/calendario/fechas';
 import {
   ModalEditarEvento,
   type OpcionesConvocatoria,
 } from './ModalEditarEvento';
 
-const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const MESES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-];
-
-function hoyBogotaYmd(): string {
-  const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const y = partes.find((p) => p.type === 'year')?.value ?? '2026';
-  const m = partes.find((p) => p.type === 'month')?.value ?? '01';
-  const d = partes.find((p) => p.type === 'day')?.value ?? '01';
-  return `${y}-${m}-${d}`;
-}
-
-function parseYmd(ymd: string): { y: number; m: number; d: number } {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return { y: y || 2026, m: m || 1, d: d || 1 };
-}
-
-function formatYmd(y: number, m: number, d: number): string {
-  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-function addDaysYmd(ymd: string, delta: number): string {
-  const { y, m, d } = parseYmd(ymd);
-  const dt = new Date(Date.UTC(y, m - 1, d + delta));
-  return formatYmd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
-}
-
-function dayOfWeekYmd(ymd: string): number {
-  const { y, m, d } = parseYmd(ymd);
-  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-}
-
-function labelFechaLarga(ymd: string): string {
-  const { y, m, d } = parseYmd(ymd);
-  const dt = new Date(Date.UTC(y, m - 1, d, 12));
-  return dt.toLocaleDateString('es-CO', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
-
 function badgeClase(item: ItemCalendario): string {
+  if (item.tipo === 'PROYECTO') return 'bg-blue-100 text-blue-800 border-blue-300 hover:bg-blue-200';
   if (item.tipo === 'STAFF') {
     return 'bg-[#078930]/15 text-[#078930] border-[#078930]/30 hover:bg-[#078930]/25';
   }
@@ -94,15 +35,17 @@ export function CalendarioEventos({
   items,
   esAdmin,
   opcionesConvocatoria,
+  esDependencia = false,
 }: {
   items: ItemCalendario[];
   esAdmin: boolean;
   opcionesConvocatoria?: OpcionesConvocatoria;
+  esDependencia?: boolean;
 }) {
   const hoy = useMemo(() => hoyBogotaYmd(), []);
   const [vista, setVista] = useState<'MES' | 'SEMANA'>('MES');
   const [ancla, setAncla] = useState<string>(hoy);
-  const [filtroTipo, setFiltroTipo] = useState<'TODOS' | 'EVENTO' | 'STAFF'>('TODOS');
+  const [filtroTipo, setFiltroTipo] = useState<'TODOS' | 'EVENTO' | 'STAFF' | 'PROYECTO'>('TODOS');
   const [seleccionado, setSeleccionado] = useState<ItemCalendario | null>(null);
   const [editando, setEditando] = useState<ItemCalendario | null>(null);
 
@@ -124,26 +67,7 @@ export function CalendarioEventos({
 
   const { y: anclaY, m: anclaM } = parseYmd(ancla);
 
-  const diasGrilla = useMemo(() => {
-    if (vista === 'SEMANA') {
-      const dow = dayOfWeekYmd(ancla);
-      const inicioSemana = addDaysYmd(ancla, -dow);
-      return Array.from({ length: 7 }, (_, i) => ({
-        ymd: addDaysYmd(inicioSemana, i),
-        enMesActual: true,
-      }));
-    }
-    const primeroMes = formatYmd(anclaY, anclaM, 1);
-    const offset = dayOfWeekYmd(primeroMes);
-    const diasEnMes = new Date(Date.UTC(anclaY, anclaM, 0)).getUTCDate();
-    const totalCeldas = Math.ceil((offset + diasEnMes) / 7) * 7;
-    const inicioGrilla = addDaysYmd(primeroMes, -offset);
-    return Array.from({ length: totalCeldas }, (_, i) => {
-      const ymd = addDaysYmd(inicioGrilla, i);
-      const { m } = parseYmd(ymd);
-      return { ymd, enMesActual: m === anclaM };
-    });
-  }, [vista, ancla, anclaY, anclaM]);
+  const diasGrilla = useMemo(() => grillaCalendario(ancla, vista), [ancla, vista]);
 
   const mover = (dir: -1 | 1) => {
     if (vista === 'SEMANA') {
@@ -171,7 +95,7 @@ export function CalendarioEventos({
         <div className="flex items-center gap-2">
           <CalendarIcon className="h-5 w-5 text-[#A3161A]" />
           <h2 className="text-base font-extrabold text-[#262626]">
-            Calendario de Reuniones y Apoyos Staff
+            {esDependencia ? 'Calendario de Staff' : 'Calendario de Reuniones, Staff y Proyectos'}
           </h2>
           <span className="rounded-full bg-[#F7F7F7] border border-[#CCCCCC]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#595959]">
             {itemsVisiblesEnPeriodo.length} en este periodo
@@ -181,7 +105,7 @@ export function CalendarioEventos({
         <div className="flex flex-wrap items-center gap-2">
           {/* Filtro tipo */}
           <div className="inline-flex rounded-lg border border-[#CCCCCC] bg-[#F7F7F7] p-0.5 text-xs font-bold">
-            {(['TODOS', 'EVENTO', 'STAFF'] as const).map((t) => (
+            {((esDependencia ? ['TODOS', 'STAFF'] : ['TODOS', 'EVENTO', 'STAFF', 'PROYECTO']) as ('TODOS' | 'EVENTO' | 'STAFF' | 'PROYECTO')[]).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -192,7 +116,7 @@ export function CalendarioEventos({
                     : 'text-[#595959] hover:text-[#262626]'
                 }`}
               >
-                {t === 'TODOS' ? 'Todo' : t === 'EVENTO' ? 'Reuniones' : 'Staff'}
+                {t === 'TODOS' ? 'Todo' : t === 'EVENTO' ? 'Reuniones' : t === 'PROYECTO' ? 'Proyectos' : 'Staff'}
               </button>
             ))}
           </div>
@@ -265,6 +189,7 @@ export function CalendarioEventos({
             <span className="h-2.5 w-2.5 rounded-full bg-[#078930]" />
             Apoyo Staff
           </span>
+          {!esDependencia && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-600" />Proyecto</span>}
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#A5A5A5]" />
             Cancelada
@@ -360,7 +285,7 @@ export function CalendarioEventos({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-extrabold">{item.titulo}</span>
                 <span className="text-[10px] font-bold uppercase">
-                  {item.tipo === 'STAFF' ? 'Staff' : 'Reunión'}
+                  {item.tipo === 'STAFF' ? 'Staff' : item.tipo === 'PROYECTO' ? 'Proyecto' : 'Reunión'}
                 </span>
               </div>
               <p className="text-[11px]">
@@ -393,14 +318,14 @@ export function CalendarioEventos({
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      seleccionado.tipo === 'STAFF'
+                      seleccionado.tipo === 'PROYECTO' ? 'bg-blue-100 text-blue-800' : seleccionado.tipo === 'STAFF'
                         ? 'bg-[#078930]/15 text-[#078930]'
                         : seleccionado.estado === 'CANCELADA'
                           ? 'bg-[#EAEAEA] text-[#595959]'
                           : 'bg-[#A3161A]/15 text-[#A3161A]'
                     }`}
                   >
-                    {seleccionado.tipo === 'STAFF'
+                    {seleccionado.tipo === 'PROYECTO' ? `Proyecto · ${seleccionado.subtipo ?? 'Fecha'}` : seleccionado.tipo === 'STAFF'
                       ? `Apoyo Staff${seleccionado.jornadaOrden ? ` · Jornada ${seleccionado.jornadaOrden}` : ''}`
                       : seleccionado.estado === 'CANCELADA'
                         ? 'Reunión CANCELADA'
@@ -471,7 +396,7 @@ export function CalendarioEventos({
             </div>
 
             <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[#CCCCCC]/50">
-              {seleccionado.tipo === 'STAFF' && !esAdmin && (
+              {seleccionado.tipo === 'STAFF' && !esAdmin && !esDependencia && (
                 <Link
                   href="/dashboard/apoyos-staff"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#078930] px-3.5 py-2 text-xs font-bold text-white hover:opacity-90"
@@ -486,6 +411,9 @@ export function CalendarioEventos({
                 >
                   Gestionar asistencia de la jornada
                 </Link>
+              )}
+              {seleccionado.tipo === 'PROYECTO' && seleccionado.proyectoId && (
+                <Link href={`/dashboard/proyectos/${encodeURIComponent(seleccionado.proyectoId)}`} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white">Ver proyecto</Link>
               )}
               {seleccionado.tipo === 'EVENTO' && esAdmin && (
                 <>

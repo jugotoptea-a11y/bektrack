@@ -4,12 +4,14 @@ import {
   CalendarCheck2,
   Clock,
   ListTodo,
+  FolderKanban,
   QrCode,
   Star,
   Users,
 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
+import { hoyBogotaYmd } from '@/components/calendario/fechas';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +29,9 @@ export default async function DashboardMetricasPage() {
     evaluacionesAgg,
     eventosTotal,
     tareasPendientes,
+    proyectosActivos,
+    etapasRevision,
+    tareasVencidas,
   ] = await Promise.all([
     db.becario.count({ where: { usuario: { activo: true } } }),
     db.becario.count({ where: { usuario: { activo: false } } }),
@@ -48,6 +53,9 @@ export default async function DashboardMetricasPage() {
     }),
     db.evento.count(),
     db.tarea.count({ where: { estado: { not: 'COMPLETADA' } } }),
+    db.proyecto.count({ where: { archivado: false, estado: { notIn: ['FINALIZADO', 'CANCELADO'] } } }),
+    db.proyectoEtapa.count({ where: { estado: 'EN_REVISION', proyecto: { archivado: false } } }),
+    db.proyectoTarea.count({ where: { estado: { not: 'COMPLETADA' }, proyecto: { archivado: false }, fechaLimite: { lt: new Date(`${hoyBogotaYmd()}T00:00:00-05:00`) } } }),
   ]);
 
   const totalHoras = Number(horasAgg._sum.horas ?? 0);
@@ -56,6 +64,12 @@ export default async function DashboardMetricasPage() {
     : '—';
 
   const tarjetas = [
+    {
+      titulo: 'Proyectos activos',
+      valor: String(proyectosActivos),
+      detalle: `${etapasRevision} etapa(s) en revisión · ${tareasVencidas} tarea(s) vencida(s)`,
+      icono: <FolderKanban className="h-5 w-5 text-[#A3161A]" />,
+    },
     {
       titulo: 'Becarios activos',
       valor: String(becariosActivos),

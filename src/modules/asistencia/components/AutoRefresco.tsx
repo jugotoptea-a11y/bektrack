@@ -62,27 +62,43 @@ export function AutoRefresco({
           const url = `wss://ws-${cluster}.pusher.com/app/${key}?protocol=7&client=becatrack&version=1.0&flash=false`;
           ws = new WebSocket(url);
 
-          ws.onmessage = (msg) => {
+          ws.onmessage = async (msg) => {
             try {
-              const payload = JSON.parse(String(msg.data)) as { event?: string };
+              const payload = JSON.parse(String(msg.data)) as { event?: string; data?: string };
               if (payload.event === 'pusher:connection_established') {
-                detenerFallback();
+                const socket = ws;
+                const { socket_id } = JSON.parse(payload.data ?? '{}') as { socket_id?: string };
+                const respuesta = await fetch('/api/pusher/autorizar', {
+                  method: 'POST',
+                  body: new URLSearchParams({ socket_id: socket_id ?? '', channel_name: canalPusher }),
+                });
+                if (!respuesta.ok) throw new Error('Suscripción no autorizada');
+                const { auth } = await respuesta.json() as { auth: string };
+                if (socket !== ws || socket?.readyState !== WebSocket.OPEN) return;
                 ws?.send(
                   JSON.stringify({
                     event: 'pusher:subscribe',
-                    data: { channel: canalPusher },
+                    data: { channel: canalPusher, auth },
                   }),
                 );
+              } else if (payload.event === 'pusher_internal:subscription_succeeded') {
+                detenerFallback();
               } else if (payload.event === 'pusher:ping') {
                 ws?.send(JSON.stringify({ event: 'pusher:pong', data: {} }));
               } else if (payload.event === eventoPusher) {
                 router.refresh();
               }
-            } catch {}
+            } catch {
+              iniciarFallback();
+              desconectar();
+            }
           };
 
           ws.onerror = () => {
             iniciarFallback();
+          };
+          ws.onclose = () => {
+            if (!cerrado && document.visibilityState === 'visible') iniciarFallback();
           };
         } catch {
           iniciarFallback();

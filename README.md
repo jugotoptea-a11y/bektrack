@@ -19,6 +19,17 @@
 
 ---
 
+## Proyectos y calendario de Fase 3
+
+- `/dashboard/proyectos` reúne proyectos, equipo, etapas, evidencias y tareas. Directiva OP-A administra el módulo. Los becarios consultan sus proyectos no archivados según su membresía y rol.
+- El progreso oficial se calcula con etapas aprobadas. La ficha muestra por separado revisiones, rechazos y tareas vencidas. El cierre con etapas pendientes requiere justificación.
+- La ficha permite imprimir y exportar Excel. Las evidencias privadas se descargan mediante una ruta autenticada. El calendario `/dashboard/eventos` admite `?proyecto=<id>`. Las dependencias solo consultan sus jornadas de Staff aprobadas.
+- `/dashboard/proyectos/carga` y `/dashboard/metricas` presentan la carga y los indicadores de proyectos a Directiva OP-A.
+- Pusher usa canales privados para los reportes de asistencia. Sin configuración o conexión disponible, el reporte utiliza refresco periódico. Los registros de publicaciones son contadores locales por instancia y día UTC. Consulta el panel de Pusher para el consumo global y las conexiones del plan.
+- El lector automático de notas queda fuera de esta entrega. Los extras v2 de proyectos quedan sujetos a necesidades de uso documentadas.
+
+---
+
 ## 1. Galería Visual y Arquitectura de Seguridad (`docs/img/`)
 
 

@@ -2,26 +2,8 @@ import { db } from '@/lib/db';
 import { solicitudesAsignadasBecario } from '@/modules/solicitudes-staff/becario';
 import { estadoAsistencia, contarAsistencia, horasEntre } from './resumen';
 
-export interface ItemCalendario {
-  id: string;
-  tipo: 'EVENTO' | 'STAFF';
-  titulo: string;
-  fechaIso: string; // YYYY-MM-DD en America/Bogota
-  horaInicio: string;
-  horaFin: string;
-  lugar?: string;
-  notas?: string | null;
-  estado?: 'ACTIVA' | 'CANCELADA';
-  criterioConvocatoria?: string | null;
-  convocadosCount?: number;
-  escaneosCount?: number;
-  dependencia?: {
-    nombre: string;
-    responsable: string;
-    email: string | null;
-  };
-  jornadaOrden?: number;
-}
+import type { ItemCalendario } from '@/components/calendario/types';
+export type { ItemCalendario } from '@/components/calendario/types';
 
 export function fechaYmdBogota(fecha: Date): string {
   const partes = new Intl.DateTimeFormat('en-CA', {
@@ -126,9 +108,52 @@ export async function historialBecario(usuarioId: string) {
   return historialBecarioPorId(becario.id);
 }
 
+/** Solo jornadas aprobadas de la dependencia activa del usuario. */
+export async function itemsCalendarioDependencia(usuarioId: string): Promise<ItemCalendario[]> {
+  const jornadas = await db.solicitudStaffJornada.findMany({
+    where: { solicitud: { estado: 'APROBADA', dependencia: { usuarioId, activa: true } } },
+    orderBy: { fecha: 'asc' },
+    select: {
+      id: true, fecha: true, horaInicio: true, horaFin: true, orden: true,
+      solicitud: { select: { nombreEvento: true, descripcion: true } },
+    },
+  });
+  return jornadas.map((j) => ({
+    id: j.id, tipo: 'STAFF', titulo: j.solicitud.nombreEvento,
+    fechaIso: fechaYmdBogota(j.fecha), horaInicio: j.horaInicio, horaFin: j.horaFin,
+    notas: j.solicitud.descripcion, jornadaOrden: j.orden,
+  }));
+}
+
+/** Fechas de proyectos visibles para el calendario según la membresía vigente. */
+async function fechasProyectos(usuarioId?: string): Promise<ItemCalendario[]> {
+  const proyectos = await db.proyecto.findMany({
+    where: usuarioId ? { archivado: false, miembros: { some: { activo: true, becario: { usuarioId } } } } : {},
+    select: {
+      id: true, nombre: true, fechaInicio: true, fechaFin: true,
+      etapas: { select: { id: true, titulo: true, fechaLimite: true } },
+      tareas: { select: { id: true, titulo: true, fechaLimite: true } },
+    },
+  });
+  return proyectos.flatMap((p) => {
+    const base = { tipo: 'PROYECTO' as const, proyectoId: p.id, href: `/dashboard/proyectos/${encodeURIComponent(p.id)}`, horaInicio: '', horaFin: '' };
+    const items: ItemCalendario[] = [
+      { ...base, id: `${p.id}-inicio`, titulo: `${p.nombre} · Inicio`, fechaIso: fechaYmdBogota(p.fechaInicio), subtipo: 'INICIO' },
+      { ...base, id: `${p.id}-cierre`, titulo: `${p.nombre} · Cierre`, fechaIso: fechaYmdBogota(p.fechaFin), subtipo: 'CIERRE' },
+    ];
+    for (const e of p.etapas) {
+      if (e.fechaLimite) items.push({ ...base, id: e.id, titulo: `${p.nombre} · ${e.titulo}`, fechaIso: fechaYmdBogota(e.fechaLimite), subtipo: 'ETAPA' });
+    }
+    for (const t of p.tareas) {
+      items.push({ ...base, id: t.id, titulo: `${p.nombre} · ${t.titulo}`, fechaIso: fechaYmdBogota(t.fechaLimite), subtipo: 'TAREA' });
+    }
+    return items;
+  });
+}
+
 /** Feed unificado para calendario de Directiva OP-A: todos los eventos + jornadas Staff aprobadas. */
 export async function itemsCalendarioAdmin(): Promise<ItemCalendario[]> {
-  const [eventos, jornadasStaff] = await Promise.all([
+  const [eventos, jornadasStaff, proyectos] = await Promise.all([
     db.evento.findMany({
       orderBy: { fecha: 'asc' },
       include: {
@@ -149,6 +174,7 @@ export async function itemsCalendarioAdmin(): Promise<ItemCalendario[]> {
         _count: { select: { becarios: true } },
       },
     }),
+    fechasProyectos(),
   ]);
 
   const itemsEventos: ItemCalendario[] = eventos.map((e) => ({
@@ -179,7 +205,7 @@ export async function itemsCalendarioAdmin(): Promise<ItemCalendario[]> {
     dependencia: j.solicitud.dependencia,
   }));
 
-  return [...itemsEventos, ...itemsStaff].sort((a, b) =>
+  return [...itemsEventos, ...itemsStaff, ...proyectos].sort((a, b) =>
     `${a.fechaIso} ${a.horaInicio}`.localeCompare(`${b.fechaIso} ${b.horaInicio}`),
   );
 }
@@ -192,7 +218,7 @@ export async function itemsCalendarioBecario(usuarioId: string): Promise<ItemCal
   });
   if (!becario) return [];
 
-  const [eventos, solicitudes] = await Promise.all([
+  const [eventos, solicitudes, proyectos] = await Promise.all([
     db.evento.findMany({
       where: {
         OR: [
@@ -213,6 +239,7 @@ export async function itemsCalendarioBecario(usuarioId: string): Promise<ItemCal
       },
     }),
     solicitudesAsignadasBecario(usuarioId),
+    fechasProyectos(usuarioId),
   ]);
 
   const itemsEventos: ItemCalendario[] = eventos.map((e) => ({
@@ -245,7 +272,7 @@ export async function itemsCalendarioBecario(usuarioId: string): Promise<ItemCal
     }
   }
 
-  return [...itemsEventos, ...itemsStaff].sort((a, b) =>
+  return [...itemsEventos, ...itemsStaff, ...proyectos].sort((a, b) =>
     `${a.fechaIso} ${a.horaInicio}`.localeCompare(`${b.fechaIso} ${b.horaInicio}`),
   );
 }

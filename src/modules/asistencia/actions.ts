@@ -285,6 +285,7 @@ export async function reactivarEvento(id: string) {
 /** El becario pide un QR nuevo cada pocos segundos; el token vence en 60 s. */
 export async function obtenerTokenQr() {
   const usuario = await requireModule('eventos');
+  if (usuario.rol !== 'BECARIO') throw new Error('No autorizado.');
   const becario = await db.becario.findUnique({
     where: { usuarioId: usuario.id },
     select: { id: true },

@@ -99,7 +99,7 @@ export default async function DisciplinaPage({
           where: {
             estado: 'ACTIVA',
             OR: [
-              { convocados: { none: {} } },
+              { convocados: { none: {} }, criterioConvocatoria: null },
               { convocados: { some: { becarioId: becario.id } } },
             ],
           },
