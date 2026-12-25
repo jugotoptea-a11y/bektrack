@@ -198,13 +198,13 @@ export default async function DisciplinaPage({
                       {l.evento?.nombre ?? 'Llamado institucional'}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
                         l.estado === 'VIGENTE'
-                          ? 'bg-[#A3161A]/15 text-[#A3161A]'
-                          : 'bg-[#EAEAEA] text-[#595959]'
+                          ? 'border-red-200 bg-red-50 text-[#A3161A]'
+                          : 'border-neutral-200 bg-neutral-100 text-[#595959]'
                       }`}
                     >
-                      {l.estado}
+                      {l.estado === 'VIGENTE' ? 'Vigente' : 'Anulado'}
                     </span>
                   </div>
                   <p className="text-[#595959]">{l.motivo}</p>
@@ -232,8 +232,20 @@ export default async function DisciplinaPage({
                     <span className="font-bold text-[#262626]">
                       Acta · Ciclo #{a.numeroCiclo}
                     </span>
-                    <span className="rounded-full bg-[#F7F7F7] border border-[#CCCCCC] px-2 py-0.5 text-[10px] font-bold">
-                      {a.estado}
+                    <span
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                        a.estado === 'FIRMADA'
+                          ? 'border-emerald-200 bg-emerald-50 text-[#078930]'
+                          : a.estado === 'PENDIENTE'
+                            ? 'border-amber-200 bg-amber-50 text-amber-800'
+                            : 'border-neutral-200 bg-neutral-100 text-[#595959]'
+                      }`}
+                    >
+                      {a.estado === 'FIRMADA'
+                        ? 'Firmada'
+                        : a.estado === 'PENDIENTE'
+                          ? 'Pendiente'
+                          : 'Anulada'}
                     </span>
                   </div>
                   {a.motivoAnulacion && (
@@ -262,10 +274,26 @@ export default async function DisciplinaPage({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CCCCCC]/60 p-3 text-xs"
               >
                 <div>
-                  <p className="font-bold text-[#262626]">
-                    {ex.evento?.nombre ?? 'Excusa general'} ·{' '}
-                    <span className="text-[#A3161A]">{ex.estado}</span>
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold text-[#262626]">
+                      {ex.evento?.nombre ?? 'Excusa general'}
+                    </p>
+                    <span
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                        ex.estado === 'APROBADA'
+                          ? 'border-emerald-200 bg-emerald-50 text-[#078930]'
+                          : ex.estado === 'RECHAZADA'
+                            ? 'border-red-200 bg-red-50 text-[#A3161A]'
+                            : 'border-amber-200 bg-amber-50 text-amber-800'
+                      }`}
+                    >
+                      {ex.estado === 'APROBADA'
+                        ? 'Aprobada'
+                        : ex.estado === 'RECHAZADA'
+                          ? 'Rechazada'
+                          : 'Pendiente'}
+                    </span>
+                  </div>
                   <p className="text-[#595959]">{ex.motivo}</p>
                 </div>
                 <a

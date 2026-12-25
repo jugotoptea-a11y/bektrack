@@ -73,9 +73,9 @@ export default async function ProyectosPage({
           )}
           <a
             href="/api/proyectos/exportar"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#078930] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#067027]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-[#262626] transition-colors hover:bg-neutral-50"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 text-[#078930]" />
             <span>Exportar Excel</span>
           </a>
         </div>

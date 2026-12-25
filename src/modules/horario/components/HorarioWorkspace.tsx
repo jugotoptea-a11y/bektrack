@@ -190,9 +190,7 @@ export default function HorarioWorkspace({
                 Horario y Disponibilidad de Becarios CUC
               </h1>
               <p className="text-xs text-[#595959]">
-                Módulo integrado desde <code>horario-app</code> ·{' '}
-                {initAllStudents.length} estudiante(s) registrados en base de
-                datos
+                {initAllStudents.length} becarios registrados en base de datos
               </p>
             </div>
           </div>
@@ -285,37 +283,25 @@ export default function HorarioWorkspace({
           <>
             <h2>Módulo de Gestión de Horarios</h2>
 
-            <div style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
+            <div className="mb-5 flex flex-wrap gap-2 rounded-xl bg-neutral-100 p-1">
               <button
                 type="button"
-                style={{
-                  padding: '10px 20px',
-                  background:
-                    gestionTab === 'estudiantes'
-                      ? 'var(--cuc-auburn)'
-                      : '#ccc',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontWeight: 'bold',
-                }}
+                className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  gestionTab === 'estudiantes'
+                    ? 'bg-[#A3161A] text-white shadow-sm'
+                    : 'text-[#595959] hover:text-[#262626]'
+                }`}
                 onClick={() => setGestionTab('estudiantes')}
               >
                 1. Cargar Estudiantes (CSV)
               </button>
               <button
                 type="button"
-                style={{
-                  padding: '10px 20px',
-                  background:
-                    gestionTab === 'horarios' ? 'var(--cuc-auburn)' : '#ccc',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontWeight: 'bold',
-                }}
+                className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  gestionTab === 'horarios'
+                    ? 'bg-[#A3161A] text-white shadow-sm'
+                    : 'text-[#595959] hover:text-[#262626]'
+                }`}
                 onClick={() => setGestionTab('horarios')}
               >
                 2. Cargar Horarios (PDFs) y Exportar Excel
