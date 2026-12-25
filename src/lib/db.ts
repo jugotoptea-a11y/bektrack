@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as {
   prismaSchemaVersion?: string;
 };
 
-const CURRENT_SCHEMA_VERSION = 'v8-dependencia-email-unique';
+const CURRENT_SCHEMA_VERSION = 'v10-proyecto-tareas';
 
 if (globalForPrisma.prismaSchemaVersion !== CURRENT_SCHEMA_VERSION) {
   globalForPrisma.prisma = undefined;

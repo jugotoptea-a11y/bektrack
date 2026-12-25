@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-24  
 **Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, commit `a96d4a9`)  
-**Estado actual:** Fases 0, 1, 2, 2.5, cierre técnico y auditoría (`A1.1–A1.4` y `A2.1–A2.5`) están **implementados y commiteados en `a96d4a9`**, con `npx prisma validate`, `npx tsc --noEmit` y **68/68 pruebas en verde** y la BD Neon (`neondb`) sincronizada con `_prisma_migrations` (`Database schema is up to date!`). El diseño de **Fase 3 — Módulo de Gestión y Seguimiento de Proyectos** quedó cerrado e integrado en `docs/PRD.md`, `docs/SDD.md` y `docs/ROADMAP.md` (dividido en `ACTOR 1` y `ACTOR 2`).
+**Estado actual:** Fases 0, 1, 2, 2.5, cierre técnico, auditoría (`a96d4a9`) y **Fase 3 — Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`) + Pusher canales privados (`P2.7`)** están implementados en el working tree local (`CURRENT_SCHEMA_VERSION = 'v10-proyecto-tareas'`), verificados con `npx prisma validate`, `npx tsc --noEmit` y **105/105 pruebas pasando (14/14 archivos)**, y con las **11 migraciones aplicadas en Neon**. Pendiente commit de los cambios locales.
 
 ---
 
@@ -27,7 +27,7 @@
   - Solicitudes Staff: validada fecha calendario real `YYYY-MM-DD` y bloqueadas fechas pasadas en `America/Bogota` solo para `DEPENDENCIA` (`ADMIN` puede regularizar).
   - Smells y pruebas: `desactivar: boolean` en `alternarActiva`, eliminado `const total = horasRegistro;` en `horas/queries.ts`, comentario aclaratorio en `historialBecarioPorId` y suite `tests/auditoria-hallazgos.test.ts`.
 - **Proyectos (Fase 3 — diseño cerrado, pendiente implementación):**
-  - Entrega por tandas: **MVP** (3 pestañas, 4 etapas plantilla, R2 compartido / enlaces `https:`, Excel + impresión) → **v1.1** (calendario unificado `/dashboard/eventos` + `ProyectoTarea` separada con `VENCIDA` calculada) → **v2** (extras opcionales).
+  - Entrega por tandas: **MVP** (2 pestañas + enlace a calendario, 4 etapas plantilla, R2 compartido / enlaces `https:`, Excel + impresión) → **v1.1** (calendario unificado `/dashboard/eventos` para 3 roles + `ProyectoTarea` separada con `VENCIDA` calculada) → **v2** (extras opcionales).
   - Cuota R2 compartida con reserva atómica (`src/lib/r2-quota.ts`): **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`** (9.5 GB totales); **máx. 3 MB por archivo** y enlaces `https:` para videos.
   - Roles por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`) sin modificar `enum Rol` global; solo `Directiva OP-A` edita proyectos/etapas, asigna tareas y aprueba entregables; `LIDER`/`COLIDER` cargan evidencias; `EQUIPO_TRABAJO` puede descargar archivos de sus proyectos activos.
   - Progreso oficial solo por etapas aprobadas (`0%` si `totalEtapas === 0`); `FINALIZADO` con etapas pendientes permitido para `ADMIN` solo con justificación textual.
@@ -46,8 +46,8 @@
 
 ## 4. Próximo paso
 
-1. **Arrancar Fase 3 — Tanda 1 (Proyectos MVP) en paralelo sin solapamiento** según [docs/ROADMAP.md](docs/ROADMAP.md):
-   - **ACTOR 1:** `P1.1` (esquema + migración + `db.ts`), `P1.2` (`src/lib/r2-quota.ts` 2 GB/7.5 GB + `MIMES_PERMITIDOS_PROYECTO` + migrar `radicarExcusa`), `P1.3` (`requireProjectRole` + CRUD/etapas/archivos), `P1.4` (`/api/proyectos/archivos/[id]`).
-   - **ACTOR 2:** `P2.1` (`permissions.ts` + `Sidebar.tsx`), `P2.2` (UI listado + ficha 3 pestañas), `P2.3` (exportación Excel sanitizada + vista imprimible).
-2. Continuar con **Tanda 2 (Proyectos v1.1)**: `P1.5` (`ProyectoTarea`) y `P2.4–P2.5` (calendario unificado compartido, UI de tareas/carga y `tests/proyectos.test.ts`).
-3. Completar resto de **Fase 3** (`P1.6–P1.7` / `P2.6–P2.8`).
+1. **Ejecutar el bloque de Refactorización y Limpieza en paralelo sin solapamiento** según [docs/ROADMAP.md](docs/ROADMAP.md) (gate obligatorio: `prisma validate`, `tsc --noEmit`, `lint`, `build`, `npm test`):
+   - **ACTOR 1:** `R1.1` (`src/lib/fechas.ts` puro sin `zod`), `R1.2` (`sanitizarNombreArchivo` en `src/lib/r2.ts`), `R1.3` (`src/lib/api-guards.ts` en los 5 endpoints).
+   - **ACTOR 2:** `R2.1` (eliminar 5 SVGs boilerplate en `public/`), `R2.2` (mover `MisSolicitudesStaff.tsx` a `apoyos-staff/`), `R2.3` (desacoplar fechas en UI + extraer `ModalDetalleEvento.tsx`).
+2. Revisar y commitear en inglés el working tree actual (Proyectos MVP + v1.1, Pusher privado, refactorización, métricas/`README.md`, 2 migraciones ya aplicadas en Neon y pruebas en verde).
+3. Resto de **Fase 3 (opcional según prioridad):** `P1.6` (alcance por periodo), `P1.7` (retiro de tabla `AsignacionStaff`), `P2.6` (lector automático de notas) y extras v2 de `P2.8`.

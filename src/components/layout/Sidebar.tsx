@@ -14,11 +14,13 @@ import {
   ListTodo,
   LogOut,
   KeyRound,
+  FolderKanban,
 } from 'lucide-react';
 import { signOut } from '@/auth';
 import {
   ETIQUETA_ROL,
   MODULOS,
+  nombreModulo,
   PERMISOS,
   type Modulo,
   type Rol,
@@ -39,6 +41,7 @@ const ICONOS_MODULO: Record<Modulo, React.ReactNode> = {
   disciplina: <ShieldAlert className="h-4 w-4" />,
   periodos: <CalendarRange className="h-4 w-4" />,
   tareas: <ListTodo className="h-4 w-4" />,
+  proyectos: <FolderKanban className="h-4 w-4" />,
 };
 
 export function Sidebar({
@@ -85,7 +88,7 @@ export function Sidebar({
               {modulos.map((m) => (
                 <NavLink key={m} href={MODULOS[m].ruta}>
                   {ICONOS_MODULO[m]}
-                  <span>{MODULOS[m].nombre}</span>
+                  <span>{nombreModulo(m, rol)}</span>
                 </NavLink>
               ))}
             </nav>

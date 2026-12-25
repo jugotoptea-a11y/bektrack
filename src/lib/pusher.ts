@@ -9,6 +9,27 @@ export interface PusherConfig {
   cluster: string;
 }
 
+export function firmarCanalPrivado(config: PusherConfig, socketId: string, canal: string): string {
+  const firma = createHmac('sha256', config.secret).update(`${socketId}:${canal}`).digest('hex');
+  return `${config.key}:${firma}`;
+}
+
+// Contadores por instancia. El consumo global y las conexiones se consultan en Pusher.
+let ventana = '';
+let enviados = 0;
+function registrarUsoPusher(ok: boolean) {
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (ventana !== hoy) { ventana = hoy; enviados = 0; }
+  if (!ok) {
+    console.warn('[pusher] Error de publicación');
+    return;
+  }
+  enviados++;
+  if (enviados % 1000 === 0 || enviados === 160000) {
+    console.info('[pusher] Publicaciones locales UTC', { dia: hoy, publicaciones: enviados, referenciaSandbox: 200000 });
+  }
+}
+
 export function obtenerConfigPusher(): PusherConfig | null {
   const appId = process.env.PUSHER_APP_ID?.trim();
   const key = process.env.PUSHER_KEY?.trim();
@@ -75,8 +96,10 @@ export async function emitirEventoPusher(
       body,
       signal: AbortSignal.timeout(4000),
     });
+    registrarUsoPusher(resp.ok);
     return { ok: resp.ok };
   } catch {
+    registrarUsoPusher(false);
     return { ok: false };
   }
 }

@@ -31,7 +31,7 @@ export default async function ReporteEventoPage({
   return (
     <section className="space-y-6">
       <AutoRefresco
-        canalPusher={`evento-${evento.id}`}
+        canalPusher={`private-evento-${evento.id}`}
         pusherKey={process.env.PUSHER_KEY}
         pusherCluster={process.env.PUSHER_CLUSTER}
       />

@@ -8,6 +8,7 @@ import {
   CalendarRange,
   Clock,
   FilePlus2,
+  FolderKanban,
   ListTodo,
   QrCode,
   ShieldAlert,
@@ -18,6 +19,7 @@ import { db } from '@/lib/db';
 import {
   ETIQUETA_ROL,
   MODULOS,
+  nombreModulo,
   PERMISOS,
   type Modulo,
 } from '@/lib/permissions';
@@ -26,6 +28,7 @@ import { BarraProgreso } from '@/components/ui/BarraProgreso';
 import { CucLogo } from '@/components/ui/CucLogo';
 
 const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
+  proyectos: 'Consulta proyectos, equipos, etapas y evidencias.',
   dashboardMetricas:
     'Tablero ejecutivo con indicadores clave del programa de becarios y analítica en tiempo real.',
   crm: 'Ficha académica del becario, filtros estilo Excel, gestión integral y bitácora de seguimientos.',
@@ -51,6 +54,7 @@ const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
 };
 
 const ICONOS_TARJETA: Record<Modulo, React.ReactNode> = {
+  proyectos: <FolderKanban className="h-6 w-6 text-[#A3161A]" />,
   dashboardMetricas: <BarChart3 className="h-6 w-6 text-[#A3161A]" />,
   crm: <Users className="h-6 w-6 text-[#A3161A]" />,
   horario: <CalendarClock className="h-6 w-6 text-[#595959]" />,
@@ -205,10 +209,12 @@ export default async function InicioPage() {
                   <ArrowUpRight className="h-5 w-5 text-[#A5A5A5] group-hover:text-[#A3161A] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-200" />
                 </div>
                 <h3 className="text-lg font-bold text-[#262626] group-hover:text-[#A3161A] transition-colors">
-                  {MODULOS[m].nombre}
+                  {nombreModulo(m, usuario.rol)}
                 </h3>
                 <p className="mt-1.5 text-xs text-[#595959] leading-relaxed">
-                  {DESCRIPCIONES_MODULO[m]}
+                  {m === 'eventos' && usuario.rol === 'DEPENDENCIA'
+                    ? 'Consulta las jornadas aprobadas de tus solicitudes de Staff.'
+                    : DESCRIPCIONES_MODULO[m]}
                 </p>
               </div>
               <span className="mt-4 inline-block text-xs font-bold text-[#A3161A]">

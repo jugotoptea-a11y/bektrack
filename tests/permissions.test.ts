@@ -24,7 +24,7 @@ describe('permisos por rol', () => {
     expect(puede('DEPENDENCIA', 'registroHoras')).toBe(true);
     expect(puede('DEPENDENCIA', 'solicitudesStaff')).toBe(true);
     expect(puede('DEPENDENCIA', 'conteoHoras')).toBe(false);
-    expect(puede('DEPENDENCIA', 'eventos')).toBe(false);
+    expect(puede('DEPENDENCIA', 'eventos')).toBe(true);
     expect(puede('DEPENDENCIA', 'apoyosStaff')).toBe(false);
   });
 

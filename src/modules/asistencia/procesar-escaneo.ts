@@ -76,10 +76,7 @@ export async function procesarEscaneoQr(entrada: {
     throw e;
   }
 
-  void emitirEventoPusher(`evento-${eventoId}`, 'escaneo-registrado', {
-    tipo,
-    documento: becario.documento,
-  });
+  void emitirEventoPusher(`private-evento-${eventoId}`, 'escaneo-registrado', { tipo });
 
   return { estado: 'ok', nombre, documento: becario.documento };
 }

@@ -8,11 +8,15 @@ import { requireModule } from '@/lib/guards';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
 import {
   MAX_BYTES_ARCHIVO,
-  MAX_BYTES_BUCKET,
   MIMES_PERMITIDOS_SOPORTE,
   eliminarObjetoR2,
   subirObjetoR2,
 } from '@/lib/r2';
+import {
+  MAX_BYTES_EXCUSAS,
+  reservarCuotaR2,
+  CuotaR2ExcedidaError,
+} from '@/lib/r2-quota';
 import { detalleEvento, fechaYmdBogota } from '@/modules/asistencia/queries';
 
 const RUTA = '/dashboard/disciplina';
@@ -128,11 +132,12 @@ export async function radicarExcusa(
     return 'Formato no permitido. Usa PDF, JPG, PNG o WEBP.';
   }
 
-  // Control de cuota global del bucket R2 Free (tope de seguridad 9.5 GB)
+  // Pre-chequeo rápido (no atómico) de la partición de excusas para evitar subir un archivo
+  // cuando la cuota ya está llena. La reserva definitiva es atómica dentro de la transacción.
   const usoActual = await db.excusa.aggregate({ _sum: { soporteTamano: true } });
   const bytesUsados = usoActual._sum.soporteTamano ?? 0;
-  if (bytesUsados + archivo.size > MAX_BYTES_BUCKET) {
-    return 'Se alcanzó el límite de almacenamiento seguro del plan gratuito (9.5 GB). Contacta a Directiva OP-A.';
+  if (bytesUsados + archivo.size > MAX_BYTES_EXCUSAS) {
+    return 'Se alcanzó el límite de almacenamiento seguro para soportes de excusas (2 GB). Contacta a Directiva OP-A.';
   }
 
   const periodo = await obtenerPeriodoActivo();
@@ -148,22 +153,27 @@ export async function radicarExcusa(
   }
 
   try {
-    await db.excusa.create({
-      data: {
-        becarioId: becario.id,
-        periodoId: periodo.id,
-        eventoId: eventoIdRaw,
-        jornadaStaffId: jornadaStaffIdRaw,
-        motivo,
-        estado: 'PENDIENTE',
-        soporteNombre: nombreSeguro || `soporte.${ext}`,
-        soporteMime: archivo.type,
-        soporteTamano: archivo.size,
-        soporteStorageKey: storageKey,
-      },
+    await db.$transaction(async (tx) => {
+      // Reserva atómica de cuota (pg_advisory_xact_lock) antes de insertar.
+      await reservarCuotaR2(tx, 'EXCUSA', archivo.size);
+      await tx.excusa.create({
+        data: {
+          becarioId: becario.id,
+          periodoId: periodo.id,
+          eventoId: eventoIdRaw,
+          jornadaStaffId: jornadaStaffIdRaw,
+          motivo,
+          estado: 'PENDIENTE',
+          soporteNombre: nombreSeguro || `soporte.${ext}`,
+          soporteMime: archivo.type,
+          soporteTamano: archivo.size,
+          soporteStorageKey: storageKey,
+        },
+      });
     });
   } catch (err) {
     await eliminarObjetoR2(storageKey);
+    if (err instanceof CuotaR2ExcedidaError) return err.message;
     throw err;
   }
 

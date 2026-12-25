@@ -6,6 +6,11 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
+### Working tree (posterior a `4586493`, pendiente de commit) — Proyectos MVP + v1.1, Pusher privado y plan de refactor
+- Implementados Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`), Pusher canales privados (`P2.7`), métricas ampliadas/`README.md` (`P2.8` parcial) y correcciones de auditoría de Proyectos (`vincularMiembro` historial real, `validarUrlExterna` IPv6, pre-chequeo de cuota en `subirEvidencia`, pertenencia en `crearProyectoTarea`).
+- Aplicadas en Neon las migraciones `20261224000400_proyectos_mvp` y `20261224000500_proyecto_tareas` (**11/11 migraciones al día**, **105/105 pruebas pasando**).
+- Integrado el plan de Refactorización y Limpieza (`R1.1–R1.3` / `R2.1–R2.3`, tras 2 iteraciones Goldfish) en `docs/SDD.md`, `docs/ROADMAP.md` y `CONTEXT.md`. Eliminado el borrador temporal `design_draft_refactor.md`.
+
 ### Documentación y BD (posterior a `a96d4a9`, pendiente de commit)
 - Verificada la suite completa (`prisma validate`, `tsc --noEmit`, **68/68 pruebas en verde**).
 - Sincronizada la BD Neon (`neondb`) sin pérdida de datos: aplicados `Tarea.becarioId` + FK, `LlamadoAtencion_becarioId_jornadaStaffId_key` y `Dependencia_email_key` (`LOWER(TRIM(email))`), y marcada la línea base de las 9 migraciones en `_prisma_migrations` (`Database schema is up to date!`).
