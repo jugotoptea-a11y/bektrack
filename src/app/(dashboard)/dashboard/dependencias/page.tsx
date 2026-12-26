@@ -94,7 +94,13 @@ export default async function DependenciasPage() {
                         </tr>
                     </thead>
                     <tbody>
-                        {dependencias.map((d) => {
+                        {dependencias.length === 0 ? (
+                            <tr>
+                                <td colSpan={7} className="p-8 text-center text-sm text-[#595959]">
+                                    No hay dependencias registradas todavía. Crea una arriba o importa un archivo CSV/Excel.
+                                </td>
+                            </tr>
+                        ) : dependencias.map((d) => {
                             const asignados = d.becarios.map((a) => ({
                                 id: a.becario.id,
                                 documento: a.becario.documento,

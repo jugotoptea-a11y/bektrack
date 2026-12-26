@@ -80,8 +80,8 @@ const FilaActualizarImportacionSchema = z.object({
 });
 
 const ConfirmacionImportacionSchema = z.object({
-  nuevas: z.array(FilaNuevaImportacionSchema),
-  actualizar: z.array(FilaActualizarImportacionSchema),
+  nuevas: z.array(FilaNuevaImportacionSchema).max(MAX_FILAS),
+  actualizar: z.array(FilaActualizarImportacionSchema).max(MAX_FILAS),
 });
 
 async function extraerFilas(
@@ -358,7 +358,7 @@ export async function confirmarImportacionDependencias(entrada: {
         });
         actualizadas += 1;
       }
-    });
+    }, { timeout: 20_000 });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
       return {

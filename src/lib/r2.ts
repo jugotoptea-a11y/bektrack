@@ -53,16 +53,26 @@ export function verificarMagicBytes(buffer: Buffer, mime: string): boolean {
     mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
     mime === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
   ) {
-    // OOXML es un contenedor ZIP: PK\x03\x04 (o EOCD PK\x05\x06 en archivos vacíos).
+    // OOXML es un contenedor ZIP: PK\x03\x04 (local), PK\x05\x06 (EOCD vacío) o PK\x07\x08 (spanned).
     return (
       buffer.length >= 4 &&
       buffer[0] === 0x50 &&
       buffer[1] === 0x4b &&
-      (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07) &&
-      buffer[3] === 0x04
+      ((buffer[2] === 0x03 && buffer[3] === 0x04) ||
+        (buffer[2] === 0x05 && buffer[3] === 0x06) ||
+        (buffer[2] === 0x07 && buffer[3] === 0x08))
     );
   }
   return false;
+}
+
+/** Sanitiza un nombre de archivo para almacenamiento y cabecera `Content-Disposition`. */
+export function sanitizarNombreArchivo(nombre: string, maxLen = 200): string {
+  return nombre
+    .replace(/[^\w.\-\s]/g, '_')
+    .replace(/["\r\n]/g, '')
+    .trim()
+    .slice(0, maxLen);
 }
 
 interface R2Config {

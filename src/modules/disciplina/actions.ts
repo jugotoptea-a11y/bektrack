@@ -1,23 +1,26 @@
 'use server';
 import crypto from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
+import { fechaYmdBogota } from '@/lib/fechas';
 import { requireModule } from '@/lib/guards';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
 import {
   MAX_BYTES_ARCHIVO,
   MIMES_PERMITIDOS_SOPORTE,
   eliminarObjetoR2,
+  sanitizarNombreArchivo,
   subirObjetoR2,
+  verificarMagicBytes,
 } from '@/lib/r2';
 import {
   MAX_BYTES_EXCUSAS,
   reservarCuotaR2,
   CuotaR2ExcedidaError,
 } from '@/lib/r2-quota';
-import { detalleEvento, fechaYmdBogota } from '@/modules/asistencia/queries';
+import { detalleEvento } from '@/modules/asistencia/queries';
 
 const RUTA = '/dashboard/disciplina';
 
@@ -40,6 +43,9 @@ async function reconciliarActasEnTx(
   periodoId: string,
   motivoAnulacion = 'Conteo de llamados vigente redujo por debajo de 3',
 ) {
+  if (typeof tx.$executeRaw === 'function') {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`acta:${becarioId}:${periodoId}`}))`;
+  }
   const vigentes = await tx.llamadoAtencion.count({
     where: { becarioId, periodoId, estado: 'VIGENTE' },
   });
@@ -117,6 +123,39 @@ export async function radicarExcusa(
   const eventoIdRaw = String(formData.get('eventoId') ?? '').trim() || null;
   const jornadaStaffIdRaw =
     String(formData.get('jornadaStaffId') ?? '').trim() || null;
+  if (eventoIdRaw && jornadaStaffIdRaw) {
+    return 'Selecciona solo una reunión o una jornada Staff, no ambas.';
+  }
+  if (eventoIdRaw) {
+    const eventoValido = await db.evento.findFirst({
+      where: {
+        id: eventoIdRaw,
+        estado: 'ACTIVA',
+        OR: [
+          { convocados: { none: {} }, criterioConvocatoria: null },
+          { convocados: { some: { becarioId: becario.id } } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!eventoValido) {
+      return 'La reunión seleccionada no existe o no estás convocado en ella.';
+    }
+  }
+  if (jornadaStaffIdRaw) {
+    const jornadaValida = await db.solicitudStaffJornada.findFirst({
+      where: {
+        id: jornadaStaffIdRaw,
+        solicitud: { estado: 'APROBADA' },
+        becarios: { some: { becarioId: becario.id } },
+      },
+      select: { id: true },
+    });
+    if (!jornadaValida) {
+      return 'La jornada Staff seleccionada no existe o no estás asignado a ella.';
+    }
+  }
+
   const archivo = formData.get('soporte');
   if (!(archivo instanceof File) || archivo.size === 0) {
     return 'Debes adjuntar un archivo de soporte (PDF o imagen).';
@@ -132,6 +171,11 @@ export async function radicarExcusa(
     return 'Formato no permitido. Usa PDF, JPG, PNG o WEBP.';
   }
 
+  const buffer = Buffer.from(await archivo.arrayBuffer());
+  if (!verificarMagicBytes(buffer, archivo.type)) {
+    return 'El contenido del archivo no coincide con su formato declarado.';
+  }
+
   // Pre-chequeo rápido (no atómico) de la partición de excusas para evitar subir un archivo
   // cuando la cuota ya está llena. La reserva definitiva es atómica dentro de la transacción.
   const usoActual = await db.excusa.aggregate({ _sum: { soporteTamano: true } });
@@ -143,8 +187,7 @@ export async function radicarExcusa(
   const periodo = await obtenerPeriodoActivo();
   const ext = extensionPorMime(archivo.type);
   const storageKey = `excusas/${periodo.codigo}/${becario.id}/${crypto.randomUUID()}.${ext}`;
-  const nombreSeguro = archivo.name.replace(/[^\w.\-\s]/g, '_').slice(0, 120);
-  const buffer = Buffer.from(await archivo.arrayBuffer());
+  const nombreSeguro = sanitizarNombreArchivo(archivo.name, 120) || `soporte.${ext}`;
 
   try {
     await subirObjetoR2(storageKey, buffer, archivo.type);
@@ -190,9 +233,9 @@ export async function revisarExcusa(
   const excusa = await db.excusa.findUnique({ where: { id: excusaId } });
   if (!excusa) return { ok: false, mensaje: 'Excusa no encontrada.' };
 
-  await db.$transaction(async (tx) => {
-    await tx.excusa.update({
-      where: { id: excusaId },
+  const resuelta = await db.$transaction(async (tx) => {
+    const updated = await tx.excusa.updateMany({
+      where: { id: excusaId, estado: 'PENDIENTE' },
       data: {
         estado: decision,
         observacionAdmin: observacion?.trim() || null,
@@ -200,6 +243,7 @@ export async function revisarExcusa(
         revisadoEn: new Date(),
       },
     });
+    if (updated.count === 0) return false;
 
     if (decision === 'APROBADA' && (excusa.eventoId || excusa.jornadaStaffId)) {
       await tx.llamadoAtencion.updateMany({
@@ -225,7 +269,12 @@ export async function revisarExcusa(
         'Excusa aprobada retroactivamente por Directiva OP-A',
       );
     }
+    return true;
   });
+
+  if (!resuelta) {
+    return { ok: false, mensaje: 'Esta excusa ya fue revisada anteriormente.' };
+  }
 
   revalidatePath(RUTA);
   return {
@@ -278,19 +327,26 @@ export async function cerrarAsistenciaYEmitirLlamados(
       });
       if (yaExiste) continue;
 
-      await tx.llamadoAtencion.create({
-        data: {
-          becarioId: a.becarioId,
-          periodoId: periodo.id,
-          eventoId,
-          motivo: `Inasistencia a reunión: ${detalle.evento.nombre}`,
-          estado: 'VIGENTE',
-        },
-      });
+      try {
+        await tx.llamadoAtencion.create({
+          data: {
+            becarioId: a.becarioId,
+            periodoId: periodo.id,
+            eventoId,
+            motivo: `Inasistencia a reunión: ${detalle.evento.nombre}`,
+            estado: 'VIGENTE',
+          },
+        });
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          continue;
+        }
+        throw e;
+      }
       creados += 1;
       await reconciliarActasEnTx(tx, a.becarioId, periodo.id);
     }
-  });
+  }, { timeout: 20_000 });
 
   revalidatePath(RUTA);
   revalidatePath(`/dashboard/eventos/${eventoId}`);
@@ -341,14 +397,21 @@ export async function cerrarJornadaStaff(
         where: { becarioId, jornadaStaffId: jornadaId }, select: { id: true },
       });
       if (existente) continue;
-      await tx.llamadoAtencion.create({ data: {
-        becarioId, jornadaStaffId: jornadaId, periodoId: periodo.id,
-        motivo: `Inasistencia a apoyo Staff: ${jornada.solicitud.nombreEvento}`,
-      } });
+      try {
+        await tx.llamadoAtencion.create({ data: {
+          becarioId, jornadaStaffId: jornadaId, periodoId: periodo.id,
+          motivo: `Inasistencia a apoyo Staff: ${jornada.solicitud.nombreEvento}`,
+        } });
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          continue;
+        }
+        throw e;
+      }
       creados++;
       await reconciliarActasEnTx(tx, becarioId, periodo.id);
     }
-  });
+  }, { timeout: 20_000 });
   revalidatePath(RUTA);
   revalidatePath('/dashboard/solicitudes-staff');
   return `Se emitieron ${creados} llamado(s) de atención.`;
@@ -404,9 +467,9 @@ export async function levantarLlamado(
   });
   if (!llamado) return { ok: false, mensaje: 'Llamado no encontrado.' };
 
-  await db.$transaction(async (tx) => {
-    await tx.llamadoAtencion.update({
-      where: { id: llamadoId },
+  const levantado = await db.$transaction(async (tx) => {
+    const updated = await tx.llamadoAtencion.updateMany({
+      where: { id: llamadoId, estado: 'VIGENTE' },
       data: {
         estado: 'ANULADO',
         motivoAnulacion: motivo,
@@ -414,13 +477,19 @@ export async function levantarLlamado(
         anuladoEn: new Date(),
       },
     });
+    if (updated.count === 0) return false;
     await reconciliarActasEnTx(
       tx,
       llamado.becarioId,
       llamado.periodoId,
       `Llamado levantado por Directiva OP-A: ${motivo}`,
     );
+    return true;
   });
+
+  if (!levantado) {
+    return { ok: false, mensaje: 'Este llamado ya fue anulado anteriormente.' };
+  }
 
   revalidatePath(RUTA);
   return { ok: true, mensaje: 'Llamado levantado y actas recalculadas.' };
@@ -429,14 +498,18 @@ export async function levantarLlamado(
 export async function marcarActaFirmada(
   actaId: string,
   observaciones?: string,
-) {
+): Promise<{ ok: boolean; mensaje: string }> {
   await soloAdminDisciplina();
-  await db.actaCompromiso.update({
-    where: { id: actaId },
+  const updated = await db.actaCompromiso.updateMany({
+    where: { id: actaId, estado: 'PENDIENTE' },
     data: {
       estado: 'FIRMADA',
       observaciones: observaciones?.trim() || null,
     },
   });
+  if (updated.count === 0) {
+    return { ok: false, mensaje: 'Solo se pueden firmar actas en estado PENDIENTE.' };
+  }
   revalidatePath(RUTA);
+  return { ok: true, mensaje: 'Acta marcada como firmada.' };
 }

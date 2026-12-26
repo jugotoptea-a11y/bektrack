@@ -1,16 +1,11 @@
-import { auth } from '@/auth';
 import { db } from '@/lib/db';
-import { obtenerEstadoUsuario } from '@/lib/estado-usuario';
+import { CABECERAS_DESCARGA_PRIVADA, requireApiUser } from '@/lib/api-guards';
 import { firmarCanalPrivado, obtenerConfigPusher } from '@/lib/pusher';
 
 export async function POST(req: Request) {
-  const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
-  const session = await auth();
-  if (!session?.user) return Response.json({ error: 'No autenticado' }, { status: 401, headers });
-  const estado = await obtenerEstadoUsuario(session.user.id);
-  if (!estado.activo || session.user.rol !== 'ADMIN') {
-    return Response.json({ error: 'No autorizado' }, { status: 403, headers });
-  }
+  const headers = CABECERAS_DESCARGA_PRIVADA;
+  const authRes = await requireApiUser(['ADMIN']);
+  if (!authRes.ok) return authRes.response;
   const body = await req.formData().catch(() => null);
   const socketId = body?.get('socket_id');
   const canal = body?.get('channel_name');

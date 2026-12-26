@@ -1,15 +1,19 @@
 'use server';
 
 import crypto from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/auth';
 import { db } from '@/lib/db';
+import { obtenerEstadoUsuario } from '@/lib/estado-usuario';
+import { parseFechaBogota } from '@/lib/fechas';
 import { obtenerPeriodoActivoOpcional } from '@/lib/periodo';
 import {
   MAX_BYTES_ARCHIVO,
   MIMES_PERMITIDOS_PROYECTO,
   eliminarObjetoR2,
+  sanitizarNombreArchivo,
   subirObjetoR2,
   verificarMagicBytes,
 } from '@/lib/r2';
@@ -30,14 +34,20 @@ async function sesion() {
   return session?.user ?? null;
 }
 
+/** Valida sesión `ADMIN` y cuenta activa en BD sin usar `redirect()`, preservando contratos RPC. */
+async function sesionAdmin() {
+  const user = await sesion();
+  if (!user || user.rol !== 'ADMIN') return null;
+  const estado = await obtenerEstadoUsuario(user.id);
+  if (!estado.activo) return null;
+  return user;
+}
+
 const fechaEsquema = z
   .string()
   .trim()
   .min(1, 'Selecciona una fecha.')
-  .transform((v) => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T12:00:00-05:00`);
-    return new Date(v);
-  })
+  .transform((v) => parseFechaBogota(v))
   .refine((d) => !Number.isNaN(d.getTime()), 'Fecha inválida.');
 
 const ProyectoBaseSchema = z
@@ -59,8 +69,9 @@ const ProyectoBaseSchema = z
     path: ['fechaFin'],
   });
 
-/** Valida un enlace externo: solo https:, sin credenciales y sin hosts/IP privados. */
+/** Valida un enlace externo: solo https:, longitud <= 2048, sin credenciales y sin hosts/IP privados. */
 function validarUrlExterna(raw: string): string | null {
+  if (raw.length > 2048) return 'El enlace excede la longitud máxima permitida (2048 caracteres).';
   let url: URL;
   try {
     url = new URL(raw);
@@ -109,8 +120,8 @@ export async function crearProyecto(
   _prev: string | undefined,
   formData: FormData,
 ): Promise<string> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona proyectos.');
+  const user = await sesionAdmin();
+  if (!user) throw new Error('Solo Directiva OP-A gestiona proyectos.');
 
   const datos = ProyectoBaseSchema.safeParse(Object.fromEntries(formData));
   if (!datos.success) return datos.error.issues[0]?.message ?? 'Revisa los datos del proyecto.';
@@ -147,8 +158,8 @@ export async function editarProyecto(
   _prev: string | undefined,
   formData: FormData,
 ): Promise<string> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona proyectos.');
+  const user = await sesionAdmin();
+  if (!user) throw new Error('Solo Directiva OP-A gestiona proyectos.');
 
   const datos = ProyectoBaseSchema.safeParse(Object.fromEntries(formData));
   if (!datos.success) return datos.error.issues[0]?.message ?? 'Revisa los datos del proyecto.';
@@ -174,8 +185,8 @@ export async function archivarProyecto(
   proyectoId: string,
   archivado: boolean,
 ): Promise<{ ok: boolean; mensaje: string }> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona proyectos.');
+  const user = await sesionAdmin();
+  if (!user) return { ok: false, mensaje: 'Solo Directiva OP-A gestiona proyectos.' };
 
   await db.proyecto.update({ where: { id: proyectoId }, data: { archivado } });
   revalidatePath(RUTA_LISTA);
@@ -191,8 +202,8 @@ export async function actualizarEstadoProyecto(
   _prev: string | undefined,
   formData: FormData,
 ): Promise<string> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona proyectos.');
+  const user = await sesionAdmin();
+  if (!user) throw new Error('Solo Directiva OP-A gestiona proyectos.');
   const estado = z.enum(['NO_INICIADO', 'EN_PLANIFICACION', 'EN_EJECUCION', 'PAUSADO', 'FINALIZADO', 'CANCELADO'])
     .safeParse(formData.get('estado'));
   if (!estado.success) return 'Estado inválido.';
@@ -216,8 +227,8 @@ export async function vincularMiembro(
   _prev: string | undefined,
   formData: FormData,
 ): Promise<string> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona el equipo.');
+  const user = await sesionAdmin();
+  if (!user) throw new Error('Solo Directiva OP-A gestiona el equipo.');
 
   const datos = MiembroSchema.safeParse(Object.fromEntries(formData));
   if (!datos.success) return datos.error.issues[0]?.message ?? 'Revisa el miembro.';
@@ -236,15 +247,27 @@ export async function vincularMiembro(
   } else {
     // Nueva fila de vinculación: conserva intactas las filas históricas (activo = false)
     // gracias al índice único parcial WHERE activo = true.
-    await db.proyectoMiembro.create({
-      data: {
-        proyectoId,
-        becarioId: datos.data.becarioId,
-        rol: datos.data.rol,
-      },
-    });
+    try {
+      await db.proyectoMiembro.create({
+        data: {
+          proyectoId,
+          becarioId: datos.data.becarioId,
+          rol: datos.data.rol,
+        },
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        await db.proyectoMiembro.updateMany({
+          where: { proyectoId, becarioId: datos.data.becarioId, activo: true },
+          data: { rol: datos.data.rol },
+        });
+      } else {
+        throw e;
+      }
+    }
   }
 
+  revalidatePath(RUTA_LISTA);
   revalidatePath(`${RUTA_LISTA}/${proyectoId}`);
   return 'Miembro vinculado al proyecto.';
 }
@@ -252,15 +275,17 @@ export async function vincularMiembro(
 export async function desvincularMiembro(
   miembroId: string,
 ): Promise<{ ok: boolean; mensaje: string }> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona el equipo.');
+  const user = await sesionAdmin();
+  if (!user) return { ok: false, mensaje: 'Solo Directiva OP-A gestiona el equipo.' };
 
-  await db.proyectoMiembro.update({
+  const miembro = await db.proyectoMiembro.update({
     where: { id: miembroId },
     data: { activo: false, fechaDesvinculacion: new Date() },
+    select: { proyectoId: true },
   });
 
   revalidatePath(RUTA_LISTA);
+  revalidatePath(`${RUTA_LISTA}/${miembro.proyectoId}`);
   return { ok: true, mensaje: 'Miembro desvinculado.' };
 }
 
@@ -269,8 +294,8 @@ export async function crearEtapa(
   _prev: string | undefined,
   formData: FormData,
 ): Promise<string> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona las etapas.');
+  const user = await sesionAdmin();
+  if (!user) throw new Error('Solo Directiva OP-A gestiona las etapas.');
 
   const titulo = String(formData.get('titulo') ?? '').trim();
   if (titulo.length < 3) return 'Escribe un título de etapa (mínimo 3 caracteres).';
@@ -278,13 +303,19 @@ export async function crearEtapa(
   const fecha = fechaRaw ? fechaEsquema.safeParse(fechaRaw) : null;
   if (fecha && !fecha.success) return 'Fecha límite inválida.';
 
-  const max = await db.proyectoEtapa.aggregate({
-    where: { proyectoId },
-    _max: { orden: true },
-  });
-
-  await db.proyectoEtapa.create({
-    data: { proyectoId, orden: (max._max.orden ?? 0) + 1, titulo, fechaLimite: fecha?.success ? fecha.data : null },
+  await db.$transaction(async (tx) => {
+    const max = await tx.proyectoEtapa.aggregate({
+      where: { proyectoId },
+      _max: { orden: true },
+    });
+    await tx.proyectoEtapa.create({
+      data: {
+        proyectoId,
+        orden: (max._max.orden ?? 0) + 1,
+        titulo,
+        fechaLimite: fecha?.success ? fecha.data : null,
+      },
+    });
   });
 
   revalidatePath(`${RUTA_LISTA}/${proyectoId}`);
@@ -296,8 +327,8 @@ export async function editarEtapa(
   _prev: string | undefined,
   formData: FormData,
 ): Promise<string> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona las etapas.');
+  const user = await sesionAdmin();
+  if (!user) throw new Error('Solo Directiva OP-A gestiona las etapas.');
   const titulo = String(formData.get('titulo') ?? '').trim();
   if (titulo.length < 3) return 'Escribe un título de etapa (mínimo 3 caracteres).';
   const fechaRaw = String(formData.get('fechaLimite') ?? '').trim();
@@ -314,12 +345,12 @@ export async function editarEtapa(
 export async function eliminarEtapa(
   etapaId: string,
 ): Promise<{ ok: boolean; mensaje: string }> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') throw new Error('Solo Directiva OP-A gestiona las etapas.');
+  const user = await sesionAdmin();
+  if (!user) return { ok: false, mensaje: 'Solo Directiva OP-A gestiona las etapas.' };
 
   const etapa = await db.proyectoEtapa.findUnique({
     where: { id: etapaId },
-    select: { estado: true, _count: { select: { archivos: true } } },
+    select: { proyectoId: true, estado: true, _count: { select: { archivos: true } } },
   });
   if (!etapa) return { ok: false, mensaje: 'Etapa no encontrada.' };
   if (etapa.estado === 'APROBADO' || etapa._count.archivos > 0) {
@@ -331,6 +362,7 @@ export async function eliminarEtapa(
 
   await db.proyectoEtapa.delete({ where: { id: etapaId } });
   revalidatePath(RUTA_LISTA);
+  revalidatePath(`${RUTA_LISTA}/${etapa.proyectoId}`);
   return { ok: true, mensaje: 'Etapa eliminada.' };
 }
 
@@ -339,35 +371,37 @@ export async function reordenarEtapa(
   etapaId: string,
   direccion: 'ARRIBA' | 'ABAJO',
 ): Promise<{ ok: boolean; mensaje: string }> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') {
+  const user = await sesionAdmin();
+  if (!user) {
     return { ok: false, mensaje: 'Solo Directiva OP-A puede reordenar etapas.' };
   }
 
-  const actual = await db.proyectoEtapa.findUnique({
-    where: { id: etapaId },
-    select: { id: true, proyectoId: true, orden: true },
-  });
-  if (!actual) return { ok: false, mensaje: 'Etapa no encontrada.' };
+  const resultado = await db.$transaction(async (tx) => {
+    const actual = await tx.proyectoEtapa.findUnique({
+      where: { id: etapaId },
+      select: { id: true, proyectoId: true, orden: true },
+    });
+    if (!actual) return { ok: false as const, mensaje: 'Etapa no encontrada.' };
 
-  const etapas = await db.proyectoEtapa.findMany({
-    where: { proyectoId: actual.proyectoId },
-    orderBy: [{ orden: 'asc' }, { id: 'asc' }],
-    select: { id: true, orden: true },
-  });
-  const idx = etapas.findIndex((e) => e.id === actual.id);
-  const destinoIdx = direccion === 'ARRIBA' ? idx - 1 : idx + 1;
-  if (idx < 0 || destinoIdx < 0 || destinoIdx >= etapas.length) {
-    return { ok: false, mensaje: 'La etapa ya está en el límite del orden.' };
-  }
+    const etapas = await tx.proyectoEtapa.findMany({
+      where: { proyectoId: actual.proyectoId },
+      orderBy: [{ orden: 'asc' }, { id: 'asc' }],
+      select: { id: true, orden: true },
+    });
+    const idx = etapas.findIndex((e) => e.id === actual.id);
+    const destinoIdx = direccion === 'ARRIBA' ? idx - 1 : idx + 1;
+    if (idx < 0 || destinoIdx < 0 || destinoIdx >= etapas.length) {
+      return { ok: false as const, mensaje: 'La etapa ya está en el límite del orden.' };
+    }
 
-  const vecina = etapas[destinoIdx];
-  await db.$transaction(async (tx) => {
+    const vecina = etapas[destinoIdx];
     await tx.proyectoEtapa.update({ where: { id: actual.id }, data: { orden: vecina.orden } });
     await tx.proyectoEtapa.update({ where: { id: vecina.id }, data: { orden: actual.orden } });
+    return { ok: true as const, proyectoId: actual.proyectoId };
   });
 
-  revalidatePath(`${RUTA_LISTA}/${actual.proyectoId}`);
+  if (!resultado.ok) return resultado;
+  revalidatePath(`${RUTA_LISTA}/${resultado.proyectoId}`);
   return { ok: true, mensaje: 'Orden de etapas actualizado.' };
 }
 
@@ -425,7 +459,7 @@ export async function subirEvidencia(
       return 'Se alcanzó el límite de almacenamiento seguro para archivos de proyectos (7.5 GB). Contacta a Directiva OP-A.';
     }
 
-    const nombreSeguro = archivo.name.replace(/[^\w.\-\s]/g, '_').slice(0, 160);
+    const nombreSeguro = sanitizarNombreArchivo(archivo.name, 160) || 'archivo';
     const storageKey = `proyectos/${proyectoId}/${crypto.randomUUID()}`;
 
     try {
@@ -513,10 +547,13 @@ export async function enviarEtapaARevision(
     return { ok: false, mensaje: 'La etapa no está en un estado que permita enviarla a revisión.' };
   }
 
-  await db.proyectoEtapa.update({
-    where: { id: etapaId },
+  const actualizado = await db.proyectoEtapa.updateMany({
+    where: { id: etapaId, estado: 'CARGADO' },
     data: { estado: 'EN_REVISION' },
   });
+  if (actualizado.count === 0) {
+    return { ok: false, mensaje: 'La etapa no está en un estado que permita enviarla a revisión.' };
+  }
 
   revalidatePath(`${RUTA_LISTA}/${etapa.proyectoId}`);
   return { ok: true, mensaje: 'Etapa enviada a revisión.' };
@@ -527,8 +564,8 @@ export async function revisarEtapa(
   decision: 'APROBADO' | 'RECHAZADO',
   observacionAdmin?: string,
 ): Promise<{ ok: boolean; mensaje: string }> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') {
+  const user = await sesionAdmin();
+  if (!user) {
     return { ok: false, mensaje: 'Solo Directiva OP-A puede aprobar o rechazar etapas.' };
   }
 
@@ -546,8 +583,8 @@ export async function revisarEtapa(
     return { ok: false, mensaje: 'Indica el motivo del rechazo.' };
   }
 
-  await db.proyectoEtapa.update({
-    where: { id: etapaId },
+  const actualizado = await db.proyectoEtapa.updateMany({
+    where: { id: etapaId, estado: 'EN_REVISION' },
     data: {
       estado: decision,
       observacionAdmin: observacion,
@@ -555,6 +592,9 @@ export async function revisarEtapa(
       revisadoEn: new Date(),
     },
   });
+  if (actualizado.count === 0) {
+    return { ok: false, mensaje: 'La etapa ya fue revisada o cambió de estado.' };
+  }
 
   revalidatePath(`${RUTA_LISTA}/${etapa.proyectoId}`);
   return { ok: true, mensaje: decision === 'APROBADO' ? 'Etapa aprobada.' : 'Etapa rechazada.' };
@@ -564,8 +604,8 @@ export async function finalizarProyecto(
   proyectoId: string,
   justificacionCierre?: string,
 ): Promise<{ ok: boolean; mensaje: string }> {
-  const user = await sesion();
-  if (!user || user.rol !== 'ADMIN') {
+  const user = await sesionAdmin();
+  if (!user) {
     return { ok: false, mensaje: 'Solo Directiva OP-A puede finalizar un proyecto.' };
   }
 

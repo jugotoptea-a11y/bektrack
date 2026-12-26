@@ -18,20 +18,24 @@ export function MiQr({
 
   useEffect(() => {
     let activo = true;
+    let solicitudId = 0;
     async function renovar() {
+      const idActual = ++solicitudId;
       try {
         const [token, QRCode] = await Promise.all([
           obtenerTokenQr(),
           import('qrcode').then((m) => m.default),
         ]);
         const url = await QRCode.toDataURL(token, { width: 300, margin: 2 });
-        if (activo) {
+        if (activo && idActual === solicitudId) {
           setImagen(url);
           setError(null);
           setSegundos(RENOVACION_MS / 1000);
         }
       } catch {
-        if (activo) setError('No se pudo generar el código. Revisa tu conexión.');
+        if (activo && idActual === solicitudId) {
+          setError('No se pudo generar el código. Revisa tu conexión.');
+        }
       }
     }
     if (!imagenInicial) {
@@ -48,12 +52,18 @@ export function MiQr({
 
   return (
     <div className="flex flex-col items-center text-center">
-      <div className="rounded-2xl border border-[#CCCCCC]/70 bg-white p-4 shadow-sm">
+      <div className="w-full max-w-[332px] rounded-2xl border border-[#CCCCCC]/70 bg-white p-4 shadow-sm">
         {imagen ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={imagen} alt="Tu código QR de asistencia" width={300} height={300} />
+          <img
+            src={imagen}
+            alt="Tu código QR de asistencia"
+            width={300}
+            height={300}
+            className="mx-auto aspect-square w-full max-w-[300px] h-auto"
+          />
         ) : (
-          <div className="h-[300px] w-[300px] animate-pulse rounded-xl bg-[#F7F7F7]" />
+          <div className="mx-auto aspect-square w-full max-w-[300px] animate-pulse rounded-xl bg-[#F7F7F7]" />
         )}
       </div>
       <span className="mt-4 rounded-full bg-[#A3161A]/10 px-4 py-1.5 text-sm font-bold text-[#A3161A]">

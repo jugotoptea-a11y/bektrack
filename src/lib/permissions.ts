@@ -7,7 +7,7 @@ export const ETIQUETA_ROL: Record<Rol, string> = {
 };
 
 export const MODULOS = {
-  dashboardMetricas: { nombre: 'Dashboard', ruta: '/dashboard/metricas' },
+  dashboardMetricas: { nombre: 'Métricas', ruta: '/dashboard/metricas' },
   crm: { nombre: 'CRM', ruta: '/dashboard/crm' },
   horario: { nombre: 'Horario y Disponibilidad', ruta: '/dashboard/horario' },
   eventos: { nombre: 'Reuniones, Eventos y QR', ruta: '/dashboard/eventos' },

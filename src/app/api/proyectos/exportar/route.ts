@@ -1,22 +1,18 @@
 import ExcelJS from 'exceljs';
-import { auth } from '@/auth';
 import { db } from '@/lib/db';
-import { obtenerEstadoUsuario } from '@/lib/estado-usuario';
-import { CABECERAS_DESCARGA_PRIVADA, textoExcelSeguro } from '@/lib/excel-seguro';
+import { CABECERAS_DESCARGA_PRIVADA, requireApiUser } from '@/lib/api-guards';
+import { textoExcelSeguro } from '@/lib/excel-seguro';
 import { listarProyectos } from '@/modules/proyectos/queries';
 
 export async function GET(req: Request) {
-  const session = await auth();
-  if (!session?.user) return Response.json({ error: 'No autenticado' }, { status: 401, headers: CABECERAS_DESCARGA_PRIVADA });
-  const user = session.user;
-  const estado = await obtenerEstadoUsuario(user.id);
-  if (!estado.activo || (user.rol !== 'ADMIN' && user.rol !== 'BECARIO')) {
-    return Response.json({ error: 'No autorizado' }, { status: 403, headers: CABECERAS_DESCARGA_PRIVADA });
-  }
+  const authRes = await requireApiUser(['ADMIN', 'BECARIO']);
+  if (!authRes.ok) return authRes.response;
+  const user = authRes.usuario;
+  const rol = user.rol as 'ADMIN' | 'BECARIO';
   const params = new URL(req.url).searchParams;
   const proyectoId = params.get('proyectoId');
   const becarioId = params.get('becarioId');
-  let proyectos = await listarProyectos(user.rol, user.id);
+  let proyectos = await listarProyectos(rol, user.id);
   if (proyectoId) {
     proyectos = proyectos.filter((p) => p.id === proyectoId);
     if (!proyectos.length) return Response.json({ error: 'Proyecto no disponible' }, { status: 403, headers: CABECERAS_DESCARGA_PRIVADA });

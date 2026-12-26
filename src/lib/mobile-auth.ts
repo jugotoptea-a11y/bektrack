@@ -186,7 +186,7 @@ export async function requireMobileUser(
   if (
     !usuarioDb ||
     !usuarioDb.activo ||
-    (usuarioDb.rol === 'DEPENDENCIA' && usuarioDb.dependencia?.activa === false)
+    (usuarioDb.rol === 'DEPENDENCIA' && !usuarioDb.dependencia?.activa)
   ) {
     return {
       ok: false,

@@ -140,6 +140,7 @@ export function BandejaSolicitudesStaff({
                 <div
                   role="button"
                   tabIndex={0}
+                  aria-expanded={abierta}
                   onClick={() => alternar(sol.id)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {

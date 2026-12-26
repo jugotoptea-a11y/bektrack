@@ -27,10 +27,13 @@ export async function guardarDependencia(
     const { nombre } = datos.data;
     const esInstitucional =
         form.get('esInstitucional') === 'on' || form.get('esInstitucional') === 'true';
-    const claveInicial = id ? null : CLAVE_INICIAL_DEPENDENCIA;
+    let claveInicial: string | null = id ? null : CLAVE_INICIAL_DEPENDENCIA;
     try {
         await db.$transaction(async (tx) => {
             const anterior = id ? await tx.dependencia.findUniqueOrThrow({ where: { id } }) : null;
+            if (id && !anterior?.usuarioId) {
+                claveInicial = CLAVE_INICIAL_DEPENDENCIA;
+            }
             const usuario = anterior?.usuarioId
                 ? await tx.usuario.update({
                     where: { id: anterior.usuarioId, rol: 'DEPENDENCIA' },
@@ -77,9 +80,10 @@ export async function guardarDependencia(
 export async function cambiarClave(id: string | null, _prev: string | undefined, form: FormData) {
     await requireModule('dependencias');
     const clave = form.get('password');
-    if (typeof clave !== 'string' || clave.trim().length < 8 || Buffer.byteLength(clave) > 72)
+    const claveLimpia = typeof clave === 'string' ? clave.trim() : '';
+    if (claveLimpia.length < 8 || Buffer.byteLength(claveLimpia) > 72)
         return 'La contraseña debe tener entre 8 caracteres y 72 bytes.';
-    const passwordHash = await bcrypt.hash(clave, 10);
+    const passwordHash = await bcrypt.hash(claveLimpia, 10);
     const result = await db.usuario.updateMany({
         where: { rol: 'DEPENDENCIA', dependencia: { is: id === null ? {} : { id } } },
         data: { passwordHash, debeCambiarClave: true },
@@ -138,10 +142,10 @@ export async function eliminarPerfil(id: string) {
     await db.$transaction(async (tx) => {
         const d = await tx.dependencia.findUnique({
             where: { id },
-            include: { _count: { select: { registros: true } } },
+            include: { _count: { select: { registros: true, solicitudesStaff: true } } },
         });
         if (!d) return;
-        if (d._count.registros) {
+        if (d._count.registros > 0 || d._count.solicitudesStaff > 0) {
             await tx.dependencia.update({
                 where: { id },
                 data: { activa: false, usuarioId: null, email: null },

@@ -1,9 +1,9 @@
-import Link from 'next/link';
 import { ExternalLink, ShieldAlert } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
 import { resolverPeriodoConsulta } from '@/lib/periodo';
 import { r2Configurado } from '@/lib/r2';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import { FormExcusa } from './FormExcusa';
 import { PanelDisciplinaAdmin } from './PanelDisciplinaAdmin';
 
@@ -21,27 +21,12 @@ export default async function DisciplinaPage({
     codigoSolicitado,
   );
 
-  const selectorPeriodos = visibles.length > 0 && (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs font-bold text-[#595959] mr-1">Periodo:</span>
-      {visibles.map((p) => {
-        const activo = seleccionado?.id === p.id;
-        return (
-          <Link
-            key={p.id}
-            href={`/dashboard/disciplina?periodo=${p.codigo}`}
-            className={`rounded-full border px-3 py-1 text-xs font-bold ${
-              activo
-                ? 'border-[#A3161A] bg-[#A3161A] text-white'
-                : 'border-[#CCCCCC] bg-white text-[#595959] hover:border-[#A3161A]'
-            }`}
-          >
-            {p.codigo}
-            {p.activo ? ' (Activo)' : ''}
-          </Link>
-        );
-      })}
-    </div>
+  const selectorPeriodos = (
+    <SelectorPeriodoBarra
+      rutaBase="/dashboard/disciplina"
+      visibles={visibles}
+      seleccionadoId={seleccionado?.id}
+    />
   );
 
   if (!seleccionado) {

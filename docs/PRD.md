@@ -10,16 +10,16 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 | Rol en BD | Etiqueta en UI | Capacidades principales | Prohibiciones explícitas |
 | :--- | :--- | :--- | :--- |
 | `ADMIN` | **Directiva OP-A** | Control total: CRM de becarios, reuniones/QR/calendario completo, aprobación y asignación de Staff, cierre de jornadas Staff, Servicio Social institucional (`esInstitucional`), dependencias + importador masivo, periodos, disciplina, tareas admin, métricas y *(Fase 3)* Proyectos. | En valoraciones de Staff y Servicio Social de **otras dependencias** (`!esInstitucional`), solo **lectura**. |
-| `BECARIO` | **Becario** | Inicio con barra de avance, Mi QR dinámico e historial de reuniones convocadas, calendario (sus reuniones convocadas, su Staff aprobado y *v1.1* sus Proyectos activos), Apoyos Staff, conteo de horas, disciplina (radicar excusas y ver sus llamados/actas) y *(Fase 3)* Proyectos según `RolProyecto`. | No carga horas de Servicio Social, no crea/edita reuniones ni accede a `/dashboard/eventos/[id]*` (escaneo/reporte QR), CRM, Horario, Dependencias, Periodos, Tareas admin ni Métricas. |
-| `DEPENDENCIA` | **Dependencia** | Inicio con sus KPIs, registro directo de Servicio Social (para sus becarios asignados), solicitudes de Staff multijornada, valoración 1–5 de su propio Staff y *(v1.1)* calendario en **solo lectura** de sus propias jornadas de Staff aprobadas. | **Nunca** ve reuniones de OP-A, `/dashboard/eventos/[id]*` (QR), Proyectos (`403`), Disciplina, Periodos, CRM, Horario, Conteo de horas global, Tareas admin ni Métricas. |
+| `BECARIO` | **Becario** | Inicio con barra de avance, Mi QR dinámico e historial de reuniones convocadas, calendario (sus reuniones convocadas, su Staff aprobado y sus Proyectos activos), Apoyos Staff, conteo de horas, disciplina (radicar excusas y ver sus llamados/actas) y Proyectos según `RolProyecto`. | No carga horas de Servicio Social, no crea/edita reuniones ni accede a `/dashboard/eventos/[id]*` (escaneo/reporte QR), CRM, Horario, Dependencias, Periodos, Tareas admin ni Métricas. |
+| `DEPENDENCIA` | **Dependencia** | Inicio con sus KPIs, registro directo de Servicio Social (para sus becarios asignados), solicitudes de Staff multijornada, valoración 1–5 de su propio Staff y calendario en **solo lectura** de sus propias jornadas de Staff aprobadas. | **Nunca** ve reuniones de OP-A, `/dashboard/eventos/[id]*` (QR), Proyectos (`403`), Disciplina, Periodos, CRM, Horario, Conteo de horas global, Tareas admin ni Métricas. |
 
 ### 1.1. Matriz Maestra de Rutas / Vistas por Rol
 
 | Módulo / Ruta | `ADMIN` (Directiva OP-A) | `BECARIO` | `DEPENDENCIA` | Notas |
 | :--- | :---: | :---: | :---: | :--- |
-| Inicio `/dashboard` | KPIs (4) + 11 tarjetas | Barra avance + Staff + tarjetas | KPIs (3) + tarjetas | Ver §2.0 |
+| Inicio `/dashboard` | KPIs (4) + 12 tarjetas | Barra avance + Staff + 5 tarjetas | KPIs (3) + 3 tarjetas | Ver §2.0 |
 | Mi cuenta `/dashboard/cuenta` | ✓ | ✓ | ✓ | Enlace fijo en `Sidebar.tsx` |
-| Dashboard `/dashboard/metricas` | ✓ | — | — | Métricas globales |
+| Métricas `/dashboard/metricas` | ✓ | — | — | Métricas globales |
 | CRM `/dashboard/crm` + `[id]` | ✓ | — | — | Directorio, ficha y promedios |
 | Horario `/dashboard/horario` | ✓ | — | — | Carga CSV/PDF y disponibilidad |
 | Eventos / Calendario `/dashboard/eventos` | ✓ (CRUD + QR + todo) | ✓ (solo lectura + Mi QR) | Solo Staff propio | `/staff` y `/asistencia` redirigen aquí; rama exhaustiva por rol |
@@ -49,13 +49,13 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 ### 2.1. Calendario Único (`/dashboard/eventos`) — Reuniones, Apoyos Staff y Proyectos
 Un **solo calendario compartido** para los 3 roles, con filtros estrictos en servidor según rol:
 - **Vista `Directiva OP-A` (`ADMIN`):**
-  - Visualiza **reuniones (`Evento`)**, **todas las jornadas de Staff aprobadas (`SolicitudStaff`)** y *(v1.1)* **todas las fechas de Proyectos (`PROYECTO`)**.
+  - Visualiza **reuniones (`Evento`)**, **todas las jornadas de Staff aprobadas (`SolicitudStaff`)** y **todas las fechas de Proyectos (`PROYECTO`)**.
   - Puede **crear, editar y cancelar** reuniones indicando fecha, `horaInicio`, `horaFin` y lugar. La hora se valida en formato `HH:mm` y el fin debe ser posterior al inicio.
   - **Audiencia configurable (lista congelada):** al crear o editar una reunión, define a quiénes citar (general, por promociones, carreras, municipios o selección manual de becarios). La lista de convocados queda **congelada** al guardar para que cambios futuros en el perfil de un becario no alteren convocatorias pasadas.
   - **Cancelación con historial preservado:** si se elimina una reunión que ya cuenta con asistencias QR escaneadas, no se borran sus registros; pasa a estado `CANCELADA` conservando el historial para auditoría.
 - **Vista `Becario` (`BECARIO`):**
-  - Visualiza en **solo lectura** únicamente **lo que le corresponde**: reuniones en cuya lista de convocados esté incluido, sus jornadas de **Staff** aprobadas (mostrando la **Dependencia** solicitante/asignada) y *(v1.1)* las fechas de sus **Proyectos** activos.
-- **Vista `Dependencia` (`DEPENDENCIA`) *(v1.1)*:**
+  - Visualiza en **solo lectura** únicamente **lo que le corresponde**: reuniones en cuya lista de convocados esté incluido, sus jornadas de **Staff** aprobadas (mostrando la **Dependencia** solicitante/asignada) y las fechas de sus **Proyectos** activos.
+- **Vista `Dependencia` (`DEPENDENCIA`):**
   - Visualiza en **solo lectura** únicamente sus propias jornadas de **Staff** aprobadas (`SolicitudStaff` de su dependencia). **No** ve reuniones de OP-A ni fechas de Proyectos.
 - **UI/UX del calendario:**
   - Diferenciación por color entre Reunión/Evento, Apoyo Staff y Proyecto (y marca visual si una reunión está `CANCELADA`).

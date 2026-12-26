@@ -1,22 +1,11 @@
 import { db } from '@/lib/db';
+import { fechaYmdBogota } from '@/lib/fechas';
 import { solicitudesAsignadasBecario } from '@/modules/solicitudes-staff/becario';
 import { estadoAsistencia, contarAsistencia, horasEntre } from './resumen';
 
 import type { ItemCalendario } from '@/components/calendario/types';
 export type { ItemCalendario } from '@/components/calendario/types';
-
-export function fechaYmdBogota(fecha: Date): string {
-  const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(fecha);
-  const y = partes.find((p) => p.type === 'year')?.value ?? '2026';
-  const m = partes.find((p) => p.type === 'month')?.value ?? '01';
-  const d = partes.find((p) => p.type === 'day')?.value ?? '01';
-  return `${y}-${m}-${d}`;
-}
+export { fechaYmdBogota };
 
 /** Becarios convocados (lista congelada si existe; legacy = todos los activos) con su asistencia. */
 export async function detalleEvento(eventoId: string) {

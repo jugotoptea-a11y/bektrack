@@ -123,6 +123,11 @@ export async function getPromociones(): Promise<string[]> {
     .reverse();
 }
 
+const MAX_CSV_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_PDF_FILES = 150;
+const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB por PDF
+const MAX_PDF_TOTAL_BYTES = 50 * 1024 * 1024; // 50 MB total
+
 export async function previewStudentsCsv(
   formData: FormData,
 ): Promise<StudentCsvPreviewRow[]> {
@@ -130,6 +135,12 @@ export async function previewStudentsCsv(
   const allowUpdate = formData.get('allowUpdate') === 'true';
   const file = formData.get('file') as File | null;
   if (!file) throw new Error('No se proporcionó archivo');
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    throw new Error('El archivo debe tener extensión .csv');
+  }
+  if (file.size === 0 || file.size > MAX_CSV_BYTES) {
+    throw new Error('El archivo CSV debe pesar entre 1 byte y 5 MB.');
+  }
 
   const text = await file.text();
   const records = parse(text, {
@@ -295,7 +306,10 @@ export async function applyStudentsCsv(
     });
   });
 
-  await db.$transaction(transactionOps);
+  const CHUNK_SIZE = 200;
+  for (let i = 0; i < transactionOps.length; i += CHUNK_SIZE) {
+    await db.$transaction(transactionOps.slice(i, i + CHUNK_SIZE));
+  }
 
   revalidatePath('/dashboard/horario');
   return { creados, actualizados };
@@ -455,6 +469,19 @@ export async function previewSchedulesPdf(
   if (!files || files.length === 0) {
     throw new Error('No se proporcionaron archivos PDF');
   }
+  if (files.length > MAX_PDF_FILES) {
+    throw new Error(`Máximo ${MAX_PDF_FILES} archivos PDF por carga.`);
+  }
+  let totalBytes = 0;
+  for (const f of files) {
+    if (f.size === 0 || f.size > MAX_PDF_BYTES) {
+      throw new Error(`El archivo "${f.name}" supera el límite de 5 MB o está vacío.`);
+    }
+    totalBytes += f.size;
+  }
+  if (totalBytes > MAX_PDF_TOTAL_BYTES) {
+    throw new Error('El tamaño total de los PDFs supera el límite de 50 MB.');
+  }
 
   const allStudents = await db.student.findMany({
     select: {
@@ -464,6 +491,7 @@ export async function previewSchedulesPdf(
       correo: true,
     },
   });
+  const studentsById = new Map(allStudents.map((s) => [s.id, s]));
 
   const studentsWithSchedule = new Set(
     (
@@ -481,6 +509,7 @@ export async function previewSchedulesPdf(
   const CONCURRENCIA_PDF = 4;
   const parsedFiles: {
     fileName: string;
+    invalido?: boolean;
     header: ReturnType<typeof parseHeader>;
     rows: ReturnType<typeof parseNewFormat>;
   }[] = [];
@@ -490,6 +519,17 @@ export async function previewSchedulesPdf(
     const resultadosLote = await Promise.all(
       lote.map(async (file) => {
         const buffer = Buffer.from(await file.arrayBuffer());
+        if (
+          buffer.length < 5 ||
+          buffer.subarray(0, 5).toString('latin1') !== '%PDF-'
+        ) {
+          return {
+            fileName: file.name,
+            invalido: true,
+            header: { Periodo: '', ID_Estudiante: '', Nombre_Estudiante: '' },
+            rows: [],
+          };
+        }
         const data = await pdf(buffer);
         const fullText = data.text;
         return {
@@ -502,28 +542,50 @@ export async function previewSchedulesPdf(
     parsedFiles.push(...resultadosLote);
   }
 
-  for (const { fileName, header, rows } of parsedFiles) {
-    const normNombre = normalizar(header.Nombre_Estudiante);
-    const pdfWords = normNombre.split(' ').filter((w) => w.length > 2);
+  for (const { fileName, invalido, header, rows } of parsedFiles) {
+    if (invalido) {
+      ignoredPdfs.push(`${fileName} (Archivo no es un PDF válido)`);
+      continue;
+    }
 
-    const scoredMatches = allStudents
-      .map((s) => {
-        const dbWords = s.nombre_norm.split(' ');
-        const matchCount = pdfWords.filter((w) => dbWords.includes(w)).length;
-        return { student: s, matchCount };
-      })
-      .filter((x) => x.matchCount >= (pdfWords.length < 2 ? 1 : 2));
+    // 1. Prioriza coincidencia exacta por ID_Estudiante (documento) extraído del PDF.
+    const docLimpio = header.ID_Estudiante.trim();
+    let matchedStudent: (typeof allStudents)[number] | undefined = docLimpio
+      ? studentsById.get(docLimpio)
+      : undefined;
 
-    let matchedStudent: (typeof allStudents)[number] | undefined;
+    // 2. Fallback por nombre solo si no hubo match exacto por documento y sin ambigüedad.
+    if (!matchedStudent) {
+      const normNombre = normalizar(header.Nombre_Estudiante);
+      const pdfWords = normNombre.split(' ').filter((w) => w.length > 2);
 
-    if (scoredMatches.length > 0) {
-      scoredMatches.sort((a, b) => {
-        if (b.matchCount !== a.matchCount) return b.matchCount - a.matchCount;
-        const aHasBase = a.student.correo ? 1 : 0;
-        const bHasBase = b.student.correo ? 1 : 0;
-        return bHasBase - aHasBase;
-      });
-      matchedStudent = scoredMatches[0].student;
+      const scoredMatches = allStudents
+        .map((s) => {
+          const dbWords = s.nombre_norm.split(' ');
+          const matchCount = pdfWords.filter((w) => dbWords.includes(w)).length;
+          return { student: s, matchCount };
+        })
+        .filter((x) => x.matchCount >= (pdfWords.length < 2 ? 1 : 2));
+
+      if (scoredMatches.length > 0) {
+        scoredMatches.sort((a, b) => {
+          if (b.matchCount !== a.matchCount) return b.matchCount - a.matchCount;
+          const aHasBase = a.student.correo ? 1 : 0;
+          const bHasBase = b.student.correo ? 1 : 0;
+          return bHasBase - aHasBase;
+        });
+        const top = scoredMatches[0];
+        const empatado =
+          scoredMatches.length > 1 &&
+          scoredMatches[1].matchCount === top.matchCount;
+        if (empatado) {
+          ignoredPdfs.push(
+            `${fileName} (Coincidencia ambigua por nombre: ${header.Nombre_Estudiante || 'Desconocido'})`,
+          );
+          continue;
+        }
+        matchedStudent = top.student;
+      }
     }
 
     if (!matchedStudent) {
@@ -591,7 +653,7 @@ export async function applySchedulesPdf(entrada: PdfScheduleRow[]) {
   const schedulesData = validados.data;
 
   const schedulesToInsert: Prisma.ScheduleCreateManyInput[] = [];
-  const affectedStudents = new Set<string>();
+  const paresEstudiantePeriodo = new Map<string, Set<string | null>>();
 
   for (const record of schedulesData) {
     const dia = record.Dia?.trim().toUpperCase();
@@ -603,13 +665,19 @@ export async function applySchedulesPdf(entrada: PdfScheduleRow[]) {
 
     const horaInicioMin = convertir24(horaInicioStr);
     const horaFinMin = convertir24(horaFinStr);
+    if (horaInicioMin < 0 || horaFinMin <= horaInicioMin || horaFinMin > 1440) {
+      continue;
+    }
 
-    affectedStudents.add(record.ID_Estudiante);
+    const periodo = record.Periodo?.trim() || null;
+    const setPeriodos = paresEstudiantePeriodo.get(record.ID_Estudiante) ?? new Set<string | null>();
+    setPeriodos.add(periodo);
+    paresEstudiantePeriodo.set(record.ID_Estudiante, setPeriodos);
 
     schedulesToInsert.push({
       studentId: record.ID_Estudiante,
       promocion: record.Promocion || null,
-      periodo: record.Periodo || null,
+      periodo,
       dia,
       hora_inicio: formatearHora(horaInicioStr),
       hora_fin: formatearHora(horaFinStr),
@@ -622,22 +690,43 @@ export async function applySchedulesPdf(entrada: PdfScheduleRow[]) {
     });
   }
 
-  // Borrar e insertar en una transacción: si algo falla, nadie queda sin horario.
+  if (schedulesToInsert.length === 0) return 0;
+
+  const idsCandidatos = Array.from(paresEstudiantePeriodo.keys());
+  const estudiantesExistentes = new Set(
+    (
+      await db.student.findMany({
+        where: { id: { in: idsCandidatos } },
+        select: { id: true },
+      })
+    ).map((s) => s.id),
+  );
+  const filasValidas = schedulesToInsert.filter((s) =>
+    estudiantesExistentes.has(s.studentId),
+  );
+  if (filasValidas.length === 0) return 0;
+
+  // Borrar e insertar acotado por estudiante y periodo (preserva periodos históricos).
   await db.$transaction(
     async (tx) => {
-      await tx.schedule.deleteMany({
-        where: { studentId: { in: Array.from(affectedStudents) } },
-      });
+      for (const [studentId, periodos] of paresEstudiantePeriodo) {
+        if (!estudiantesExistentes.has(studentId)) continue;
+        for (const periodo of periodos) {
+          await tx.schedule.deleteMany({
+            where: periodo ? { studentId, periodo } : { studentId },
+          });
+        }
+      }
       const chunkSize = 5000;
-      for (let i = 0; i < schedulesToInsert.length; i += chunkSize) {
-        await tx.schedule.createMany({ data: schedulesToInsert.slice(i, i + chunkSize) });
+      for (let i = 0; i < filasValidas.length; i += chunkSize) {
+        await tx.schedule.createMany({ data: filasValidas.slice(i, i + chunkSize) });
       }
     },
     { timeout: 60_000 },
   );
 
   revalidatePath('/dashboard/horario');
-  return schedulesToInsert.length;
+  return filasValidas.length;
 }
 
 const ORDEN_DIAS: Record<string, number> = {

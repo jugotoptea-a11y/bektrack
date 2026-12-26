@@ -1,5 +1,5 @@
 'use client';
-import { useActionState, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { Check, ExternalLink, ShieldAlert, Undo2, X } from 'lucide-react';
 import {
   emitirLlamadoManual,
@@ -8,6 +8,7 @@ import {
   revisarExcusa,
 } from '@/modules/disciplina/actions';
 import { SelectorBecario } from '@/components/ui/SelectorBecario';
+import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 
 export type ExcusaAdminItem = {
   id: string;
@@ -55,12 +56,31 @@ export function PanelDisciplinaAdmin({
   becarios: { id: string; nombre: string; documento: string; programa: string }[];
 }) {
   const [pendiente, iniciarTransicion] = useTransition();
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ ok: boolean; mensaje: string } | null>(null);
   const [becarioSel, setBecarioSel] = useState('');
   const [msgLlamado, accionLlamado, cargandoLlamado] = useActionState(
     emitirLlamadoManual,
     undefined,
   );
+  const [accionDialogo, setAccionDialogo] = useState<
+    | { tipo: 'REVISAR'; id: string; decision: 'APROBADA' | 'RECHAZADA' }
+    | { tipo: 'LEVANTAR'; id: string }
+    | { tipo: 'FIRMAR'; id: string }
+    | null
+  >(null);
+  const [textoDialogo, setTextoDialogo] = useState('');
+  const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    if (accionDialogo) {
+      if (!dlg.open) dlg.showModal();
+    } else if (dlg.open) {
+      dlg.close();
+    }
+  }, [accionDialogo]);
 
   const opcionesBecario = becarios.map((b) => ({
     id: b.id,
@@ -70,45 +90,147 @@ export function PanelDisciplinaAdmin({
     programa: b.programa,
   }));
 
+  function abrirDialogo(
+    accion:
+      | { tipo: 'REVISAR'; id: string; decision: 'APROBADA' | 'RECHAZADA' }
+      | { tipo: 'LEVANTAR'; id: string }
+      | { tipo: 'FIRMAR'; id: string },
+  ) {
+    setTextoDialogo('');
+    setErrorDialogo(null);
+    setAccionDialogo(accion);
+  }
+
   function onRevisar(id: string, decision: 'APROBADA' | 'RECHAZADA') {
-    const obs =
-      window.prompt(
-        decision === 'APROBADA'
-          ? 'Observación opcional al aprobar la excusa:'
-          : 'Motivo del rechazo (opcional):',
-      ) ?? '';
-    setAviso(null);
-    iniciarTransicion(async () => {
-      const res = await revisarExcusa(id, decision, obs);
-      setAviso(res.mensaje);
-    });
+    abrirDialogo({ tipo: 'REVISAR', id, decision });
   }
 
   function onLevantar(id: string) {
-    const motivo = window.prompt('Motivo para levantar/anular este llamado:');
-    if (!motivo || motivo.trim().length < 3) return;
-    setAviso(null);
-    iniciarTransicion(async () => {
-      const res = await levantarLlamado(id, motivo);
-      setAviso(res.mensaje);
-    });
+    abrirDialogo({ tipo: 'LEVANTAR', id });
   }
 
   function onFirmarActa(id: string) {
-    const obs = window.prompt('Observaciones del acta firmada (opcional):') ?? '';
+    abrirDialogo({ tipo: 'FIRMAR', id });
+  }
+
+  function confirmarDialogo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!accionDialogo) return;
+    const texto = textoDialogo.trim();
+    if (accionDialogo.tipo === 'LEVANTAR' && texto.length < 3) {
+      setErrorDialogo('Escribe el motivo para levantar el llamado (mínimo 3 caracteres).');
+      return;
+    }
+
+    const actual = accionDialogo;
+    setAccionDialogo(null);
+    setAviso(null);
     iniciarTransicion(async () => {
-      await marcarActaFirmada(id, obs);
-      setAviso('Acta marcada como FIRMADA.');
+      try {
+        if (actual.tipo === 'REVISAR') {
+          const res = await revisarExcusa(actual.id, actual.decision, texto);
+          setAviso({ ok: res.ok, mensaje: res.mensaje });
+        } else if (actual.tipo === 'LEVANTAR') {
+          const res = await levantarLlamado(actual.id, texto);
+          setAviso({ ok: res.ok, mensaje: res.mensaje });
+        } else {
+          const res = await marcarActaFirmada(actual.id, texto);
+          setAviso({ ok: res.ok, mensaje: res.mensaje });
+        }
+      } catch {
+        setAviso({ ok: false, mensaje: 'No se pudo completar la operación.' });
+      }
     });
   }
 
+  const tituloDialogo =
+    accionDialogo?.tipo === 'REVISAR'
+      ? accionDialogo.decision === 'APROBADA'
+        ? 'Aprobar excusa'
+        : 'Rechazar excusa'
+      : accionDialogo?.tipo === 'LEVANTAR'
+        ? 'Levantar llamado de atención'
+        : 'Marcar acta como firmada';
+
+  const etiquetaDialogo =
+    accionDialogo?.tipo === 'REVISAR'
+      ? accionDialogo.decision === 'APROBADA'
+        ? 'Observación (opcional)'
+        : 'Motivo del rechazo (opcional)'
+      : accionDialogo?.tipo === 'LEVANTAR'
+        ? 'Motivo para anular el llamado (obligatorio)'
+        : 'Observaciones del acta firmada (opcional)';
+
   return (
     <div className="space-y-6">
-      {aviso && (
-        <div className="rounded-xl border border-[#078930]/40 bg-[#078930]/10 px-4 py-3 text-xs font-bold text-[#078930]">
-          {aviso}
-        </div>
-      )}
+      <dialog
+        ref={dialogRef}
+        onCancel={(e) => {
+          e.preventDefault();
+          setAccionDialogo(null);
+        }}
+        onClick={(e) => {
+          if (e.target === dialogRef.current) setAccionDialogo(null);
+        }}
+        aria-labelledby="disciplina-dialog-titulo"
+        className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-[#CCCCCC] bg-white p-0 text-left shadow-2xl"
+      >
+        {accionDialogo && (
+          <form onSubmit={confirmarDialogo} className="p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-3">
+              <h3 id="disciplina-dialog-titulo" className="text-base font-bold text-[#262626]">
+                {tituloDialogo}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAccionDialogo(null)}
+                aria-label="Cerrar ventana"
+                className="rounded-lg p-1 text-[#595959] hover:bg-neutral-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="disciplina-dialog-texto" className="block text-xs font-semibold text-[#595959]">
+                {etiquetaDialogo}
+              </label>
+              <textarea
+                id="disciplina-dialog-texto"
+                rows={3}
+                value={textoDialogo}
+                onChange={(e) => {
+                  setTextoDialogo(e.target.value);
+                  setErrorDialogo(null);
+                }}
+                required={accionDialogo.tipo === 'LEVANTAR'}
+                placeholder="Escribe aquí..."
+                className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
+              />
+              {errorDialogo && (
+                <EstadoMensaje mensaje={errorDialogo} ok={false} />
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setAccionDialogo(null)}
+                className="rounded-lg border border-[#CCCCCC] bg-white px-3.5 py-2 text-xs font-semibold text-[#595959] hover:text-[#262626] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={pendiente}
+                className="rounded-lg bg-[#A3161A] px-4 py-2 text-xs font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 cursor-pointer"
+              >
+                Confirmar
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+
+      <EstadoMensaje mensaje={aviso} variante="banner" />
 
       {/* Emitir llamado manual */}
       <form
@@ -116,7 +238,7 @@ export function PanelDisciplinaAdmin({
         className="grid gap-3 rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 md:grid-cols-3"
       >
         <div className="md:col-span-3 flex items-center gap-2">
-          <ShieldAlert className="h-5 w-5 text-[#A3161A]" />
+          <ShieldAlert className="h-5 w-5 text-[#A3161A]" aria-hidden="true" />
           <h2 className="text-base font-bold text-[#262626]">
             Emitir llamado de atención manual
           </h2>
@@ -132,10 +254,11 @@ export function PanelDisciplinaAdmin({
         />
         <input
           name="motivo"
+          aria-label="Motivo del llamado de atención"
           required
           minLength={5}
           placeholder="Motivo del llamado de atención..."
-          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
         />
         <button
           disabled={cargandoLlamado || !becarioSel}
@@ -143,9 +266,7 @@ export function PanelDisciplinaAdmin({
         >
           {cargandoLlamado ? 'Emitiendo...' : 'Emitir llamado'}
         </button>
-        {msgLlamado && (
-          <p className="md:col-span-3 text-xs font-bold text-[#078930]">{msgLlamado}</p>
-        )}
+        <EstadoMensaje mensaje={msgLlamado} className="md:col-span-3" />
       </form>
 
       {/* Bandeja de Excusas */}

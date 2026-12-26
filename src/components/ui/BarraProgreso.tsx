@@ -8,9 +8,16 @@ export function BarraProgreso({ porcentaje }: { porcentaje: number }) {
         : 'bg-[#A3161A]';
 
   return (
-    <div className="h-2.5 w-full rounded-full bg-neutral-200/80 overflow-hidden">
+    <div
+      role="progressbar"
+      aria-valuenow={safePct}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={`Avance del ${safePct}%`}
+      className="h-2.5 w-full rounded-full bg-neutral-200/80 overflow-hidden"
+    >
       <div
-        className={`h-full rounded-full transition-all duration-500 ease-out ${barColor}`}
+        className={`h-full rounded-full transition-[width,background-color] duration-500 ease-out ${barColor}`}
         style={{ width: `${safePct}%` }}
       />
     </div>

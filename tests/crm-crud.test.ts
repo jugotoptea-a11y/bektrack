@@ -86,7 +86,7 @@ describe('CRUD integral de becarios (Admin)', () => {
   });
 
   it('elimina becario y usuario en una sola transacción', async () => {
-    becarioFindUnique.mockResolvedValueOnce({ id: 'bec_2', usuarioId: 'usr_2' });
+    becarioFindUnique.mockResolvedValueOnce({ id: 'bec_2', usuarioId: 'usr_2', excusas: [] });
     const res = await eliminarBecario('bec_2');
     expect(res.ok).toBe(true);
     expect(becarioDelete).toHaveBeenCalledWith({ where: { id: 'bec_2' } });

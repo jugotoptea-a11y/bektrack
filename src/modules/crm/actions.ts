@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
+import { eliminarObjetoR2 } from '@/lib/r2';
 import { requireModule } from '@/lib/guards';
 
 const BecarioSchema = z.object({
@@ -144,11 +145,13 @@ export async function editarBecario(
         },
       });
 
-      // Sincroniza tabla Student si existe registro con el documento anterior (Becario.municipio manda)
       const estudiante = await tx.student.findUnique({
         where: { id: actual.documento },
         select: { id: true },
       });
+      if (estudiante && ficha.documento !== actual.documento) {
+        throw new Error('DOCUMENTO_BLOQUEADO_STUDENT');
+      }
       if (estudiante) {
         const nombreNorm = nombre
           .normalize('NFD')
@@ -169,6 +172,9 @@ export async function editarBecario(
       }
     });
   } catch (e) {
+    if (e instanceof Error && e.message === 'DOCUMENTO_BLOQUEADO_STUDENT') {
+      return 'No se puede cambiar el documento porque este becario ya tiene un horario vinculado.';
+    }
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
       return 'El correo o el documento ya pertenecen a otro usuario.';
     }
@@ -242,14 +248,38 @@ export async function eliminarBecario(
   await requireModule('crm');
   const becario = await db.becario.findUnique({
     where: { id: becarioId },
-    select: { id: true, usuarioId: true },
+    select: {
+      id: true,
+      usuarioId: true,
+      excusas: { select: { soporteStorageKey: true } },
+    },
   });
   if (!becario) return { ok: false, mensaje: 'Becario no encontrado.' };
 
-  await db.$transaction(async (tx) => {
-    await tx.becario.delete({ where: { id: becario.id } });
-    await tx.usuario.delete({ where: { id: becario.usuarioId } });
-  });
+  const clavesR2 = becario.excusas
+    .map((e) => e.soporteStorageKey)
+    .filter((k): k is string => Boolean(k));
+
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.becario.delete({ where: { id: becario.id } });
+      await tx.usuario.delete({ where: { id: becario.usuarioId } });
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003') {
+      return {
+        ok: false,
+        mensaje:
+          'No se puede eliminar definitivamente porque el becario tiene archivos de proyectos o tareas asociadas. Desactívalo en su lugar.',
+      };
+    }
+    throw e;
+  }
+
+  // Solo tras el COMMIT SQL exitoso eliminamos los soportes en R2 (best-effort).
+  if (clavesR2.length > 0) {
+    await Promise.allSettled(clavesR2.map((key) => eliminarObjetoR2(key)));
+  }
 
   invalidarEstadoUsuarios();
   revalidatePath('/dashboard/crm');

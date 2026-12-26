@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
+import { parseFechaBogota } from '@/lib/fechas';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
 import { firmarToken } from './token';
 import { procesarEscaneoQr, type RespuestaEscaneo } from './procesar-escaneo';
@@ -29,10 +30,7 @@ const EventoUnificadoSchema = z
       .string()
       .trim()
       .min(1, 'Selecciona una fecha.')
-      .transform((v) => {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T12:00:00-05:00`);
-        return new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(v) ? v : `${v}-05:00`);
-      })
+      .transform((v) => parseFechaBogota(v))
       .refine((d) => !Number.isNaN(d.getTime()), 'Fecha inválida.'),
     horaInicio: HoraEventoSchema,
     horaFin: HoraEventoSchema,

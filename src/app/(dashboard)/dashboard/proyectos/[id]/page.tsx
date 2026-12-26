@@ -28,7 +28,7 @@ import {
   vincularMiembro,
 } from '@/modules/proyectos/actions';
 import { actualizarEstadoProyectoTarea, crearProyectoTarea } from '@/modules/proyectos/tareas';
-import { fechaYmdBogota } from '@/modules/asistencia/queries';
+import { fechaYmdBogota } from '@/lib/fechas';
 import { esVencida } from '@/lib/proyecto-fechas';
 import {
   CLASE_ESTADO_ETAPA,

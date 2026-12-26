@@ -4,22 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { enviarNotificacionesExpo } from '@/lib/expo-push';
 import { requireModule } from '@/lib/guards';
+import { finDeHoyBogota, parseFechaBogota } from '@/lib/fechas';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
-
-function parseFechaBogota(v: string): Date {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T12:00:00-05:00`);
-  return new Date(v);
-}
-
-function finDeHoyBogota(): Date {
-  const hoy = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-  return new Date(`${hoy}T23:59:59-05:00`);
-}
 
 const RegistroSchema = z.object({
   documento: z.string().min(5),

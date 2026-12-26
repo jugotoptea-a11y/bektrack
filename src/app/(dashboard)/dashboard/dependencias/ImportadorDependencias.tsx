@@ -6,6 +6,7 @@ import {
   confirmarImportacionDependencias,
   type ResultadoAnalisisDependencias,
 } from '@/modules/dependencias/importar';
+import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 
 export function ImportadorDependencias() {
   const [analisis, setAnalisis] = useState<ResultadoAnalisisDependencias | null>(
@@ -14,7 +15,7 @@ export function ImportadorDependencias() {
   const [decisiones, setDecisiones] = useState<Record<string, 'OMITIR' | 'ACTUALIZAR'>>(
     {},
   );
-  const [mensaje, setMensaje] = useState<string | null>(null);
+  const [mensaje, setMensaje] = useState<{ ok: boolean; mensaje: string } | null>(null);
   const [pendiente, iniciarTransicion] = useTransition();
 
   function onAnalizar(e: React.FormEvent<HTMLFormElement>) {
@@ -25,7 +26,7 @@ export function ImportadorDependencias() {
       const res = await analizarArchivoDependencias(formData);
       setAnalisis(res);
       if (!res.ok) {
-        setMensaje(res.error ?? 'Error analizando el archivo.');
+        setMensaje({ ok: false, mensaje: res.error ?? 'Error analizando el archivo.' });
         return;
       }
       const init: Record<string, 'OMITIR' | 'ACTUALIZAR'> = {};
@@ -50,7 +51,7 @@ export function ImportadorDependencias() {
         nuevas: analisis.nuevas,
         actualizar,
       });
-      setMensaje(res.mensaje);
+      setMensaje({ ok: res.ok, mensaje: res.mensaje });
       if (res.ok) setAnalisis(null);
     });
   }
@@ -85,9 +86,7 @@ export function ImportadorDependencias() {
           </span>
         </form>
 
-        {mensaje && (
-          <p className="text-xs font-bold text-[#078930]">{mensaje}</p>
-        )}
+        <EstadoMensaje mensaje={mensaje} />
 
         {analisis?.ok && (
           <div className="space-y-4 rounded-xl bg-[#F7F7F7] p-4 border border-[#CCCCCC]/70 text-xs">

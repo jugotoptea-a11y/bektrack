@@ -10,6 +10,7 @@ import {
   alternarActiva,
 } from '@/modules/dependencias/actions';
 import { SelectorBecario } from '@/components/ui/SelectorBecario';
+import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 
 type Perfil = {
   id: string;
@@ -81,11 +82,7 @@ export function FormDependencia({ perfil }: { perfil?: Perfil }) {
       <button disabled={cargando} className={button}>
         {perfil ? 'Guardar cambios' : 'Crear dependencia'}
       </button>
-      {mensaje && (
-        <p role="status" className="text-xs font-bold text-[#078930]">
-          {mensaje}
-        </p>
-      )}
+      <EstadoMensaje mensaje={mensaje} />
     </form>
   );
 }
@@ -120,11 +117,7 @@ export function FormClave({ id = null }: { id?: string | null }) {
       <button disabled={cargando} className={button}>
         Cambiar contraseña
       </button>
-      {mensaje && (
-        <p role="status" className="text-xs font-bold text-[#078930]">
-          {mensaje}
-        </p>
-      )}
+      <EstadoMensaje mensaje={mensaje} />
     </form>
   );
 }
@@ -289,6 +282,9 @@ export function AdministrarDependencia({
 
       {abierto && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`dep-modal-${perfil.id}`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[1px]"
           onClick={() => setAbierto(false)}
         >
@@ -298,7 +294,7 @@ export function AdministrarDependencia({
           >
             <div className="flex items-center justify-between gap-3 bg-[#A3161A] px-6 py-4 text-white">
               <div className="text-left">
-                <h3 className="text-base font-extrabold">{perfil.nombre}</h3>
+                <h3 id={`dep-modal-${perfil.id}`} className="text-base font-extrabold">{perfil.nombre}</h3>
                 <p className="text-xs text-white/85">
                   Responsable: {perfil.responsable}
                   {perfil.email ? ` · ${perfil.email}` : ''}
@@ -314,9 +310,11 @@ export function AdministrarDependencia({
               </button>
             </div>
 
-            <div className="flex border-b border-[#CCCCCC]/70 bg-[#F7F7F7] px-6 pt-3 gap-2">
+            <div role="tablist" aria-label="Opciones de la dependencia" className="flex border-b border-[#CCCCCC]/70 bg-[#F7F7F7] px-6 pt-3 gap-2">
               <button
                 type="button"
+                role="tab"
+                aria-selected={tab === 'becarios'}
                 onClick={() => setTab('becarios')}
                 className={`rounded-t-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
                   tab === 'becarios'
@@ -328,6 +326,8 @@ export function AdministrarDependencia({
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={tab === 'perfil'}
                 onClick={() => setTab('perfil')}
                 className={`rounded-t-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
                   tab === 'perfil'
@@ -340,6 +340,8 @@ export function AdministrarDependencia({
               {tieneUsuario && (
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={tab === 'clave'}
                   onClick={() => setTab('clave')}
                   className={`rounded-t-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
                     tab === 'clave'

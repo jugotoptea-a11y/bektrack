@@ -11,10 +11,15 @@ const cacheEstado = new Map<string, { expira: number; valor: EstadoUsuario }>();
 const enVuelo = new Map<string, Promise<EstadoUsuario>>();
 
 export async function obtenerEstadoUsuario(userId: string): Promise<EstadoUsuario> {
+  // En entornos serverless multi-instancia (Vercel) se evita la caché local de 60 s
+  // para que las desactivaciones de cuenta se reflejen inmediatamente en cualquier instancia.
+  const usarCacheLocal = process.env.VERCEL !== '1';
   const ahora = Date.now();
-  const entrada = cacheEstado.get(userId);
-  if (entrada && entrada.expira > ahora) {
-    return entrada.valor;
+  if (usarCacheLocal) {
+    const entrada = cacheEstado.get(userId);
+    if (entrada && entrada.expira > ahora) {
+      return entrada.valor;
+    }
   }
 
   const pendiente = enVuelo.get(userId);
@@ -38,7 +43,9 @@ export async function obtenerEstadoUsuario(userId: string): Promise<EstadoUsuari
           }
         : { activo: false, debeCambiarClave: false, dependenciaActiva: false };
 
-      cacheEstado.set(userId, { expira: Date.now() + TTL_MS, valor });
+      if (usarCacheLocal) {
+        cacheEstado.set(userId, { expira: Date.now() + TTL_MS, valor });
+      }
       return valor;
     } finally {
       enVuelo.delete(userId);

@@ -19,6 +19,7 @@ export function SelectorPeriodoBarra({
           <Link
             key={p.id}
             href={`${rutaBase}?periodo=${p.codigo}`}
+            aria-current={activo ? 'page' : undefined}
             className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
               activo
                 ? 'border-[#A3161A] bg-[#A3161A] text-white'

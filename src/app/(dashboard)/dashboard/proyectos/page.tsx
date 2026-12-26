@@ -8,8 +8,7 @@ import { listarProyectos } from '@/modules/proyectos/queries';
 import { crearProyecto } from '@/modules/proyectos/actions';
 import { FormularioProyecto, ImprimirProyecto } from '@/components/proyectos/ControlesProyecto';
 import { CamposProyecto } from '@/components/proyectos/CamposProyecto';
-import { hoyBogotaYmd } from '@/components/calendario/fechas';
-import { fechaYmdBogota } from '@/modules/asistencia/queries';
+import { fechaYmdBogota, hoyBogotaYmd } from '@/lib/fechas';
 import {
   CLASE_ESTADO_PROYECTO,
   ETIQUETA_ESTADO_PROYECTO,

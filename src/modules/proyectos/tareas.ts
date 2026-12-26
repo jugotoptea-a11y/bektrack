@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/auth';
 import { db } from '@/lib/db';
+import { obtenerEstadoUsuario } from '@/lib/estado-usuario';
+import { parseFechaBogota } from '@/lib/fechas';
 import { requireProjectRole } from './auth';
 
 const RUTA_LISTA = '/dashboard/proyectos';
@@ -12,10 +14,7 @@ const fechaLimiteEsquema = z
   .string()
   .trim()
   .min(1, 'Selecciona una fecha límite.')
-  .transform((v) => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T12:00:00-05:00`);
-    return new Date(v);
-  })
+  .transform((v) => parseFechaBogota(v))
   .refine((d) => !Number.isNaN(d.getTime()), 'Fecha inválida.');
 
 const TareaSchema = z.object({
@@ -44,6 +43,10 @@ export async function crearProyectoTarea(
   const user = session?.user;
   if (!user || user.rol !== 'ADMIN') {
     throw new Error('Solo Directiva OP-A crea y asigna tareas de proyecto.');
+  }
+  const estadoAdmin = await obtenerEstadoUsuario(user.id);
+  if (!estadoAdmin.activo) {
+    throw new Error('Tu cuenta está inactiva.');
   }
 
   const datos = TareaSchema.safeParse(Object.fromEntries(formData));
@@ -98,6 +101,10 @@ export async function actualizarEstadoProyectoTarea(
   if (!tarea) return { ok: false, mensaje: 'Tarea no encontrada.' };
 
   if (user.rol === 'ADMIN') {
+    const estadoAdmin = await obtenerEstadoUsuario(user.id);
+    if (!estadoAdmin.activo) {
+      return { ok: false, mensaje: 'Tu cuenta está inactiva.' };
+    }
     await db.proyectoTarea.update({ where: { id: tareaId }, data: { estado: nuevo.data } });
     revalidatePath(`${RUTA_LISTA}/${tarea.proyectoId}`);
     return { ok: true, mensaje: 'Estado actualizado.' };

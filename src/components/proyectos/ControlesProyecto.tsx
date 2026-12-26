@@ -122,13 +122,20 @@ export function PestañasProyecto({
   ];
   return (
     <div className="space-y-5">
-      <div className="flex overflow-x-auto whitespace-nowrap gap-1 border-b border-neutral-200 scrollbar-subtle print:hidden">
+      <div
+        role="tablist"
+        aria-label="Secciones del proyecto"
+        className="flex overflow-x-auto whitespace-nowrap gap-1 border-b border-neutral-200 scrollbar-subtle print:hidden"
+      >
         {lista.map(([id, nombre]) => (
           <button
             key={id}
+            id={`tab-proyecto-${id}`}
+            role="tab"
             type="button"
             onClick={() => setPestana(id)}
-            aria-pressed={pestana === id}
+            aria-selected={pestana === id}
+            aria-controls={`panel-proyecto-${id}`}
             className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
               pestana === id
                 ? 'border-[#A3161A] text-[#A3161A]'
@@ -139,10 +146,40 @@ export function PestañasProyecto({
           </button>
         ))}
       </div>
-      <div className={pestana === 'resumen' ? '' : 'hidden print:block'}>{resumen}</div>
-      <div className={pestana === 'etapas' ? '' : 'hidden print:block'}>{etapas}</div>
-      <div className={pestana === 'tareas' ? '' : 'hidden print:block'}>{tareas}</div>
-      {gestion && <div className={pestana === 'gestion' ? '' : 'hidden'}>{gestion}</div>}
+      <div
+        id="panel-proyecto-resumen"
+        role="tabpanel"
+        aria-labelledby="tab-proyecto-resumen"
+        className={pestana === 'resumen' ? '' : 'hidden print:block'}
+      >
+        {resumen}
+      </div>
+      <div
+        id="panel-proyecto-etapas"
+        role="tabpanel"
+        aria-labelledby="tab-proyecto-etapas"
+        className={pestana === 'etapas' ? '' : 'hidden print:block'}
+      >
+        {etapas}
+      </div>
+      <div
+        id="panel-proyecto-tareas"
+        role="tabpanel"
+        aria-labelledby="tab-proyecto-tareas"
+        className={pestana === 'tareas' ? '' : 'hidden print:block'}
+      >
+        {tareas}
+      </div>
+      {gestion && (
+        <div
+          id="panel-proyecto-gestion"
+          role="tabpanel"
+          aria-labelledby="tab-proyecto-gestion"
+          className={pestana === 'gestion' ? '' : 'hidden'}
+        >
+          {gestion}
+        </div>
+      )}
     </div>
   );
 }

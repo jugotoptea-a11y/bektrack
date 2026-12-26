@@ -50,26 +50,25 @@ export default function LoginPage() {
           <div className="space-y-1.5">
             <label
               htmlFor="email"
-              className="block text-xs font-bold uppercase tracking-wider text-[#595959]"
+              className="block text-xs font-semibold text-[#595959]"
             >
-              Correo
+              Correo o usuario
             </label>
             <input
               name="email"
               id="email"
               type="text"
               autoComplete="username"
-
-              placeholder="Correo"
+              placeholder="tu.correo@cuc.edu.co"
               required
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm transition-all focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm transition-colors focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
             <label
               htmlFor="password"
-              className="block text-xs font-bold uppercase tracking-wider text-[#595959]"
+              className="block text-xs font-semibold text-[#595959]"
             >
               Contraseña
             </label>
@@ -80,12 +79,15 @@ export default function LoginPage() {
               autoComplete="current-password"
               placeholder="Contraseña"
               required
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm transition-all focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm transition-colors focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
             />
           </div>
 
           {error && (
-            <p className="rounded-lg bg-[#A3161A]/10 border border-[#A3161A] p-3 text-sm font-medium text-[#A3161A]">
+            <p
+              role="alert"
+              className="rounded-lg bg-[#A3161A]/10 border border-[#A3161A] p-3 text-sm font-medium text-[#A3161A]"
+            >
               {error}
             </p>
           )}

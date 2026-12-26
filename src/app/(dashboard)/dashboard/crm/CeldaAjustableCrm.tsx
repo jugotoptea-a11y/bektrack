@@ -18,59 +18,88 @@ export function SelectorHorasMeta({
 }) {
   const [meta, setMeta] = useState(String(horasRequeridas));
   const [guardado, setGuardado] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendiente, startTransition] = useTransition();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setMeta(String(horasRequeridas));
+    setErrorMsg(null);
+  }, [horasRequeridas]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const metaNum = Number(meta);
   const cambioPendiente =
-    !Number.isNaN(metaNum) && metaNum >= 1 && metaNum !== horasRequeridas;
+    !Number.isNaN(metaNum) &&
+    metaNum >= 1 &&
+    metaNum <= 1000 &&
+    metaNum !== horasRequeridas;
 
   function guardar() {
     if (!cambioPendiente) return;
+    setErrorMsg(null);
     startTransition(async () => {
       const res = await actualizarHorasRequeridas(becarioId, metaNum);
       if (res.ok) {
         setGuardado(true);
-        setTimeout(() => setGuardado(false), 1800);
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => setGuardado(false), 1800);
+      } else {
+        setMeta(String(horasRequeridas));
+        setErrorMsg('No se pudo guardar');
       }
     });
   }
 
   return (
-    <div className="flex items-center gap-1.5 whitespace-nowrap">
-      <span className="font-bold text-[#262626]">{horasLlevadas}</span>
-      <span className="text-[#595959]">/</span>
-      <input
-        type="number"
-        min={1}
-        max={1000}
-        aria-label="Meta de horas de servicio social"
-        value={meta}
-        onChange={(e) => {
-          setMeta(e.target.value);
-          setGuardado(false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            guardar();
-          }
-        }}
-        className="w-16 rounded border border-[#CCCCCC] bg-white px-2 py-1 text-center text-xs font-bold text-[#262626] focus:border-[#A3161A] focus:outline-none"
-      />
-      <span className="text-xs text-[#595959]">h</span>
-      {cambioPendiente && (
-        <button
-          type="button"
-          onClick={guardar}
-          disabled={pendiente}
-          title="Guardar meta de horas"
-          className="rounded bg-[#A3161A] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 cursor-pointer"
-        >
-          {pendiente ? '...' : 'OK'}
-        </button>
-      )}
-      {guardado && (
-        <Check className="h-3.5 w-3.5 text-[#078930]" aria-label="Guardado" />
+    <div className="space-y-0.5">
+      <div className="flex items-center gap-1.5 whitespace-nowrap">
+        <span className="font-bold tabular-nums text-[#262626]">{horasLlevadas}</span>
+        <span className="text-[#595959]">/</span>
+        <input
+          type="number"
+          min={1}
+          max={1000}
+          aria-label="Meta de horas de servicio social"
+          value={meta}
+          onChange={(e) => {
+            setMeta(e.target.value);
+            setGuardado(false);
+            setErrorMsg(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              guardar();
+            }
+          }}
+          className="w-16 rounded border border-[#CCCCCC] bg-white px-2 py-1 text-center text-xs font-bold tabular-nums text-[#262626] focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
+        />
+        <span className="text-xs text-[#595959]">h</span>
+        {cambioPendiente && (
+          <button
+            type="button"
+            onClick={guardar}
+            disabled={pendiente}
+            title="Guardar meta de horas"
+            className="rounded bg-[#A3161A] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 cursor-pointer"
+          >
+            {pendiente ? '...' : 'OK'}
+          </button>
+        )}
+        {guardado && (
+          <Check className="h-3.5 w-3.5 text-[#078930]" aria-label="Guardado" />
+        )}
+      </div>
+      {errorMsg && (
+        <p role="alert" className="text-[11px] font-semibold text-[#A3161A]">
+          {errorMsg}
+        </p>
       )}
     </div>
   );

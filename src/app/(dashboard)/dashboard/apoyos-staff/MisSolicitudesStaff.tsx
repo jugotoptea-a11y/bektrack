@@ -25,19 +25,19 @@ export function MisSolicitudesStaff({ solicitudes }: { solicitudes: Solicitudes 
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-extrabold text-[#262626]">{s.nombreEvento}</h3>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#078930]/15 px-2.5 py-0.5 text-xs font-bold text-[#078930]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Asignado
                   </span>
                 </div>
                 <p className="text-xs font-semibold text-[#A3161A] flex items-center gap-1.5">
-                  <Building2 className="h-3.5 w-3.5" />
+                  <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     Dependencia: {s.dependencia.nombre} · Encargado: {s.dependencia.responsable}
                   </span>
                 </p>
                 {s.dependencia.email && (
                   <p className="text-xs text-[#595959] flex items-center gap-1.5">
-                    <Mail className="h-3.5 w-3.5" />
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{s.dependencia.email}</span>
                   </p>
                 )}
@@ -51,7 +51,7 @@ export function MisSolicitudesStaff({ solicitudes }: { solicitudes: Solicitudes 
             <p className="text-sm text-[#595959]">{s.descripcion}</p>
 
             {s.observacionAdmin && (
-              <p className="rounded-lg bg-[#F7F7F7] px-3 py-2 text-xs text-[#262626] border-l-4 border-l-[#A3161A]">
+              <p className="rounded-lg border border-[#A3161A]/25 bg-[#F7F7F7] px-3 py-2 text-xs text-[#262626]">
                 <strong>Observación Directiva OP-A:</strong> {s.observacionAdmin}
               </p>
             )}
@@ -68,7 +68,7 @@ export function MisSolicitudesStaff({ solicitudes }: { solicitudes: Solicitudes 
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <p className="flex items-center gap-1.5 text-xs font-bold text-[#262626]">
-                      <Clock className="h-3.5 w-3.5 text-[#A3161A]" />
+                      <Clock className="h-3.5 w-3.5 text-[#A3161A]" aria-hidden="true" />
                       Jornada {j.orden} · {j.fechaTexto} ({j.diaSemana}) · {j.horaInicio} a{' '}
                       {j.horaFin}
                     </p>
@@ -83,7 +83,7 @@ export function MisSolicitudesStaff({ solicitudes }: { solicitudes: Solicitudes 
                         </span>
                       )}
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#A3161A]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#A3161A]">
-                        <Users className="h-3 w-3" />
+                        <Users className="h-3 w-3" aria-hidden="true" />
                         {j.integrantes.length}/{j.cantidadRequerida}
                       </span>
                     </div>
