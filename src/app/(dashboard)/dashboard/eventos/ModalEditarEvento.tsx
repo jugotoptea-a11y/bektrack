@@ -1,7 +1,8 @@
 'use client';
-import { useActionState, useMemo, useState } from 'react';
+import { useActionState, useEffect, useMemo, useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 import { editarEvento } from '@/modules/asistencia/actions';
+import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 import type { ItemCalendario } from '@/modules/asistencia/queries';
 
 export interface OpcionesConvocatoria {
@@ -48,8 +49,19 @@ export function ModalEditarEvento({
     );
   };
 
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, [onClose]);
+
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-editar-evento-titulo"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={onClose}
     >
@@ -68,14 +80,15 @@ export function ModalEditarEvento({
 
         <div className="flex items-center justify-between border-b border-[#CCCCCC]/50 pb-3">
           <div className="flex items-center gap-2">
-            <Pencil className="h-5 w-5 text-[#A3161A]" />
-            <h3 className="text-base font-extrabold text-[#262626]">
+            <Pencil className="h-5 w-5 text-[#A3161A]" aria-hidden="true" />
+            <h3 id="modal-editar-evento-titulo" className="text-base font-extrabold text-[#262626]">
               Editar reunión / evento
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar ventana"
             className="rounded-lg p-1.5 text-[#595959] hover:bg-[#F7F7F7] cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -288,9 +301,7 @@ export function ModalEditarEvento({
           )}
         </div>
 
-        {mensaje && (
-          <p className="text-xs font-bold text-[#078930]">{mensaje}</p>
-        )}
+        <EstadoMensaje mensaje={mensaje} />
 
         <div className="flex justify-end gap-2 pt-2 border-t border-[#CCCCCC]/50">
           <button

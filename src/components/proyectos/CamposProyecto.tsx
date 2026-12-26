@@ -1,3 +1,5 @@
+import { fechaYmdBogota } from '@/lib/fechas';
+
 export function CamposProyecto({
   proyecto,
 }: {
@@ -10,13 +12,7 @@ export function CamposProyecto({
     observaciones: string | null;
   };
 }) {
-  const fecha = (d?: Date) =>
-    d?.toLocaleDateString('en-CA', {
-      timeZone: 'America/Bogota',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }) ?? '';
+  const fecha = (d?: Date) => (d ? fechaYmdBogota(d) : '');
 
   const input =
     'mt-1.5 block w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-[#262626] placeholder:text-neutral-400 transition-colors focus:border-[#A3161A] focus:outline-none focus:ring-2 focus:ring-[#A3161A]/15';

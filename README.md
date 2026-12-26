@@ -57,7 +57,7 @@ El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.
 #### Panel Principal del Administrador y Guardas RBAC (`/dashboard`)
 Doble barrera de autorización (**Edge Middleware + Server Guards**):
 1. **Capa Edge (`src/middleware.ts` + `src/auth.config.ts`):** Intercepta toda ruta `/dashboard/:path*`, traduce el `pathname` al módulo mediante `moduloDeRuta()` y verifica `puede(rol, modulo)` antes de renderizar.
-2. **Capa Servidor (`src/lib/guards.ts` + `src/lib/estado-usuario.ts`):** Cada página y Server Action invoca `requireModule(modulo)`, que valida en vivo el estado de la cuenta (`activo`, `debeCambiarClave`, `dependenciaActiva`) con una **caché en memoria de 60 segundos (`TTL_MS = 60_000`) y deduplicación de promesas en vuelo (`enVuelo`)** para evitar consultas redundantes a PostgreSQL.
+2. **Capa Servidor (`src/lib/guards.ts` + `src/lib/estado-usuario.ts`):** Cada página y Server Action invoca `requireModule(modulo)`, que valida en vivo el estado de la cuenta (`activo`, `debeCambiarClave`, `dependenciaActiva`) con deduplicación de promesas en vuelo (`enVuelo`) y caché local de 60 segundos **solo fuera de Vercel** (`process.env.VERCEL !== '1'`; en serverless consulta BD directamente).
 
 
 ![Panel Principal Administrador](docs/img/03-dashboard-admin.jpg)
@@ -70,14 +70,14 @@ Doble barrera de autorización (**Edge Middleware + Server Guards**):
 #### Motor de Horario y Disponibilidad (`/dashboard/horario`)
 Subsistemas de ingesta documental y consulta de intersección de intervalos en `src/modules/horario/actions.ts`:
 * **Indexación numérica de intervalos (`hora_inicio_min`, `hora_fin_min`):** Cada bloque académico se normaliza a minutos desde la medianoche (ej. `06:30` → `390`, `08:30` → `510`) y se indexa mediante el índice compuesto B-Tree `@@index([dia, hora_inicio_min, hora_fin_min])` en PostgreSQL (`Schedule`), permitiendo evaluar colisiones de horario $\mathcal{O}(\log N)$ con la condición `hora_inicio_min < finSolicitado AND hora_fin_min > inicioSolicitado`.
-* **Ingesta masiva CSV y parsing de PDFs (`csv-parse` + `pdf-parse`):** Soporta cargas de hasta `10 MB` (`experimental.serverActions.bodySizeLimit: '10mb'` en `next.config.ts`) con normalización Unicode NFD sin diacríticos (`nombre_norm`) para cruce difuso contra el padrón de becarios.
+* **Ingesta masiva CSV y parsing de PDFs (`csv-parse` + `pdf-parse`):** Soporta cargas con topes explícitos en `src/modules/horario/actions.ts` (`5 MB` por CSV, hasta `150` PDFs / `5 MB` c/u / `50 MB` total, validación de cabecera `%PDF-`), *chunking* de 200 en `applyStudentsCsv`, prioridad de cruce exacto por `ID_Estudiante` (rechaza empates ambiguos por nombre), validación `horaFinMin > horaInicioMin` y reemplazo acotado por `(studentId, periodo)`.
 
 ![Horario y Disponibilidad de Becarios CUC](docs/img/04-horario-disponibilidad.jpg)
 
-#### Asistencia con Código QR Dinámico Firmado con HMAC-SHA256 (`/dashboard/asistencia`)
+#### Asistencia con Código QR Dinámico Firmado con HMAC-SHA256 (`/dashboard/eventos`)
 Implementación de credenciales efímeras anti-suplantación en `src/modules/asistencia/token.ts` y `resumen.ts`:
 * **Firma criptográfica y ventana de validez (`VIGENCIA_TOKEN_MS`):** El código QR del becario no expone únicamente el documento; serializa `<becarioId>.<timestampMs>.<hmacSha256>` firmado con `AUTH_SECRET` y validado con comparación en tiempo constante (`crypto.timingSafeEqual`), rechazando tokens alterados (`motivo: 'firma'`) o capturas de pantalla expiradas (`motivo: 'vencido'`).
-* **Idempotencia e integridad referencial:** La restricción única compuesta `@@unique([reunionId, becarioId, tipo])` garantiza a nivel de motor PostgreSQL que cada becario registre como máximo un evento `INICIO` y un evento `FIN` por reunión, calculando automáticamente el estado (`COMPLETA`, `PARCIAL`, `AUSENTE`), las horas redondeadas a media hora (`horasEntre()`) y el reporte descargable en `.xlsx` vía `ExcelJS` (`/dashboard/asistencia/[id]/exportar`).
+* **Idempotencia e integridad referencial:** La restricción única compuesta `@@unique([eventoId, becarioId, tipo])` garantiza a nivel de motor PostgreSQL que cada becario registre como máximo un evento `INICIO` y un evento `FIN` por reunión (y `procesarEscaneoQr` rechaza eventos `CANCELADA`), calculando automáticamente el estado (`COMPLETA`, `PARCIAL`, `AUSENTE`), las horas redondeadas a media hora (`horasEntre()`) y el reporte descargable en `.xlsx` vía `ExcelJS` (`/dashboard/eventos/[id]/exportar`).
 
 ![Módulo de Asistencia y Escáner QR](docs/img/05-asistencia-qr.png)
 
@@ -111,10 +111,10 @@ sequenceDiagram
 
 #### Menú Lateral Dinámico Filtrado por Rol (`src/components/layout/Sidebar.tsx`)
 El componente `Sidebar` y su contenedor cliente `SidebarShell.tsx` proyectan en tiempo de renderizado únicamente las rutas autorizadas en la fuente única de verdad `PERMISOS[rol]` (`src/lib/permissions.ts`):
-* **`ADMIN` (9 módulos):** Acceso total a `crm`, `horario`, `asistencia`, `conteoHoras`, `registroHoras`, `dependencias`, `staff`, `solicitudesStaff` y `tareas`.
-* **`BECARIO` (3 módulos):** Menú reducido exclusivamente a `conteoHoras`, `asistencia` y `staff`.
-* **`DEPENDENCIA` (2 módulos):** Menú restringido a `registroHoras` (acotado por `AsignacionDependencia`) y `solicitudesStaff`.
-* **Agregación sin N+1 en Conteo de Horas (`src/modules/horas/queries.ts`):** En lugar de ejecutar $3 \times N$ consultas por cada becario del padrón, `resumenHorasListado()` ejecuta exactamente **3 consultas en paralelo (`Promise.all`)** usando `db.registroHoras.groupBy({ by: ['becarioId'], _sum: { horas: true } })` y `db.asignacionStaff.groupBy({ by: ['becarioId'], _sum: { horas: true } })`, cruzando los totales en memoria con mapas Hash $\mathcal{O}(1)$.
+* **`ADMIN` (12 módulos, agrupados en *Seguimiento*, *Operación* y *Administración*):** `dashboardMetricas` (`Métricas`), `crm`, `horario`, `eventos`, `conteoHoras`, `registroHoras`, `dependencias`, `solicitudesStaff`, `disciplina`, `periodos`, `proyectos` y `tareas`.
+* **`BECARIO` (5 módulos):** `conteoHoras`, `eventos`, `apoyosStaff`, `disciplina` y `proyectos`.
+* **`DEPENDENCIA` (3 módulos):** `registroHoras` (acotado por `AsignacionDependencia`), `solicitudesStaff` y `eventos` (*Calendario de Staff* en solo lectura).
+* **Agregación sin N+1 en Conteo de Horas (`src/modules/horas/queries.ts`):** En lugar de ejecutar $3 \times N$ consultas por cada becario del padrón, `resumenHorasListado()` ejecuta exactamente **3 consultas en paralelo (`Promise.all`)** usando `db.registroHoras.groupBy({ by: ['becarioId'], _sum: { horas: true } })` y `db.solicitudStaffBecario.groupBy({ by: ['becarioId'], _count: { id: true } })` sobre solicitudes `APROBADA`, cruzando los totales en memoria con mapas Hash $\mathcal{O}(1)$ (sin sumar `AsignacionStaff` legacy).
 
 <p align="center">
   <img src="docs/img/07-sidebar-rbac.png" alt="Sidebar Institucional RBAC" width="280" />
@@ -278,57 +278,31 @@ bektrack/
 
 | Módulo | Admin | Becario | Dependencia | En este proyecto |
 | :--- | :---: | :---: | :---: | :--- |
-| **CRM de becarios** | Sí | No | No | Construido |
-| **Horario y Disponibilidad** | Sí | No | No | Carga de CSV/PDF y disponibilidad |
-| **Asistencia y QR** | Sí | Sí | No | El admin escanea; el becario muestra su QR firmado |
-| **Conteo de horas sociales** | Sí | Sí (solo las suyas) | No | Construido |
-| **Registro de horas sociales** | Sí | No | Sí | Construido |
-| **Dependencias activas** | Sí | No | No | Construido |
-| **Asignación a Staff y eventos** | Sí | Sí (ve sus asignaciones) | No | Construido |
-| **Solicitudes de Apoyo Staff** | Sí | No | Sí (envía solicitudes) | Construido |
-| **Tareas pendientes (semáforo)** | Sí | No | No | Construido |
+| **Métricas** (`/dashboard/metricas`) | Sí | No | No | Construido |
+| **CRM de becarios** (`/dashboard/crm`) | Sí | No | No | Construido |
+| **Horario y Disponibilidad** (`/dashboard/horario`) | Sí | No | No | Carga CSV/PDF y disponibilidad |
+| **Reuniones, Eventos y QR** (`/dashboard/eventos`) | Sí | Sí (lectura + QR) | Sí (*Calendario de Staff*) | Rama exhaustiva por rol |
+| **Apoyos Staff** (`/dashboard/apoyos-staff`) | No | Sí | No | Turnos asignados al becario |
+| **Conteo de horas sociales** (`/dashboard/conteo-horas`) | Sí | Sí (solo las suyas) | No | Construido |
+| **Registro de horas sociales** (`/dashboard/registro-horas`) | Sí (`esInstitucional`) | No | Sí | Registro directo, tope 500 h |
+| **Dependencias activas** (`/dashboard/dependencias`) | Sí | No | No | CRUD + importador CSV/Excel |
+| **Solicitudes Staff** (`/dashboard/solicitudes-staff`) | Sí | No | Sí | Multijornada + valoración 1–5 |
+| **Excusas y Disciplina** (`/dashboard/disciplina`) | Sí | Sí (propias) | No | Soportes privados R2 |
+| **Periodos académicos** (`/dashboard/periodos`) | Sí | No | No | Periodo activo y visibilidad |
+| **Proyectos** (`/dashboard/proyectos`) | Sí | Sí (activos) | No | MVP + v1.1 (4 pestañas) |
+| **Tareas pendientes** (`/dashboard/tareas`) | Sí | No | No | Tablero semáforo interno |
 
 ---
 
 ## 6. Modelo Entidad-Relación (PostgreSQL 16 + Prisma 6) y Suite de Calidad
 
-### 6.1. Diagrama Entidad-Relación (`prisma/schema.prisma`)
+### 6.1. Esquema Relacional (`prisma/schema.prisma`)
 
-El esquema relacional consta de **15 modelos** y **5 enumeraciones** (`Rol`, `EstadoRegistro`, `TipoEscaneo`, `EstadoTarea`, `EstadoSolicitudStaff`), protegido con índices compuestos B-Tree e índices parciales en PostgreSQL 16:
-
-```mermaid
-erDiagram
-    Usuario ||--o| Becario : "1:1 perfil academico"
-    Usuario ||--o| Dependencia : "1:1 cuenta unidad"
-    Becario ||--o{ Seguimiento : "bitacora CRM"
-    Becario ||--o{ RegistroHoras : "reporta"
-    Dependencia ||--o{ RegistroHoras : "certifica"
-    Dependencia ||--o{ AsignacionDependencia : "habilita"
-    Becario ||--o{ AsignacionDependencia : "asignado a"
-    Dependencia ||--o{ SolicitudStaff : "solicita apoyo"
-    SolicitudStaff ||--|{ SolicitudStaffJornada : "contiene jornadas"
-    SolicitudStaff ||--o{ SolicitudStaffBecario : "vincula"
-    SolicitudStaffJornada ||--o{ SolicitudStaffBecario : "por bloque"
-    Becario ||--o{ SolicitudStaffBecario : "cubre jornada"
-    Evento ||--o{ AsignacionStaff : "convoca"
-    Becario ||--o{ AsignacionStaff : "participa"
-    Becario ||--o{ Tarea : "compromiso semaforo"
-    Reunion ||--o{ Escaneo : "registra INICIO/FIN"
-    Becario ||--o{ Escaneo : "presenta QR HMAC"
-    Student ||--o{ Schedule : "bloques horarios"
-```
+El esquema relacional sobre PostgreSQL 16 + Prisma 6 cuenta con **12 enumeraciones**, **11 migraciones SQL versionadas** aplicadas en Neon y modelos organizados por dominio (`Usuario`, `Becario`, `Dependencia`, `AsignacionDependencia`, `Seguimiento`, `PromedioAcademico`, `PeriodoAcademico`, `RegistroHoras`, `SolicitudStaff`, `SolicitudStaffJornada`, `SolicitudStaffBecario`, `Evento`, `EventoConvocado`, `Escaneo`, `Excusa`, `LlamadoAtencion`, `ActaCompromiso`, `Tarea`, `Proyecto`, `ProyectoMiembro`, `ProyectoEtapa`, `ProyectoArchivo`, `ProyectoTarea`, `Student`, `Schedule`, y `AsignacionStaff` legacy).
 
 ### 6.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
 
-La suite automatizada en `tests/` se ejecuta en cada Pull Request dentro del job `CI` (`.github/workflows/ci.yml`):
-
-| Suite de Prueba (`tests/`) | Módulo Bajo Prueba | Casos Verificados |
-| :--- | :--- | :--- |
-| `tests/permissions.test.ts` | `src/lib/permissions.ts` | Matriz RBAC para `ADMIN`, `BECARIO`, `DEPENDENCIA` y resolución `moduloDeRuta()`. |
-| `tests/limite-intentos.test.ts` | `src/lib/limite-intentos.ts` | Bloqueo tras `MAX_FALLOS = 5`, liberación por expiración (`BLOQUEO_MS`) y purga de memoria (`MAX_ENTRADAS`). |
-| `tests/dependencias.test.ts` | `src/modules/dependencias/actions.ts` | Hashing `bcryptjs` de claves individuales/masivas y rechazo ante falta de permisos. |
-| `tests/semaforo.test.ts` | `src/modules/tareas/semaforo.ts` | Transiciones deterministas entre estados `rojo` (vencida), `amarillo` ($\le 3$ días) y `verde`. |
-| `tests/asistencia.test.ts` | `src/modules/asistencia/{token,resumen}.ts` | Firma y expiración HMAC-SHA256 del QR, rechazo de tokens alterados y redondeo de horas a `0.5h`. |
+La suite automatizada en `tests/` consta de **14 archivos de prueba** (incluyendo `permissions`, `limite-intentos`, `dependencias`, `semaforo`, `asistencia`, `cierre-tecnico`, `auditoria-hallazgos` y `proyectos`) ejecutados en cada Pull Request dentro del job `CI` (`.github/workflows/ci.yml`).
 
 Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en todas las rutas (`/:path*`):
 * `X-Frame-Options: DENY` (mitigación de Clickjacking)

@@ -35,9 +35,9 @@ export default async function TareasPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-            <ListTodo className="h-7 w-7 text-[#A3161A]" />
-            <span>Tareas pendientes (To-Do)</span>
+          <h1 className="text-2xl font-bold text-[#262626] flex items-center gap-2.5">
+            <ListTodo className="h-7 w-7 text-[#A3161A]" aria-hidden="true" />
+            <span>Tareas pendientes</span>
           </h1>
           <p className="mt-1 text-sm text-[#595959]">
             Verde si está completada o faltan más de 72 h, amarillo entre 24 h y 72 h,
@@ -76,7 +76,9 @@ export default async function TareasPage() {
               >
                 <span
                   className={`h-4 w-4 shrink-0 rounded-full ${CLASE_COLOR[color]}`}
-                  title={color}
+                  title={`Semáforo: ${color}`}
+                  role="img"
+                  aria-label={`Semáforo ${color}`}
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -114,6 +116,7 @@ export default async function TareasPage() {
                     {t.fechaLimite.toLocaleString('es-CO', {
                       dateStyle: 'medium',
                       timeStyle: 'short',
+                      timeZone: 'America/Bogota',
                     })}
                   </p>
                 </div>

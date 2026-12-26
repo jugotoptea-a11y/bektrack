@@ -2,6 +2,7 @@
 import { useActionState, useMemo, useState } from 'react';
 import { CalendarPlus, Users } from 'lucide-react';
 import { crearEventoUnificado } from '@/modules/asistencia/actions';
+import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 import type { OpcionesConvocatoria } from './ModalEditarEvento';
 
 export function FormEvento({ opciones }: { opciones: OpcionesConvocatoria }) {
@@ -231,9 +232,7 @@ export function FormEvento({ opciones }: { opciones: OpcionesConvocatoria }) {
         )}
       </div>
 
-      {mensaje && (
-        <p className="text-xs font-bold text-[#078930] md:col-span-6">{mensaje}</p>
-      )}
+      <EstadoMensaje mensaje={mensaje} className="md:col-span-6" />
     </form>
   );
 }

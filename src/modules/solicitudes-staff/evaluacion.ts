@@ -20,7 +20,8 @@ export const EvaluacionesJornadaSchema = z.object({
   jornadaId: z.string().min(1),
   evaluaciones: z
     .array(EvaluacionBecarioSchema)
-    .min(1, 'Califica al menos un becario antes de guardar.'),
+    .min(1, 'Califica al menos un becario antes de guardar.')
+    .max(100, 'Máximo 100 valoraciones por jornada.'),
 });
 
 export type EvaluacionBecarioInput = z.input<typeof EvaluacionBecarioSchema>;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pencil, Power, Trash2, CheckCircle2, X } from 'lucide-react';
 import {
@@ -27,7 +27,7 @@ export type BecarioEditable = {
 };
 
 const inputCls =
-  'w-full rounded-lg border border-[#CCCCCC] p-2 text-xs focus:border-[#A3161A] focus:outline-none';
+  'w-full rounded-lg border border-[#CCCCCC] p-2 text-xs focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none';
 
 export function GestionBecario({
   becario,
@@ -44,6 +44,19 @@ export function GestionBecario({
   const [motivo, setMotivo] = useState('');
   const [estadoMsg, setEstadoMsg] = useState<string | null>(null);
   const [pendiente, iniciarTransicion] = useTransition();
+
+  const [abiertoModal, setAbiertoModal] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    if (abiertoModal) {
+      if (!dlg.open) dlg.showModal();
+    } else if (dlg.open) {
+      dlg.close();
+    }
+  }, [abiertoModal]);
 
   const [mensajeEdicion, accionEdicion, guardandoEdicion] = useActionState(
     editarBecario.bind(null, becario.id),
@@ -150,6 +163,7 @@ export function GestionBecario({
             <button
               type="button"
               onClick={() => setPidiendoMotivo(false)}
+              aria-label="Cerrar motivo de desactivación"
               className="text-[#595959] hover:text-[#262626] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
@@ -355,16 +369,45 @@ export function GestionBecario({
   }
 
   return (
-    <details className="relative inline-block text-left">
-      <summary className="list-none shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#262626] transition-colors hover:border-[#A3161A] hover:text-[#A3161A]">
+    <>
+      <button
+        type="button"
+        onClick={() => setAbiertoModal(true)}
+        className="shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#262626] transition-colors hover:border-[#A3161A] hover:text-[#A3161A]"
+      >
         Gestionar
-      </summary>
-      <div className="fixed inset-x-4 top-1/2 z-50 -translate-y-1/2 mx-auto max-w-md whitespace-normal rounded-xl border border-neutral-200 bg-white p-4 shadow-2xl">
-        <p className="mb-3 text-xs font-semibold text-[#595959] truncate">
-          Gestionar · {becario.nombre}
-        </p>
-        {controles}
-      </div>
-    </details>
+      </button>
+
+      <dialog
+        ref={dialogRef}
+        onCancel={(e) => {
+          e.preventDefault();
+          setAbiertoModal(false);
+        }}
+        onClick={(e) => {
+          if (e.target === dialogRef.current) setAbiertoModal(false);
+        }}
+        aria-labelledby={`gestionar-becario-${becario.id}`}
+        className="m-auto w-[min(92vw,30rem)] max-h-[85vh] overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-0 text-left shadow-2xl"
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-neutral-200 bg-white px-4 py-3">
+          <p
+            id={`gestionar-becario-${becario.id}`}
+            className="text-sm font-bold text-[#262626] truncate"
+          >
+            Gestionar · {becario.nombre}
+          </p>
+          <button
+            type="button"
+            onClick={() => setAbiertoModal(false)}
+            aria-label="Cerrar ventana"
+            className="rounded-lg p-1 text-[#595959] hover:bg-neutral-100 hover:text-[#262626] cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="p-4 whitespace-normal">{controles}</div>
+      </dialog>
+    </>
   );
 }

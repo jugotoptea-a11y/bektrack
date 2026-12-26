@@ -30,8 +30,8 @@ import { CucLogo } from '@/components/ui/CucLogo';
 const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
   proyectos: 'Consulta proyectos, equipos, etapas y evidencias.',
   dashboardMetricas:
-    'Tablero ejecutivo con indicadores clave del programa de becarios y analítica en tiempo real.',
-  crm: 'Ficha académica del becario, filtros estilo Excel, gestión integral y bitácora de seguimientos.',
+    'Indicadores clave del programa de becarios y seguimiento en tiempo real.',
+  crm: 'Ficha académica del becario, filtros por columna, gestión integral y bitácora de seguimientos.',
   horario: 'Consulta de horario académico y bloques de disponibilidad de becarios.',
   eventos:
     'Reuniones y eventos institucionales con control de asistencia por QR firmado y reportes en Excel.',
@@ -40,7 +40,7 @@ const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
   conteoHoras:
     'Progreso de horas sociales registradas y cantidad de apoyos Staff realizados.',
   registroHoras:
-    'Registro directo de horas sociales en dependencias sin límite por registro.',
+    'Registro directo de horas sociales en dependencias (hasta 500 horas por registro).',
   dependencias:
     'Gestión de unidades académicas y administrativas habilitadas en la CUC.',
   solicitudesStaff:
@@ -50,7 +50,7 @@ const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
   periodos:
     'Configuración del periodo académico activo y visibilidad histórica por rol.',
   tareas:
-    'To-Do List interno con alerta visual de semáforo progresivo por fecha y hora límite.',
+    'Tablero interno de tareas pendientes con alerta visual de semáforo por fecha y hora límite.',
 };
 
 const ICONOS_TARJETA: Record<Modulo, React.ReactNode> = {
@@ -206,7 +206,10 @@ export default async function InicioPage() {
                   <div className="p-2.5 rounded-lg bg-[#F7F7F7] border border-black/[0.06] group-hover:bg-[#A3161A]/[0.06] transition-colors">
                     {ICONOS_TARJETA[m]}
                   </div>
-                  <ArrowUpRight className="h-5 w-5 text-[#A5A5A5] group-hover:text-[#A3161A] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-200" />
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="h-5 w-5 text-[#A5A5A5] group-hover:text-[#A3161A] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-[color,transform] duration-200"
+                  />
                 </div>
                 <h3 className="text-lg font-bold text-[#262626] group-hover:text-[#A3161A] transition-colors">
                   {nombreModulo(m, usuario.rol)}

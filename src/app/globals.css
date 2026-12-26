@@ -28,6 +28,13 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-cuc-auburn: var(--cuc-auburn);
+  --color-cuc-auburn-dark: var(--cuc-auburn-dark);
+  --color-cuc-satin-gold: var(--cuc-satin-gold);
+  --color-cuc-gold: var(--cuc-gold);
+  --color-cuc-forest: var(--cuc-forest-green);
+  --color-cuc-gray: var(--cuc-davys-gray);
+  --color-cuc-silver: var(--cuc-silver);
   --font-sans: var(--font-red-hat), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -55,8 +62,18 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid rgba(163, 22, 26, 0.45);
+  outline: 2px solid rgba(163, 22, 26, 0.7);
   outline-offset: 2px;
+}
+
+.sidebar-dark :focus-visible {
+  outline: 2px solid #fcd116;
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(2px);
 }
 
 /* Barras de desplazamiento suaves y discretas (global: Chromium, Edge, Safari, Firefox) */

@@ -21,7 +21,6 @@ export async function obtenerPeriodoActivo() {
 }
 
 export async function obtenerPeriodosVisibles(rol: Rol) {
-  await obtenerPeriodoActivoOpcional();
   const where =
     rol === 'ADMIN'
       ? { visibleAdmin: true }

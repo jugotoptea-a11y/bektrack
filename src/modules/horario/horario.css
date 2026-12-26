@@ -223,7 +223,20 @@
 }
 
 .horario-module .day-checkbox input {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.horario-module .day-checkbox input:focus-visible + label {
+  outline: 2px solid var(--cuc-auburn);
+  outline-offset: 2px;
 }
 
 .horario-module .day-checkbox label {
@@ -321,6 +334,7 @@
 }
 
 .horario-module .modo-toggle {
+  position: relative;
   display: flex;
   background: #f1efef;
   border-radius: 50px;
@@ -330,7 +344,20 @@
 }
 
 .horario-module .modo-toggle input[type="radio"] {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.horario-module .modo-toggle input[type="radio"]:focus-visible + label {
+  outline: 2px solid var(--cuc-auburn);
+  outline-offset: 2px;
 }
 
 .horario-module .modo-toggle label {
@@ -397,12 +424,6 @@
   font-weight: 500;
 }
 
-.horario-module .result-table td.est-promo {
-  color: var(--cuc-satin-gold);
-  font-weight: 800;
-  font-size: 13px;
-}
-
 
 
 /* Overrides responsivos e institucionales (BecaTrack Tailwind v4 / CUC) */
@@ -427,6 +448,7 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.horario-module .result-table td.est-promo,
 .horario-module .est-promo {
   display: inline-block;
   background: rgba(201, 162, 39, 0.15);

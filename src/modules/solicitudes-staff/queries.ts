@@ -48,7 +48,7 @@ export async function obtenerDatosSolicitudesStaff(
 ) {
   const esAdmin = rol === 'ADMIN';
 
-  const [solicitudes, becariosActivos, estudiantes, dependencias] =
+  const [solicitudes, becariosActivos, dependencias] =
     await Promise.all([
       db.solicitudStaff.findMany({
         where: esAdmin
@@ -123,9 +123,6 @@ export async function obtenerDatosSolicitudesStaff(
             orderBy: { usuario: { nombre: 'asc' } },
           })
         : Promise.resolve([]),
-      db.student.findMany({
-        select: { id: true, promo: true, correo: true, contacto: true },
-      }),
       esAdmin
         ? db.dependencia.findMany({
             where: { activa: true },
@@ -134,6 +131,22 @@ export async function obtenerDatosSolicitudesStaff(
           })
         : Promise.resolve(undefined),
     ]);
+
+  const docsRelevantes = new Set<string>();
+  for (const b of becariosActivos) docsRelevantes.add(b.documento);
+  for (const s of solicitudes) {
+    for (const j of s.jornadas) {
+      for (const a of j.becarios) docsRelevantes.add(a.becario.documento);
+    }
+    for (const a of s.becarios) docsRelevantes.add(a.becario.documento);
+  }
+  const estudiantes =
+    docsRelevantes.size > 0
+      ? await db.student.findMany({
+          where: { id: { in: Array.from(docsRelevantes) } },
+          select: { id: true, promo: true, correo: true, contacto: true },
+        })
+      : [];
 
   const mapaStudent = new Map(estudiantes.map((s) => [s.id, s]));
 

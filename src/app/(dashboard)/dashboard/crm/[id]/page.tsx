@@ -214,6 +214,7 @@ export default async function FichaBecario({
             <SelectorPeriodoLectivo
               becarioId={becario.id}
               estadoInicial={becario.servicioPeriodoLectivo}
+              desvinculado={!becario.usuario.activo}
             />
           </div>
         </div>
@@ -313,6 +314,7 @@ export default async function FichaBecario({
                   <button
                     type="submit"
                     title="Eliminar promedio"
+                    aria-label={`Eliminar promedio ${p.periodo} ${p.corte}`}
                     className="text-[#A5A5A5] hover:text-[#A3161A] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -395,10 +397,11 @@ export default async function FichaBecario({
           />
           <textarea
             name="nota"
+            aria-label="Detalle del contacto o seguimiento"
             rows={4}
             required
             placeholder="Detalle del contacto o seguimiento..."
-            className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+            className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
           />
           <button
             type="submit"
@@ -412,22 +415,28 @@ export default async function FichaBecario({
           <h2 className="text-base font-bold text-[#262626]">
             Historial de seguimientos ({becario.seguimientos.length})
           </h2>
-          {becario.seguimientos.map((s) => (
-            <article
-              key={s.id}
-              className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70 border-l-4 border-l-[#A3161A]"
-            >
-              <div className="flex justify-between items-center">
-                <span className="rounded-full bg-[#A3161A]/10 px-2.5 py-0.5 text-xs font-bold uppercase text-[#A3161A]">
-                  {s.tipo}
-                </span>
-                <span className="text-xs text-[#595959]">
-                  {s.fecha.toLocaleDateString('es-CO')}
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-[#262626]">{s.nota}</p>
-            </article>
-          ))}
+          {becario.seguimientos.length === 0 ? (
+            <div className="rounded-xl border border-[#CCCCCC]/70 bg-white p-6 text-center text-sm text-[#595959]">
+              Aún no hay seguimientos registrados para este becario.
+            </div>
+          ) : (
+            becario.seguimientos.map((s) => (
+              <article
+                key={s.id}
+                className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70"
+              >
+                <div className="flex justify-between items-center">
+                  <span className="rounded-md border border-[#A3161A]/25 bg-[#A3161A]/10 px-2.5 py-0.5 text-xs font-semibold text-[#A3161A]">
+                    {s.tipo}
+                  </span>
+                  <span className="text-xs text-[#595959]">
+                    {s.fecha.toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-[#262626]">{s.nota}</p>
+              </article>
+            ))
+          )}
         </div>
       </div>
     </section>

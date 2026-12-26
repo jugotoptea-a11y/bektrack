@@ -25,9 +25,9 @@ const PeriodoSchema = z.object({
 });
 
 export async function crearPeriodoAcademico(
-  _prev: string | undefined,
+  _prev: { ok: boolean; mensaje: string } | undefined,
   formData: FormData,
-) {
+): Promise<{ ok: boolean; mensaje: string }> {
   await soloAdminPeriodos();
   const parsed = PeriodoSchema.safeParse({
     codigo: formData.get('codigo') ?? '',
@@ -35,7 +35,10 @@ export async function crearPeriodoAcademico(
     activarAhora: formData.get('activarAhora') === 'on',
   });
   if (!parsed.success) {
-    return parsed.error.issues[0]?.message ?? 'Revisa los datos del periodo.';
+    return {
+      ok: false,
+      mensaje: parsed.error.issues[0]?.message ?? 'Revisa los datos del periodo.',
+    };
   }
 
   try {
@@ -59,7 +62,7 @@ export async function crearPeriodoAcademico(
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      return `El periodo ${parsed.data.codigo} ya existe.`;
+      return { ok: false, mensaje: `El periodo ${parsed.data.codigo} ya existe.` };
     }
     throw e;
   }
@@ -67,7 +70,7 @@ export async function crearPeriodoAcademico(
   revalidatePath(RUTA);
   revalidatePath('/dashboard/disciplina');
   revalidatePath('/dashboard/eventos');
-  return `Periodo ${parsed.data.codigo} creado.`;
+  return { ok: true, mensaje: `Periodo ${parsed.data.codigo} creado.` };
 }
 
 export async function activarPeriodoAcademico(periodoId: string) {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import WeeklyTimetable, { TimetableItem } from './WeeklyTimetable';
 import type { StudentWithSchedulesDTO } from '../actions';
 
@@ -13,10 +13,22 @@ export default function StudentScheduleModal({
   horario,
   onClose,
 }: StudentScheduleModalProps) {
+  useEffect(() => {
+    if (!student) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, [student, onClose]);
+
   if (!student) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Horario de ${student.nombre_completo}`}
       style={{
         position: 'fixed',
         inset: 0,
@@ -45,6 +57,7 @@ export default function StudentScheduleModal({
         <button
           type="button"
           onClick={onClose}
+          aria-label="Cerrar horario"
           style={{
             position: 'absolute',
             top: '10px',

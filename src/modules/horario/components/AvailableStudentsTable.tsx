@@ -50,10 +50,23 @@ export default function AvailableStudentsTable({
     };
   }, [setIsPromoDropdownOpen]);
 
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1200);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedId(null), 1200);
+    } catch {
+      // Sin permiso de portapapeles en contexto no seguro; evita falso estado "Copiado".
+    }
   };
 
   const requestSort = (key: SortKey) => {
@@ -109,11 +122,13 @@ export default function AvailableStudentsTable({
     return result;
   }, [estudiantes, sortConfig, tableFilter, promoFilter]);
 
-  const promocionesDisponibles = Array.from(
-    new Set(estudiantes.map((e) => String(e.promo ?? ''))),
-  )
-    .filter(Boolean)
-    .sort();
+  const promocionesDisponibles = useMemo(
+    () =>
+      Array.from(new Set(estudiantes.map((e) => String(e.promo ?? ''))))
+        .filter(Boolean)
+        .sort(),
+    [estudiantes],
+  );
 
   if (!hasSelectedDays) {
     return (

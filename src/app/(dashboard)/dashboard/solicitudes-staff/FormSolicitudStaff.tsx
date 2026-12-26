@@ -7,10 +7,17 @@ import { HORAS } from '@/modules/horario/constants';
 import { SelectorSimple } from '@/components/ui/SelectorSimple';
 
 interface JornadaForm {
+  uid: string;
   fecha: string;
   horaInicio: string;
   horaFin: string;
   cantidadRequerida: number;
+}
+
+let contadorJornada = 1;
+function nuevoUidJornada() {
+  contadorJornada += 1;
+  return `j-${contadorJornada}`;
 }
 
 export function FormSolicitudStaff({
@@ -21,7 +28,7 @@ export function FormSolicitudStaff({
   const [mensaje, accion, cargando] = useActionState(crearSolicitudStaff, undefined);
   const [dependenciaId, setDependenciaId] = useState(dependencias?.[0]?.id ?? '');
   const [jornadas, setJornadas] = useState<JornadaForm[]>([
-    { fecha: '', horaInicio: '08:00 AM', horaFin: '12:00 PM', cantidadRequerida: 3 },
+    { uid: 'j-1', fecha: '', horaInicio: '08:00 AM', horaFin: '12:00 PM', cantidadRequerida: 3 },
   ]);
 
   const opcionesDependencias = useMemo(
@@ -53,6 +60,7 @@ export function FormSolicitudStaff({
       return [
         ...prev,
         {
+          uid: nuevoUidJornada(),
           fecha: ultima?.fecha ?? '',
           horaInicio: '02:00 PM',
           horaFin: '06:00 PM',
@@ -84,7 +92,18 @@ export function FormSolicitudStaff({
         </p>
       </div>
 
-      <input type="hidden" name="jornadas" value={JSON.stringify(jornadas)} />
+      <input
+        type="hidden"
+        name="jornadas"
+        value={JSON.stringify(
+          jornadas.map((j) => ({
+            fecha: j.fecha,
+            horaInicio: j.horaInicio,
+            horaFin: j.horaFin,
+            cantidadRequerida: j.cantidadRequerida,
+          })),
+        )}
+      />
 
       <div className="grid gap-3 md:grid-cols-2">
         {dependencias && (
@@ -138,7 +157,7 @@ export function FormSolicitudStaff({
         <div className="space-y-2.5">
           {jornadas.map((j, idx) => (
             <div
-              key={idx}
+              key={j.uid}
               className="grid gap-3 rounded-xl bg-[#F7F7F7] p-3.5 border border-[#CCCCCC]/70 md:grid-cols-[auto_1fr_1fr_1fr_120px_auto] md:items-end"
             >
               <div className="pb-2">

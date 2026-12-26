@@ -48,7 +48,7 @@ export async function procesarEscaneoQr(entrada: {
   }
 
   const [evento, becario] = await Promise.all([
-    db.evento.findUnique({ where: { id: eventoId }, select: { id: true } }),
+    db.evento.findUnique({ where: { id: eventoId }, select: { id: true, estado: true } }),
     db.becario.findFirst({
       where: { id: verificado.becarioId, usuario: { activo: true } },
       select: {
@@ -60,6 +60,9 @@ export async function procesarEscaneoQr(entrada: {
     }),
   ]);
   if (!evento) return { estado: 'error', mensaje: 'El evento no existe.' };
+  if (evento.estado !== 'ACTIVA') {
+    return { estado: 'error', mensaje: 'El evento está cancelado.' };
+  }
   if (!becario) return { estado: 'error', mensaje: 'Becario no encontrado o inactivo.' };
 
   const nombre = becario.usuario.nombre;

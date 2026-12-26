@@ -1,45 +1,47 @@
-# Drift Report — 2026-12-26
-
-> **Nota de entorno:** `run_command` no pudo ejecutarse porque el workspace inicial `c:\Users\sebas\Downloads\becatrack` ya no existe en disco; la verificación se realizó leyendo directamente los archivos fuente y de documentación en `C:\Users\sebas\Downloads\crm-op\bektrack` (no se re-ejecutaron `git status`, `git log` ni `npm test` en esta fecha).
-
 ## docs/ROADMAP.md
 
-- **`P2.2` describe 2 pestañas en la ficha de Proyectos, pero el código tiene 4:** `src/components/proyectos/ControlesProyecto.tsx` (líneas 115–121) implementa `Resumen y equipo`, `Etapas y evidencias`, `Tareas` y una cuarta pestaña **`Gestión`** visible solo para `ADMIN`.
-- **Faltan helpers y operaciones ya existentes en código:** no menciona `src/lib/proyectos-etiquetas.ts` (etiquetas legibles en español y clases semánticas de estado/rol/etapa/tarea) ni `reordenarEtapa` (botones Subir/Bajar en etapas).
-- **Cambios de UI/UX del 2026-12-24 no registrados:** no refleja los ajustes en `Sidebar.tsx` (`Cerrar sesión` en una línea con rol en `title`, `proyectos` encima de `tareas`), `permissions.ts` (`proyectos` antes de `tareas`), CRM (`Periodo Lectivo` → `Estado`, estado visual `Desvinculado`), `Disciplina` (etiquetas/badges semánticos), `Tareas` (reutilización de `CLASE_ESTADO_TAREA`/`ETIQUETA_ESTADO_TAREA`) ni responsividad/contraste en `Horario`.
-- **`R1.1–R1.3` y `R2.1–R2.3` siguen sin implementar (confirmado):** no existen `src/lib/fechas.ts`, `src/lib/api-guards.ts`, `src/app/(dashboard)/dashboard/apoyos-staff/MisSolicitudesStaff.tsx` ni `src/app/(dashboard)/dashboard/eventos/ModalDetalleEvento.tsx`, y `src/lib/r2.ts` aún no exporta `sanitizarNombreArchivo`.
-- **`P2.7` y `P2.8` marcados `[x]` sin desglosar pendientes v2:** `P2.8` mezcla `metricas/page.tsx` y `README.md` con extras v2 no implementados (notificaciones/cron, pesos configurables, carpetas/versionado, `ProyectoHistorial`, vista diaria de calendario y PDF en servidor).
+- **`R2.1` y `R2.2` siguen anotando borrados pendientes en terminal que ya fueron ejecutados:** `public/file.svg`, `public/globe.svg`, `public/vercel.svg` y `src/app/(dashboard)/dashboard/staff/MisSolicitudesStaff.tsx` ya no existen en disco, pero las notas de `R2.1`, `R2.2` y el encabezado del bloque de `ACTOR 2` aún dicen *"pendiente solo `rm` de legacy en terminal"*.
+- **`R2.3` desacoplamiento parcial hacia `src/lib/fechas.ts` en vistas de Proyectos:** aunque `src/components/calendario/fechas.ts` y `src/modules/asistencia/queries.ts` ya delegan en `src/lib/fechas.ts`, `src/components/proyectos/CamposProyecto.tsx` (líneas 13–19) mantiene un `toLocaleDateString('en-CA', { timeZone: 'America/Bogota', ... })` local, y `src/app/(dashboard)/dashboard/proyectos/page.tsx` (líneas 11–12), `src/app/(dashboard)/dashboard/proyectos/[id]/page.tsx` (línea 31) y `src/app/(dashboard)/dashboard/proyectos/carga/page.tsx` (líneas 6–7) siguen importando `fechaYmdBogota` desde `@/modules/asistencia/queries` y `hoyBogotaYmd` desde `@/components/calendario/fechas` en lugar de `@/lib/fechas`.
+- **`H1.1` rate-limit en memoria sin cambio en `limite-intentos.ts`:** `src/lib/estado-usuario.ts` (línea 16) sí incorpora el bypass `process.env.VERCEL !== '1'`, pero `src/lib/limite-intentos.ts` permanece con `Map` en memoria para un contenedor único (no migrado a BD/store compartido).
 
 ## docs/SDD.md
 
-- **§2 punto 7 contradictorio:** sigue diciendo *"Módulo de Proyectos: diseño cerrado en §4.5; pendiente implementación (Fase 3)"*, contradiciendo §4.5 y el código actual.
-- **§3.1 notas obsoletas sobre `DEPENDENCIA` y `disciplina/page.tsx`:**
-  - Dice que *"actualmente `DEPENDENCIA` no accede a `/dashboard/eventos`"*, pero `src/app/(dashboard)/dashboard/eventos/page.tsx` (líneas 51–59) ya implementa la rama exhaustiva `ADMIN | BECARIO | DEPENDENCIA`.
-  - Lista como *"pendiente menor"* añadir `criterioConvocatoria: null` en `src/app/(dashboard)/dashboard/disciplina/page.tsx`, pero la línea 99 ya lo incluye.
-- **§4.2 redactado en tiempo futuro para `P1.2`:** indica que la migración de `radicarExcusa` a `src/lib/r2-quota.ts` se hará *"en Fase 3 `P1.2`"*, aunque ya está implementada.
-- **§4.5 con instrucciones imperativas ya ejecutadas y omisiones:**
-  - Usa verbos en futuro/imperativo (*"Crear `src/lib/r2-quota.ts`"*, *"Añadir `MIMES_PERMITIDOS_PROYECTO`"*, *"Añadir `'proyectos'` a `MODULOS`"*) para cambios ya hechos en el código.
-  - No documenta `src/lib/proyectos-etiquetas.ts`, `reordenarEtapa`, ni la 4.ª pestaña **`Gestión`** en `/dashboard/proyectos/[id]` (`ControlesProyecto.tsx`).
-  - No documenta el orden `proyectos` antes de `tareas` en `src/lib/permissions.ts` (`MODULOS` y `PERMISOS.ADMIN`) y `Sidebar.tsx`.
-- **§5 sin los ajustes UI/UX del 2026-12-24:** omite `Sidebar.tsx` (`whitespace-nowrap` en `Cerrar sesión`), el renombrado `Estado` / estilo `Desvinculado` en CRM, los badges semánticos de `disciplina` y `tareas`, y los ajustes responsivos/WCAG de `Horario`.
+- **§5 línea 170 sigue marcando la refactorización y limpieza como pendiente:** dice *"Refactorización y limpieza técnica (diseño cerrado, pendiente implementación — sin cambios de esquema ni UI)"*, cuando `src/lib/fechas.ts`, `src/lib/api-guards.ts`, `sanitizarNombreArchivo` en `src/lib/r2.ts`, la eliminación de los SVGs de `public/`, la reubicación de `MisSolicitudesStaff.tsx` y la extracción de `ModalDetalleEvento.tsx` ya están implementados.
+- **§5 línea 175 referencia un archivo eliminado (`revision_auditoria.md`):** cita `ver revision_auditoria.md`, archivo temporal que ya fue eliminado del repositorio.
+- **§5 líneas 163–169 desactualizadas respecto al rediseño UI/UX del 2026-12-26 (`H2.1–H2.3`):**
+  - Sigue describiendo `GestionBecario.tsx` con *"panel de gestión fijo centrado"*, cuando ahora usa `<dialog>` nativo (`showModal()`, scroll y `Escape`).
+  - Omite `src/components/ui/EstadoMensaje.tsx`, el `<dialog>` validado que reemplazó `window.prompt` en `PanelDisciplinaAdmin.tsx`, la agrupación del Sidebar `ADMIN` en 3 secciones (*Seguimiento*, *Operación*, *Administración*), el renombre `Dashboard` → `Métricas` en `src/lib/permissions.ts`, los tokens `@theme inline` + `.sidebar-dark :focus-visible` en `src/app/globals.css`, y `.sr-only` + `:focus-visible + label` + fix `td.est-promo` en `src/modules/horario/horario.css`.
+- **§4.1 línea 101 desactualizada tras `H1.2`:** afirma que `obtenerPeriodoActivoOpcional()` se usa en `obtenerPeriodosVisibles()`, pero esa llamada descartada fue eliminada en `src/lib/periodo.ts` (línea 23).
+- **§4.2 línea 116 incompleta tras `R1.3` y `H1.2`:** no refleja que `GET /api/excusas/[id]/soporte` ahora usa `requireApiUser(['ADMIN', 'BECARIO'])` y sirve `Content-Disposition: attachment`, ni que `radicarExcusa` valida `verificarMagicBytes` y exclusión mutua/pertenencia de `eventoId`/`jornadaStaffId`.
+- **§1 línea 19 no lista utilidades y componentes nuevos:** faltan `src/lib/fechas.ts`, `src/lib/api-guards.ts`, `src/lib/r2-quota.ts`, `src/lib/proyectos-etiquetas.ts`, `src/components/ui/EstadoMensaje.tsx` y `src/app/(dashboard)/dashboard/eventos/ModalDetalleEvento.tsx`.
 
 ## docs/PRD.md
 
-- **§1.1 Matriz de rutas desalineada:**
-  - `Eventos / Calendario` sigue marcando `DEPENDENCIA` como `*(v1.1)* Solo Staff propio` y diciendo *"hoy `DEPENDENCIA` **no** tiene acceso"*, aunque `eventos/page.tsx` ya lo habilita.
-  - `Proyectos` sigue etiquetado `*(Fase 3)*` como pendiente y aparece **debajo** de `Tareas admin`; en `permissions.ts` y `Sidebar.tsx`, `Proyectos` ya está implementado y aparece **encima** de `Tareas pendientes`.
-- **§2.1 y §2.7 conservan etiquetas `*(v1.1)*` / `*(Diseño cerrado)*`:** el calendario unificado para los 3 roles, `ProyectoTarea` y el módulo de Proyectos MVP + v1.1 ya están implementados en local.
-- **§2.4 CRM no refleja `Estado` ni `Desvinculado`:** no documenta el renombrado de la columna `Periodo Lectivo` a **`Estado`** ni el tratamiento visual/bloqueo de selector (`desvinculado`) en `TablaCrmBecarios.tsx` / `CeldaAjustableCrm.tsx`.
-- **§2.7 describe 2 pestañas en `/dashboard/proyectos/[id]`:** la ficha actual (`ControlesProyecto.tsx`) tiene **4 pestañas** (*Resumen y equipo*, *Etapas y evidencias*, *Tareas* y *Gestión* solo para `ADMIN`).
+- **§1.1 fila 1 conteo de tarjetas de `ADMIN` desactualizado:** indica `KPIs (4) + 11 tarjetas`, pero `PERMISOS.ADMIN` (`src/lib/permissions.ts`, líneas 29–42) habilita **12 módulos/tarjetas** en `/dashboard`.
+- **§1.1 fila 3 etiqueta antigua de `/dashboard/metricas`:** figura como `Dashboard /dashboard/metricas`, mientras que `MODULOS.dashboardMetricas.nombre` (`src/lib/permissions.ts`, línea 10) ahora es **`Métricas`**.
+- **§1 y §2.1 etiquetas temporales residuales:** las tablas/viñetas de §1 y §2.1 aún conservan marcadores `*(Fase 3)*` y `*(v1.1)*` como si fueran entregas futuras, pese a estar implementadas en el código actual.
 
 ## CONTEXT.md
 
-- **Línea 29 se contradice con la línea 5:** sigue diciendo `Proyectos (Fase 3 — diseño cerrado, pendiente implementación)` cuando la línea 5 confirma que `P1.1–P1.5` y `P2.1–P2.5` ya están implementados en local.
-- **Línea 34 incluye ítems ya hechos y una referencia rota:** lista `canales privados Pusher, métricas ampliadas` como diferidos (contradice `P2.7`/`P2.8` en `ROADMAP.md` y la línea 5 de `CONTEXT.md`) y cita `(§7)`, sección inexistente en `PRD.md` y `SDD.md`.
-- **Conteo de pruebas desactualizado:** reporta **105/105 pruebas** en lugar de **106/106** (verificado en el turno previo tras añadir el test de `reordenarEtapa`).
-- **Omite los cambios UI/UX del 2026-12-24:** no menciona `proyectos-etiquetas.ts`, la pestaña `Gestión`, `Estado`/`Desvinculado` en CRM, badges semánticos en `Disciplina`/`Tareas`, responsividad de `Horario` ni el ajuste de `Sidebar.tsx`.
+- **Encabezado "Estado actual" (línea 5) incompleto:** no menciona que los bloques `R1.1–R1.3`, `R2.1–R2.3`, `H1.1–H1.4` y `H2.1–H2.3` ya fueron ejecutados en el working tree, y conserva el conteo previo `106/106 pruebas` (se añadieron aserciones nuevas en `tests/cierre-tecnico.test.ts` y `tests/proyectos.test.ts`, pendientes de re-ejecución con `npm test`).
+- **§2 omite las decisiones implementadas el 2026-12-26:** no resume `fechas.ts`, `api-guards.ts`, el bypass de caché en Vercel (`estado-usuario.ts`), el hardening de Disciplina/Staff/Dependencias/CRM/Horario/QR ni el rediseño UI/UX (`EstadoMensaje`, `<dialog>`, Sidebar agrupado y `Métricas`).
+- **§4 punto 1 pide borrar archivos que ya no existen:** instruye eliminar los 5 SVGs de `public/` y `src/app/(dashboard)/dashboard/staff/MisSolicitudesStaff.tsx`, ya borrados en disco.
 
 ## CHANGELOG.md
 
-- **Conteo de pruebas desactualizado:** reporta **105/105 pruebas** en lugar de **106/106**.
-- **Omite los cambios UI/UX del 2026-12-24** en el working tree (`proyectos-etiquetas.ts`, `reordenarEtapa`, 4.ª pestaña `Gestión`, `Estado`/`Desvinculado` en CRM, `GestionBecario` panel fijo y colores de feedback corregidos, badges semánticos en `Disciplina` y `Tareas`, responsividad/WCAG en `Horario`, y `Cerrar sesión` en una línea + `proyectos` antes de `tareas` en `Sidebar.tsx` y `permissions.ts`).
+- **Línea 11 mantiene el conteo `106/106 pruebas pasando` previo a las aserciones añadidas en `H1/H2`**, pendiente de confirmar el nuevo total tras correr `npm test`.
+
+## README.md
+
+- **§1.3 y §5 Matriz y conteo de módulos RBAC obsoletos (Fase 0):**
+  - Afirma `ADMIN (9 módulos)`, `BECARIO (3 módulos)` y `DEPENDENCIA (2 módulos)` citando módulos inexistentes (`asistencia`, `staff`), cuando `src/lib/permissions.ts` define **`ADMIN` (12)**, **`BECARIO` (5)** y **`DEPENDENCIA` (3, incluyendo `eventos` / *Calendario de Staff*)**.
+  - La tabla "Matriz de Roles" (§5) solo lista 9 módulos y omite `Métricas`, `Apoyos Staff`, `Excusas y Disciplina`, `Periodos académicos`, `Proyectos` y el acceso de `DEPENDENCIA` al calendario de Staff.
+- **§1.3 consulta agregada de horas contradice el código real:** afirma que `resumenHorasListado()` ejecuta `db.asignacionStaff.groupBy({ by: ['becarioId'], _sum: { horas: true } })`, pero `src/modules/horas/queries.ts` (líneas 69–77) consulta `db.solicitudStaffBecario.groupBy(..., _count: { id: true })` y no suma `AsignacionStaff`.
+- **§1.1 caché de `estado-usuario.ts` incompleta:** describe la caché de 60 s como incondicional, omitiendo el bypass `process.env.VERCEL !== '1'` (`src/lib/estado-usuario.ts`, línea 16).
+- **§1.2 rutas y esquema de Asistencia y Horario desactualizados:**
+  - Cita `/dashboard/asistencia`, `@@unique([reunionId, becarioId, tipo])` y `/dashboard/asistencia/[id]/exportar`, cuando el módulo consolidado vive en `/dashboard/eventos` (`eventoId`, `/dashboard/eventos/[id]/exportar`).
+  - En Horario, describe solo el límite `10mb` de `next.config.ts` y cruce difuso por nombre, omitiendo los topes de `H1.3` (`5 MB` CSV, `150` PDFs / `5 MB` c/u / `50 MB` total, validación `%PDF-` y prioridad de cruce exacto por `ID_Estudiante`).
+- **§5 y §6 árbol de archivos, conteo de modelos/migraciones/tests y ER desactualizados:**
+  - Declara **15 modelos y 5 enums**, **6 migraciones SQL** y **5 suites de pruebas**, cuando el proyecto tiene **12 enums**, **11 migraciones SQL** aplicadas en Neon y **14 archivos de prueba**.
+  - El árbol de archivos aún lista `src/modules/staff/actions.ts` (eliminado), `/dashboard/registro-horas` con "aprobación admin" (ahora es registro directo), y omite `periodos`, `disciplina`, `proyectos`, `metricas`, `apoyos-staff`, `fechas.ts`, `api-guards.ts`, `r2.ts`, `r2-quota.ts`, `proyectos-etiquetas.ts` y `EstadoMensaje.tsx`.
+  - El diagrama ER (§6.1) aún muestra la entidad eliminada `Reunion` y omite `PeriodoAcademico`, `EventoConvocado`, `PromedioAcademico`, `Excusa`, `LlamadoAtencion`, `ActaCompromiso`, `Proyecto`, `ProyectoMiembro`, `ProyectoEtapa`, `ProyectoArchivo` y `ProyectoTarea`.

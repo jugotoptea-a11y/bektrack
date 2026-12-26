@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { registrarEscaneo, type RespuestaEscaneo } from '../actions';
 
 type Tipo = 'INICIO' | 'FIN';
-type Entrada = RespuestaEscaneo & { tipo: Tipo; hora: string };
+type Entrada = RespuestaEscaneo & { id: number; tipo: Tipo; hora: string };
 
 const PAUSA_MS = 1500;
 
@@ -12,6 +12,7 @@ export function Escaner({ eventoId }: { eventoId: string }) {
   const [log, setLog] = useState<Entrada[]>([]);
   const [errorCamara, setErrorCamara] = useState<string | null>(null);
   const tipoRef = useRef(tipo);
+  const seqRef = useRef(0);
 
   useEffect(() => {
     tipoRef.current = tipo;
@@ -49,7 +50,9 @@ export function Escaner({ eventoId }: { eventoId: string }) {
             respuesta = { estado: 'error', mensaje: 'Error de red o de sesión.' };
           }
           const hora = new Date().toLocaleTimeString('es-CO');
-          setLog((prev) => [{ ...respuesta, tipo: tipoActual, hora }, ...prev].slice(0, 50));
+          seqRef.current += 1;
+          const id = seqRef.current;
+          setLog((prev) => [{ ...respuesta, id, tipo: tipoActual, hora }, ...prev].slice(0, 50));
           setTimeout(reanudar, PAUSA_MS);
         }
 
@@ -93,9 +96,9 @@ export function Escaner({ eventoId }: { eventoId: string }) {
       <div>
         <h2 className="mb-2 font-bold text-[#262626]">Últimos escaneos</h2>
         <ul className="space-y-2 text-sm">
-          {log.map((e, i) => (
+          {log.map((e) => (
             <li
-              key={i}
+              key={e.id}
               className={`rounded-xl px-4 py-2.5 font-medium ${
                 e.estado === 'ok'
                   ? 'bg-[#078930]/10 text-[#078930]'

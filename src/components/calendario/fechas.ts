@@ -1,15 +1,10 @@
+export { hoyBogotaYmd } from '@/lib/fechas';
+
 export const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 export const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
-
-export function hoyBogotaYmd(): string {
-  const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date());
-  return ['year', 'month', 'day'].map((tipo) => partes.find((p) => p.type === tipo)?.value).join('-');
-}
 
 export function parseYmd(ymd: string): { y: number; m: number; d: number } {
   const [y, m, d] = ymd.split('-').map(Number);

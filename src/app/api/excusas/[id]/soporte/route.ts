@@ -1,24 +1,15 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/auth';
 import { db } from '@/lib/db';
-import { obtenerEstadoUsuario } from '@/lib/estado-usuario';
-import { obtenerObjetoR2 } from '@/lib/r2';
+import { CABECERAS_DESCARGA_PRIVADA, requireApiUser } from '@/lib/api-guards';
+import { obtenerObjetoR2, sanitizarNombreArchivo } from '@/lib/r2';
 
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await auth();
-  const usuario = session?.user;
-  if (!usuario) {
-    return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
-  }
-
-  // Revalida el estado activo (evita la ventana del JWT de 8 h / caché de 60 s).
-  const estado = await obtenerEstadoUsuario(usuario.id);
-  if (!estado.activo) {
-    return NextResponse.json({ error: 'Tu cuenta está inactiva.' }, { status: 403 });
-  }
+  const authRes = await requireApiUser(['ADMIN', 'BECARIO']);
+  if (!authRes.ok) return authRes.response;
+  const { usuario } = authRes;
 
   const { id } = await params;
   const excusa = await db.excusa.findUnique({
@@ -32,7 +23,10 @@ export async function GET(
   });
 
   if (!excusa) {
-    return NextResponse.json({ error: 'Excusa no encontrada' }, { status: 404 });
+    return NextResponse.json(
+      { error: 'Excusa no encontrada' },
+      { status: 404, headers: CABECERAS_DESCARGA_PRIVADA },
+    );
   }
 
   const autorizado =
@@ -40,27 +34,27 @@ export async function GET(
     (usuario.rol === 'BECARIO' && excusa.becario.usuarioId === usuario.id);
 
   if (!autorizado) {
-    return NextResponse.json({ error: 'Acceso denegado' }, { status: 403 });
+    return NextResponse.json(
+      { error: 'Acceso denegado' },
+      { status: 403, headers: CABECERAS_DESCARGA_PRIVADA },
+    );
   }
 
   try {
     const { body } = await obtenerObjetoR2(excusa.soporteStorageKey);
-    const nombreSeguro = excusa.soporteNombre
-      .replace(/[^\w.\-\s]/g, '_')
-      .replace(/["\r\n]/g, '');
+    const nombreSeguro = sanitizarNombreArchivo(excusa.soporteNombre) || 'soporte';
     return new NextResponse(body, {
       status: 200,
       headers: {
+        ...CABECERAS_DESCARGA_PRIVADA,
         'Content-Type': excusa.soporteMime,
-        'Content-Disposition': `inline; filename="${nombreSeguro}"`,
-        'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'private, no-store',
+        'Content-Disposition': `attachment; filename="${nombreSeguro}"`,
       },
     });
   } catch {
     return NextResponse.json(
       { error: 'No se pudo recuperar el soporte desde almacenamiento.' },
-      { status: 502 },
+      { status: 502, headers: CABECERAS_DESCARGA_PRIVADA },
     );
   }
 }

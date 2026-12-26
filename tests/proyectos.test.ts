@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   usuario: { findUnique: vi.fn() },
   proyecto: { findUnique: vi.fn(), update: vi.fn() },
   proyectoMiembro: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
-  proyectoEtapa: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  proyectoEtapa: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   proyectoArchivo: { aggregate: vi.fn() },
   proyectoTarea: { create: vi.fn() },
   $transaction: vi.fn(),
@@ -23,10 +23,12 @@ import { verificarMagicBytes } from '@/lib/r2';
 import { reservarCuotaR2, CuotaR2ExcedidaError, MAX_BYTES_EXCUSAS, MAX_BYTES_PROYECTOS } from '@/lib/r2-quota';
 import { textoExcelSeguro } from '@/lib/excel-seguro';
 import { grillaCalendario, addDaysYmd } from '@/components/calendario/fechas';
+import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
 import { moduloDeRuta, puede } from '@/lib/permissions';
 
 beforeEach(() => {
   vi.resetAllMocks();
+  invalidarEstadoUsuarios();
   mocks.auth.mockResolvedValue({ user: { id: 'u', rol: 'ADMIN' } });
   mocks.usuario.findUnique.mockResolvedValue({ rol: 'ADMIN', activo: true, becario: null });
   mocks.proyecto.findUnique.mockResolvedValue({ id: 'p', archivado: false, etapas: [] });
@@ -105,7 +107,13 @@ describe('etapas y cierre', () => {
       { id: 'e1', orden: 1 },
       { id: 'e2', orden: 2 },
     ]);
-    const tx = { proyectoEtapa: { update: vi.fn() } };
+    const tx = {
+      proyectoEtapa: {
+        findUnique: mocks.proyectoEtapa.findUnique,
+        findMany: mocks.proyectoEtapa.findMany,
+        update: vi.fn(),
+      },
+    };
     mocks.$transaction.mockImplementation(async (fn) => fn(tx));
     expect((await reordenarEtapa('e2', 'ARRIBA')).ok).toBe(true);
     expect(tx.proyectoEtapa.update).toHaveBeenCalledWith({ where: { id: 'e2' }, data: { orden: 1 } });
@@ -114,8 +122,12 @@ describe('etapas y cierre', () => {
   });
   it('permite enviar una etapa cargada a revisión', async () => {
     mocks.proyectoEtapa.findUnique.mockResolvedValue({ proyectoId: 'p', estado: 'CARGADO' });
+    mocks.proyectoEtapa.updateMany.mockResolvedValue({ count: 1 });
     expect((await enviarEtapaARevision('e')).ok).toBe(true);
-    expect(mocks.proyectoEtapa.update).toHaveBeenCalledWith({ where: { id: 'e' }, data: { estado: 'EN_REVISION' } });
+    expect(mocks.proyectoEtapa.updateMany).toHaveBeenCalledWith({
+      where: { id: 'e', estado: 'CARGADO' },
+      data: { estado: 'EN_REVISION' },
+    });
   });
   it.each(['PENDIENTE', 'RECHAZADO'])('no envía una etapa %s sin cargar evidencia', async (estado) => {
     mocks.proyectoEtapa.findUnique.mockResolvedValue({ proyectoId: 'p', estado });
@@ -138,6 +150,10 @@ describe('archivos, cuota y exportación', () => {
     expect(verificarMagicBytes(Buffer.from('not a pdf'), 'application/pdf')).toBe(false);
     expect(verificarMagicBytes(Buffer.from('<svg/>'), 'image/png')).toBe(false);
     expect(verificarMagicBytes(Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg')).toBe(true);
+    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    expect(verificarMagicBytes(Buffer.from([0x50, 0x4b, 0x03, 0x04]), docx)).toBe(true);
+    expect(verificarMagicBytes(Buffer.from([0x50, 0x4b, 0x05, 0x06]), docx)).toBe(true);
+    expect(verificarMagicBytes(Buffer.from([0x50, 0x4b, 0x05, 0x04]), docx)).toBe(false);
   });
   it.each(['http://example.com', 'file:///tmp/a', 'https://localhost', 'https://[::1]/doc', 'https://[fc00::1]/a'])('rechaza enlace externo %s', async (url) => {
     const form = new FormData();

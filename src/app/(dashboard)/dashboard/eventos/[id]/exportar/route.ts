@@ -1,22 +1,15 @@
 import ExcelJS from 'exceljs';
-import { auth } from '@/auth';
 import { detalleEvento } from '@/modules/asistencia/queries';
 import { ETIQUETA_ESTADO, formatoFecha } from '@/modules/asistencia/resumen';
-import { obtenerEstadoUsuario } from '@/lib/estado-usuario';
-import { CABECERAS_DESCARGA_PRIVADA, textoExcelSeguro } from '@/lib/excel-seguro';
+import { CABECERAS_DESCARGA_PRIVADA, requireApiUser } from '@/lib/api-guards';
+import { textoExcelSeguro } from '@/lib/excel-seguro';
 
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: 'No autenticado' }, { status: 401, headers: CABECERAS_DESCARGA_PRIVADA });
-  }
-  const estado = await obtenerEstadoUsuario(session.user.id);
-  if (session.user.rol !== 'ADMIN' || !estado.activo) {
-    return Response.json({ error: 'No autorizado' }, { status: 403, headers: CABECERAS_DESCARGA_PRIVADA });
-  }
+  const authRes = await requireApiUser(['ADMIN']);
+  if (!authRes.ok) return authRes.response;
   const { id } = await params;
   const detalle = await detalleEvento(id);
   if (!detalle) return Response.json({ error: 'Evento no encontrado' }, { status: 404, headers: CABECERAS_DESCARGA_PRIVADA });

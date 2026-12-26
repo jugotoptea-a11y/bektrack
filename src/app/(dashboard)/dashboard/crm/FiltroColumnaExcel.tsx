@@ -165,6 +165,8 @@ export function FiltroColumnaExcel({
         ref={btnRef}
         type="button"
         onClick={abrirMenu}
+        aria-expanded={abierto}
+        aria-haspopup="menu"
         className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs font-bold uppercase tracking-wide transition-colors cursor-pointer ${
           esActivo
             ? 'bg-[#A3161A]/10 text-[#A3161A]'
@@ -199,6 +201,7 @@ export function FiltroColumnaExcel({
             <button
               type="button"
               onClick={() => setAbierto(false)}
+              aria-label={`Cerrar filtro de ${titulo}`}
               className="rounded p-0.5 text-[#595959] hover:text-[#262626] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />

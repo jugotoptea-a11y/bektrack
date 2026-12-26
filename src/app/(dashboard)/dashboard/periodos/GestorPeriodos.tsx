@@ -6,6 +6,7 @@ import {
   actualizarVisibilidadPeriodo,
   crearPeriodoAcademico,
 } from '@/modules/periodos/actions';
+import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 
 export type PeriodoItem = {
   id: string;
@@ -45,16 +46,18 @@ export function GestorPeriodos({ periodos }: { periodos: PeriodoItem[] }) {
 
         <input
           name="codigo"
+          aria-label="Código del periodo académico"
           placeholder="Código (ej. 2026-2, 2027-1)"
           pattern="\d{4}-[12]"
           required
-          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none"
+          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
         />
         <input
           name="nombre"
+          aria-label="Nombre descriptivo del periodo"
           placeholder="Nombre descriptivo (ej. Segundo Semestre 2026)"
           required
-          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm md:col-span-2 focus:border-[#A3161A] focus:outline-none"
+          className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm md:col-span-2 focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
         />
         <button
           disabled={cargando}
@@ -74,9 +77,7 @@ export function GestorPeriodos({ periodos }: { periodos: PeriodoItem[] }) {
           </span>
         </label>
 
-        {mensaje && (
-          <p className="md:col-span-4 text-xs font-bold text-[#078930]">{mensaje}</p>
-        )}
+        <EstadoMensaje mensaje={mensaje} className="md:col-span-4" />
       </form>
 
       <div className="rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70 overflow-x-auto">
@@ -93,7 +94,13 @@ export function GestorPeriodos({ periodos }: { periodos: PeriodoItem[] }) {
             </tr>
           </thead>
           <tbody>
-            {periodos.map((p) => (
+            {periodos.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-8 text-center text-sm text-[#595959]">
+                  No hay periodos académicos creados. Registra el primero arriba para iniciar.
+                </td>
+              </tr>
+            ) : periodos.map((p) => (
               <tr
                 key={p.id}
                 className={`border-t border-[#CCCCCC]/50 ${
@@ -118,16 +125,17 @@ export function GestorPeriodos({ periodos }: { periodos: PeriodoItem[] }) {
                 </td>
                 {(
                   [
-                    ['visibleAdmin', p.visibleAdmin],
-                    ['visibleBecario', p.visibleBecario],
-                    ['visibleDependencia', p.visibleDependencia],
+                    ['visibleAdmin', p.visibleAdmin, 'Directiva OP-A'],
+                    ['visibleBecario', p.visibleBecario, 'Becario'],
+                    ['visibleDependencia', p.visibleDependencia, 'Dependencia'],
                   ] as const
-                ).map(([campo, valor]) => (
+                ).map(([campo, valor, rolEtiqueta]) => (
                   <td key={campo} className="p-3.5 text-center">
                     <input
                       type="checkbox"
                       checked={valor}
                       disabled={pendiente}
+                      aria-label={`Visible para ${rolEtiqueta} en periodo ${p.codigo}`}
                       onChange={(e) =>
                         iniciarTransicion(async () => {
                           await actualizarVisibilidadPeriodo(

@@ -44,14 +44,14 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
         <span className="w-9" />
       </header>
 
-      {/* Botón flotante para reabrir la barra lateral en escritorio cuando está oculta */}
+      {/* Botón discreto en la esquina inferior izquierda para reabrir el menú en escritorio sin pisar encabezados */}
       {ocultoDesktop && (
         <button
           type="button"
           onClick={() => setOcultoDesktop(false)}
           title="Mostrar menú lateral"
           aria-label="Mostrar menú lateral"
-          className="hidden lg:inline-flex fixed left-4 top-4 z-40 items-center gap-1.5 rounded-xl bg-[#A3161A] px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-[#7A1013] transition-colors cursor-pointer"
+          className="hidden lg:inline-flex fixed left-4 bottom-4 z-40 items-center gap-1.5 rounded-full bg-[#A3161A] px-3.5 py-2 text-xs font-semibold text-white shadow-lg hover:bg-[#7A1013] transition-colors cursor-pointer"
         >
           <PanelLeftOpen className="h-4 w-4" />
           <span>Menú</span>
@@ -62,12 +62,15 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
         <div
           className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] transition-opacity lg:hidden"
           onClick={() => setAbiertoMovil(false)}
-          aria-hidden
+          aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-all duration-250 ease-out lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ${
+        role={abiertoMovil ? 'dialog' : undefined}
+        aria-modal={abiertoMovil ? true : undefined}
+        aria-label="Menú de navegación"
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-[transform,width] duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ${
           abiertoMovil ? 'translate-x-0' : '-translate-x-full'
         } ${
           ocultoDesktop
@@ -123,7 +126,7 @@ export function NavLink({
       href={href}
       prefetch={false}
       aria-current={activo ? 'page' : undefined}
-      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 active:scale-[0.98] ${
+      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 active:scale-[0.98] ${
         activo
           ? 'bg-white text-[#A3161A] font-semibold shadow-sm'
           : 'text-white/90 hover:bg-white/12 hover:text-white'

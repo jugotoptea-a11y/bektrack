@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-26  
 **Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, commit `4586493` + working tree)  
-**Estado actual:** Fases 0, 1, 2, 2.5, cierre técnico, auditoría (`a96d4a9`), **Fase 3 — Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`)**, **pulido UI/UX (2026-12-24)** y **Pusher canales privados (`P2.7`)** están implementados en el working tree local (`CURRENT_SCHEMA_VERSION = 'v10-proyecto-tareas'`), verificados con `npx prisma validate`, `npx tsc --noEmit` y **106/106 pruebas pasando (14/14 archivos)**, y con las **11 migraciones aplicadas en Neon**. Pendiente commit de los cambios locales.
+**Estado actual:** Fases 0, 1, 2, 2.5, cierre técnico, auditoría (`a96d4a9`), **Fase 3 — Proyectos MVP + v1.1 (`P1.1–P1.5`, `P2.1–P2.5`)**, **Pusher canales privados (`P2.7`)**, **pulido UI/UX (`P2.5b`)**, y los bloques completos de refactorización y hardening **`ACTOR 1` (`R1.1–R1.3`, `H1.1–H1.4`)** y **`ACTOR 2` (`R2.1–R2.3`, `H2.1–H2.3`)** están implementados en el working tree local (`CURRENT_SCHEMA_VERSION = 'v10-proyecto-tareas'`), con las **11 migraciones aplicadas en Neon**. Pendiente correr gate final en terminal (`npm test` tras nuevas aserciones de `H1/H2`) y commitear.
 
 ---
 
@@ -31,8 +31,10 @@
   - Cuota R2 compartida con reserva atómica (`src/lib/r2-quota.ts`): **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`** (9.5 GB totales); **máx. 3 MB por archivo** y enlaces `https:` para videos.
   - Roles por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`) sin modificar `enum Rol` global; solo `Directiva OP-A` edita proyectos/etapas, asigna tareas y aprueba entregables; `LIDER`/`COLIDER` cargan evidencias; `EQUIPO_TRABAJO` puede descargar archivos de sus proyectos activos.
   - Progreso oficial solo por etapas aprobadas (`0%` si `totalEtapas === 0`); `FINALIZADO` con etapas pendientes permitido para `ADMIN` solo con justificación textual.
-- **Pulido UI/UX (2026-12-24):** `Sidebar.tsx` (`Cerrar sesión` en una línea, `proyectos` encima de `tareas`), CRM (`Periodo Lectivo` → `Estado`, visual `Desvinculado`, panel `GestionBecario` fijo centrado y feedback corregido), badges semánticos en `Disciplina` y `Tareas`, y mejoras responsivas/WCAG en `Horario`.
-- **Diferido a v2 / resto de Fase 3:** notificaciones/cron de proyectos (`P2.9`), pesos configurables, carpetas/versionado binario, `ProyectoHistorial` genérico, vista diaria de calendario, PDF en servidor, lector automático de notas académicas, alcance por `periodoId` y retiro de la tabla `AsignacionStaff`.
+- **Refactorización y Hardening 2026-12-26 (`R1/R2` + `H1/H2` — implementados en local):**
+  - *Backend (`ACTOR 1`):* `src/lib/fechas.ts`, `src/lib/api-guards.ts`, `sanitizarNombreArchivo` + fix OOXML en `r2.ts`, `attachment` en `excusas/soporte`, `sesionAdmin()` en Proyectos, bypass de caché en Vercel (`estado-usuario.ts`), hardening de Disciplina (`verificarMagicBytes`, exclusión mutua, locks de actas, `updateMany`), Staff (diff incremental preservando evaluaciones, pertenencia de `jornadaId`, protección de borrado de `APROBADA`), Dependencias (`_count.solicitudesStaff`, `.max(MAX_FILAS)`), CRM (`P2003` + R2 tras `COMMIT`, bloqueo cambio `documento` con `Student`), QR (`CANCELADA`) y Horario (topes CSV/PDF, `%PDF-`, *chunking*, match por `ID_Estudiante`, borrado por periodo).
+  - *Frontend/UX (`ACTOR 2`):* `EstadoMensaje.tsx` en 8 formularios, `<dialog>` en `GestionBecario` y `PanelDisciplinaAdmin`, `ModalDetalleEvento.tsx`, `horario.css` (`.sr-only`, `:focus-visible + label`, `td.est-promo`), tokens CUC en `@theme inline`, Sidebar agrupado en 3 secciones + `Métricas`, `timeZone: 'America/Bogota'` en `tareas/page.tsx`, a11y básica, copy limpio, SVGs de `public/` y `staff/MisSolicitudesStaff.tsx` eliminados, y `@types/three` en `devDependencies`.
+- **Diferido a v2 / resto de Fase 3:** notificaciones/cron de proyectos (`P2.9`), pesos configurables, carpetas/versionado binario, `ProyectoHistorial` genérico, vista diaria de calendario, PDF en servidor, lector automático de notas académicas, alcance por `periodoId`, retiro de la tabla `AsignacionStaff`, store compartido para `limite-intentos.ts` (si escala fuera de un contenedor EC2) y repo hermano móvil (aún inexistente).
 
 ---
 
@@ -47,8 +49,6 @@
 
 ## 4. Próximo paso
 
-1. **Ejecutar el bloque de Refactorización y Limpieza en paralelo sin solapamiento** según [docs/ROADMAP.md](docs/ROADMAP.md) (gate obligatorio: `prisma validate`, `tsc --noEmit`, `lint`, `build`, `npm test`):
-   - **ACTOR 1:** `R1.1` (`src/lib/fechas.ts` puro sin `zod`), `R1.2` (`sanitizarNombreArchivo` en `src/lib/r2.ts`), `R1.3` (`src/lib/api-guards.ts` en los 5 endpoints).
-   - **ACTOR 2:** `R2.1` (eliminar 5 SVGs boilerplate en `public/`), `R2.2` (mover `MisSolicitudesStaff.tsx` a `apoyos-staff/`), `R2.3` (desacoplar fechas en UI + extraer `ModalDetalleEvento.tsx`).
-2. Revisar y commitear en inglés el working tree actual (Proyectos MVP + v1.1, Pusher privado, refactorización, métricas/`README.md`, 2 migraciones ya aplicadas en Neon y pruebas en verde).
-3. Resto de **Fase 3 (opcional según prioridad):** `P1.6` (alcance por periodo), `P1.7` (retiro de tabla `AsignacionStaff`), `P2.6` (lector automático de notas) y extras v2 de `P2.8`.
+1. **Ejecutar el gate de verificación en terminal** (`C:\Users\sebas\Downloads\crm-op\bektrack`): `npx prisma validate && npx tsc --noEmit && npm run lint && npm run build && npm test`.
+2. Revisar y commitear en inglés el working tree actual (sin tocar repo hermano móvil, aún inexistente).
+3. Resto de **Fase 3 (opcional según prioridad):** `P1.6` (alcance por periodo), `P1.7` (retiro de tabla `AsignacionStaff`), `P2.6` (lector automático de notas) y extras v2 de `P2.9`.

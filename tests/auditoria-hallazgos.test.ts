@@ -9,9 +9,10 @@ const mocks = vi.hoisted(() => {
     periodoAcademico: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
     evento: { create: vi.fn() },
     solicitudStaff: { create: vi.fn(), findUnique: vi.fn() },
+    solicitudStaffJornada: { findFirst: vi.fn() },
     solicitudStaffBecario: { updateMany: vi.fn() },
     registroHoras: { aggregate: vi.fn() },
-    excusa: { findUnique: vi.fn(), update: vi.fn() },
+    excusa: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     llamadoAtencion: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
     actaCompromiso: { findUnique: vi.fn(), create: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
     seguimiento: { create: vi.fn() },
@@ -105,12 +106,15 @@ describe('Disciplina y permisos', () => {
     mocks.db.solicitudStaff.findUnique.mockResolvedValue({
       id: 's1', estado: 'APROBADA', dependencia: { usuarioId: 'u1', esInstitucional: true },
     });
+    mocks.db.solicitudStaffJornada.findFirst.mockResolvedValue({ id: 'j1' });
     expect((await guardarEvaluacionesJornada(entrada)).ok).toBe(true);
   });
   it('rechazar una excusa no anula llamados ni actas', async () => {
     mocks.db.excusa.findUnique.mockResolvedValue({ id: 'ex1', becarioId: 'b1', periodoId: 'p1', eventoId: 'e1' });
+    mocks.db.excusa.updateMany.mockResolvedValue({ count: 1 });
     expect((await revisarExcusa('ex1', 'RECHAZADA', 'Sin soporte suficiente')).ok).toBe(true);
-    expect(mocks.db.excusa.update).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.db.excusa.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'ex1', estado: 'PENDIENTE' },
       data: expect.objectContaining({ estado: 'RECHAZADA' }),
     }));
     expect(mocks.db.llamadoAtencion.updateMany).not.toHaveBeenCalled();
@@ -128,14 +132,22 @@ describe('Disciplina y permisos', () => {
   });
   it('levanta un llamado y anula actas que ya no corresponden', async () => {
     mocks.db.llamadoAtencion.findUnique.mockResolvedValue({ id: 'l1', becarioId: 'b1', periodoId: 'p1' });
+    mocks.db.llamadoAtencion.updateMany.mockResolvedValue({ count: 1 });
     mocks.db.llamadoAtencion.count.mockResolvedValue(2);
     expect((await levantarLlamado('l1', 'Corrección de registro')).ok).toBe(true);
-    expect(mocks.db.llamadoAtencion.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ estado: 'ANULADO', anuladoPorId: 'admin' }) }));
+    expect(mocks.db.llamadoAtencion.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'l1', estado: 'VIGENTE' },
+      data: expect.objectContaining({ estado: 'ANULADO', anuladoPorId: 'admin' }),
+    }));
     expect(mocks.db.actaCompromiso.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ estado: 'ANULADA' }) }));
   });
-  it('marca acta firmada', async () => {
-    await marcarActaFirmada('a1', 'Firmada en sede');
-    expect(mocks.db.actaCompromiso.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { estado: 'FIRMADA', observaciones: 'Firmada en sede' } });
+  it('marca acta firmada solo desde PENDIENTE', async () => {
+    mocks.db.actaCompromiso.updateMany.mockResolvedValue({ count: 1 });
+    expect((await marcarActaFirmada('a1', 'Firmada en sede')).ok).toBe(true);
+    expect(mocks.db.actaCompromiso.updateMany).toHaveBeenCalledWith({
+      where: { id: 'a1', estado: 'PENDIENTE' },
+      data: { estado: 'FIRMADA', observaciones: 'Firmada en sede' },
+    });
   });
 });
 

@@ -17,7 +17,7 @@ export default function Landing() {
           variant="white"
           className="h-11"
           showCobranding
-          cobrandingSubtitle="PROGRAMA DE BECAS · SAAS"
+          cobrandingSubtitle="OPCIÓN ATLÁNTICO · CUC"
         />
         <Link
           href="/login"
@@ -40,8 +40,8 @@ export default function Landing() {
         </h1>
 
         <p className="max-w-2xl text-center text-lg md:text-xl text-white/90 leading-relaxed">
-          Gestión de becarios: CRM de seguimiento, horas sociales, dependencias,
-          staff de eventos y tareas en semáforo en un solo lugar.
+          Seguimiento integral de becarios: directorio académico, horas sociales,
+          apoyos Staff, proyectos y control de asistencia en un solo lugar.
         </p>
 
         <div className="mt-2">
@@ -56,25 +56,25 @@ export default function Landing() {
 
         {/* Tarjetas informativas de módulos */}
         <div className="mt-12 grid w-full gap-4 text-left sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-xl bg-white/10 p-5 backdrop-blur-sm border border-white/15 hover:bg-white/14 hover:border-white/25 hover:-translate-y-0.5 transition-all duration-200">
-            <Users className="h-6 w-6 text-[#FCD116] mb-2" />
-            <h2 className="text-base font-bold">CRM de Becarios (Admin)</h2>
-            <p className="mt-1 text-xs text-white/80">
-              Ficha académica estilo Atomic CRM, buscador por documento/nombre e historial de seguimientos.
+          <div className="rounded-xl bg-white/10 p-5 backdrop-blur-sm border border-white/15 hover:bg-white/14 hover:border-white/25 hover:-translate-y-0.5 transition-[background-color,border-color,transform] duration-200">
+            <Users className="h-6 w-6 text-[#FCD116] mb-2" aria-hidden="true" />
+            <h2 className="text-base font-bold">Directorio y CRM de becarios</h2>
+            <p className="mt-1 text-xs text-white/85">
+              Ficha académica de cada becario, búsqueda por documento o nombre e historial de seguimientos.
             </p>
           </div>
-          <div className="rounded-xl bg-white/10 p-5 backdrop-blur-sm border border-white/15 hover:bg-white/14 hover:border-white/25 hover:-translate-y-0.5 transition-all duration-200">
-            <Clock className="h-6 w-6 text-[#FCD116] mb-2" />
-            <h2 className="text-base font-bold">Conteo y Registro de Horas</h2>
-            <p className="mt-1 text-xs text-white/80">
-              Las dependencias registran horas por documento; el Admin las aprueba y el Becario consulta su progreso.
+          <div className="rounded-xl bg-white/10 p-5 backdrop-blur-sm border border-white/15 hover:bg-white/14 hover:border-white/25 hover:-translate-y-0.5 transition-[background-color,border-color,transform] duration-200">
+            <Clock className="h-6 w-6 text-[#FCD116] mb-2" aria-hidden="true" />
+            <h2 className="text-base font-bold">Conteo y registro de horas</h2>
+            <p className="mt-1 text-xs text-white/85">
+              Las dependencias registran horas sociales directamente y cada becario consulta su progreso en tiempo real.
             </p>
           </div>
-          <div className="rounded-xl bg-white/10 p-5 backdrop-blur-sm border border-white/15 hover:bg-white/14 hover:border-white/25 hover:-translate-y-0.5 transition-all duration-200">
-            <CalendarCheck2 className="h-6 w-6 text-[#FCD116] mb-2" />
-            <h2 className="text-base font-bold">Staff, Dependencias y Semáforo</h2>
-            <p className="mt-1 text-xs text-white/80">
-              Control de cupos en eventos institucionales CUC, dependencias activas y tareas con semáforo automático.
+          <div className="rounded-xl bg-white/10 p-5 backdrop-blur-sm border border-white/15 hover:bg-white/14 hover:border-white/25 hover:-translate-y-0.5 transition-[background-color,border-color,transform] duration-200">
+            <CalendarCheck2 className="h-6 w-6 text-[#FCD116] mb-2" aria-hidden="true" />
+            <h2 className="text-base font-bold">Staff, proyectos y asistencia</h2>
+            <p className="mt-1 text-xs text-white/85">
+              Control de cupos en jornadas institucionales CUC, seguimiento por etapas y asistencia firmada por QR.
             </p>
           </div>
         </div>

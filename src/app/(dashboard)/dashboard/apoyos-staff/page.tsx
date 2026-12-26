@@ -1,7 +1,7 @@
 import { CalendarCheck2 } from 'lucide-react';
 import { requireModule } from '@/lib/guards';
 import { solicitudesAsignadasBecario } from '@/modules/solicitudes-staff/becario';
-import { MisSolicitudesStaff } from '@/app/(dashboard)/dashboard/staff/MisSolicitudesStaff';
+import { MisSolicitudesStaff } from './MisSolicitudesStaff';
 
 export const dynamic = 'force-dynamic';
 

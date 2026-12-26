@@ -114,6 +114,8 @@ describe('Bloque B', () => {
     form.set('soporte', new File(['x'], 'archivo.html', { type: 'text/html' }));
     expect(await radicarExcusa(undefined, form)).toContain('Formato no permitido');
     form.set('soporte', new File(['x'], 'archivo.pdf', { type: 'application/pdf' }));
+    expect(await radicarExcusa(undefined, form)).toContain('no coincide');
+    form.set('soporte', new File(['%PDF-1.4\n'], 'archivo.pdf', { type: 'application/pdf' }));
     mocks.db.excusa.aggregate.mockResolvedValue({ _sum: { soporteTamano: MAX_BYTES_BUCKET } });
     expect(await radicarExcusa(undefined, form)).toContain('límite de almacenamiento');
   });
@@ -163,7 +165,7 @@ describe('Bloque B', () => {
   it('anula llamados y actas al aprobar una excusa retroactiva', async () => {
     mocks.db.excusa.findUnique.mockResolvedValue({ id: 'ex1', becarioId: 'b1', periodoId: 'p1', eventoId: 'e1' });
     const tx = {
-      excusa: { update: vi.fn() },
+      excusa: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       llamadoAtencion: { updateMany: vi.fn(), count: vi.fn().mockResolvedValue(2) },
       actaCompromiso: { updateMany: vi.fn() },
     };

@@ -58,7 +58,13 @@ export async function listarProyectos(rol: 'ADMIN' | 'BECARIO', usuarioId: strin
     orderBy: [{ archivado: 'asc' }, { creadoEn: 'desc' }],
     include: {
       periodo: { select: { codigo: true } },
-      _count: { select: { miembros: true, etapas: true, archivos: true } },
+      _count: {
+        select: {
+          miembros: { where: { activo: true } },
+          etapas: true,
+          archivos: true,
+        },
+      },
       etapas: { select: { estado: true } },
     },
   });

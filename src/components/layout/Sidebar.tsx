@@ -44,6 +44,21 @@ const ICONOS_MODULO: Record<Modulo, React.ReactNode> = {
   tareas: <ListTodo className="h-4 w-4" />,
 };
 
+const GRUPOS_ADMIN: { titulo: string; modulos: Modulo[] }[] = [
+  {
+    titulo: 'Seguimiento',
+    modulos: ['dashboardMetricas', 'crm', 'conteoHoras', 'proyectos', 'tareas'],
+  },
+  {
+    titulo: 'Operación',
+    modulos: ['horario', 'eventos', 'solicitudesStaff', 'registroHoras'],
+  },
+  {
+    titulo: 'Administración',
+    modulos: ['dependencias', 'disciplina', 'periodos'],
+  },
+];
+
 export function Sidebar({
   rol,
   nombre,
@@ -57,15 +72,15 @@ export function Sidebar({
 
   return (
     <SidebarShell>
-      <div className="h-full overflow-y-auto scrollbar-sidebar bg-[#A3161A] text-white flex flex-col justify-between shadow-xl border-r border-[#7A1013]">
+      <div className="sidebar-dark h-full overflow-y-auto scrollbar-sidebar bg-[#A3161A] text-white flex flex-col justify-between shadow-xl border-r border-[#7A1013]">
         <div>
           {/* Bloque de marca oficial CUC: Imagotipo blanco sobre fondo Auburn (#A3161A) */}
           <div className="p-5 border-b border-white/15">
             <Link href="/dashboard" className="block">
               <CucLogo variant="white" className="h-10" />
               <div className="mt-3 flex items-center justify-between">
-                <span className="text-xs font-bold tracking-widest uppercase text-[#FCD116]">
-                  BECATRACK · SAAS
+                <span className="text-xs font-semibold tracking-wider text-[#FCD116]">
+                  BECATRACK · CUC
                 </span>
                 <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                   {ETIQUETA_ROL[rol]}
@@ -76,21 +91,41 @@ export function Sidebar({
 
           {/* Menú filtrado por rol desde src/lib/permissions.ts */}
           <div className="p-4">
-            <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/70">
-              Menú de navegación ({ETIQUETA_ROL[rol]})
-            </p>
-            <nav className="space-y-1">
+            <nav aria-label="Navegación principal" className="space-y-1">
               <NavLink href="/dashboard" exacto>
-                <LayoutDashboard className="h-4 w-4" />
+                <LayoutDashboard className="h-4 w-4 shrink-0" />
                 <span>Inicio</span>
               </NavLink>
 
-              {modulos.map((m) => (
-                <NavLink key={m} href={MODULOS[m].ruta}>
-                  {ICONOS_MODULO[m]}
-                  <span>{nombreModulo(m, rol)}</span>
-                </NavLink>
-              ))}
+              {rol === 'ADMIN' ? (
+                GRUPOS_ADMIN.map((grupo) => (
+                  <div key={grupo.titulo} className="pt-4">
+                    <p className="px-3 mb-1.5 text-[11px] font-semibold text-white/75">
+                      {grupo.titulo}
+                    </p>
+                    <div className="space-y-0.5">
+                      {grupo.modulos.map((m) => (
+                        <NavLink key={m} href={MODULOS[m].ruta}>
+                          {ICONOS_MODULO[m]}
+                          <span>{nombreModulo(m, rol)}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="pt-3 space-y-0.5">
+                  <p className="px-3 mb-1.5 text-[11px] font-semibold text-white/75">
+                    Módulos
+                  </p>
+                  {modulos.map((m) => (
+                    <NavLink key={m} href={MODULOS[m].ruta}>
+                      {ICONOS_MODULO[m]}
+                      <span>{nombreModulo(m, rol)}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              )}
             </nav>
           </div>
         </div>
