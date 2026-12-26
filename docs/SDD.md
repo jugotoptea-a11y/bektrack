@@ -29,7 +29,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 5. **Convocatoria de reuniones (lista congelada):** al crear o editar un `Evento`, `Directiva OP-A` selecciona la audiencia por criterio (general, promoción, carrera, municipio o selección manual) y el sistema persiste la **lista congelada** de becarios convocados en tabla intermedia (`EventoConvocado`). Cambios posteriores en el perfil de un becario no alteran retroactivamente reuniones pasadas.
 6. **Permisos y tope de Servicio Social:** `BECARIO` **no** carga horas (`PERMISOS.BECARIO` se mantiene sin `registroHoras`). Solo cargan `DEPENDENCIA` y `ADMIN` (`Directiva OP-A` para sus becarios asignados). Tope técnico por registro: **500** horas.
 7. **Fuera de alcance en Bloque A:**
-   - **Módulo de Proyectos:** diseño cerrado en §4.5; pendiente implementación (Fase 3).
+   - **Módulo de Proyectos:** implementado en Fase 3 (ver §4.5, pendiente de commit).
    - **Lector automático de documentos de notas** (PDF/imagen/OCR para cortes académicos).
 
 ---
@@ -50,8 +50,9 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 - **Feed unificado `ItemCalendario`:**
   - `tipo: 'EVENTO' | 'STAFF'`, `id`, `titulo`, `fechaIso`, `horaInicio`, `horaFin`, `estado`, `lugar?`, `dependencia?: { nombre, responsable?, email? }`.
   - **`Directiva OP-A`:** ve todos los `Evento` + todas las jornadas de `SolicitudStaff` con `estado === 'APROBADA'`.
-  - **`Becario`:** solo lectura de los `Evento` donde está en `EventoConvocado` (las reuniones `CANCELADA` permanecen visibles tachadas con insignia `Cancelada`) + sus jornadas `SolicitudStaffBecario` aprobadas mostrando la **Dependencia**. *(Extensión v1.1 para `DEPENDENCIA` y `PROYECTO` en §4.5; actualmente `DEPENDENCIA` no accede a `/dashboard/eventos`.)*
-  - **Pendiente menor de alineación:** `src/app/(dashboard)/dashboard/disciplina/page.tsx` debe añadir `criterioConvocatoria: null` al fallback legacy de `Evento` para coincidir con §3.1 (`queries.ts`).
+  - **`Becario`:** solo lectura de los `Evento` donde está en `EventoConvocado` (las reuniones `CANCELADA` permanecen visibles tachadas con insignia `Cancelada`), sus jornadas `SolicitudStaffBecario` aprobadas mostrando la **Dependencia** y sus proyectos activos (`PROYECTO`).
+  - **`Dependencia`:** rama exhaustiva en `src/app/(dashboard)/dashboard/eventos/page.tsx` que muestra en solo lectura únicamente sus jornadas `SolicitudStaff` aprobadas y activas (*Calendario de Staff*, sin `FormEvento`, reuniones ni proyectos).
+  - **Fallback legacy en `disciplina/page.tsx`:** ya incluye `criterioConvocatoria: null` para coincidir con `queries.ts`.
 - **Zona horaria:** agrupar días/semanas/meses y navegar usando `America/Bogota` (UTC-5).
 
 ### 3.2. Servicio Social (`RegistroHoras`)
@@ -97,7 +98,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
   - `ActaCompromiso`: `becarioId`, `periodoId`, `numeroCiclo @default(1)`, `estado`, `observaciones?`, `motivoAnulacion?`, `anuladaEn?`, `creadoEn`, `actualizadoEn` con `@@unique([becarioId, periodoId, numeroCiclo])`.
 - **Almacenamiento privado Cloudflare R2 Free (10 GB):**
   - Cliente liviano `src/lib/r2.ts` con AWS Signature V4 (`node:crypto` + `fetch`, sin SDK pesado).
-  - Validación previa en servidor: MIME allowlist (`application/pdf`, `image/jpeg`, `image/png`, `image/webp`), máximo `3 MB` por archivo. *(Comportamiento actual Bloque B: `SUM(Excusa.soporteTamano) + size <= 9.5 GB`; en Fase 3 `P1.2` se migra a `src/lib/r2-quota.ts` con reserva atómica de **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`**, ver §4.5.)* Limpieza en R2 si falla la inserción SQL.
+  - Validación previa en servidor: MIME allowlist (`application/pdf`, `image/jpeg`, `image/png`, `image/webp`), máximo `3 MB` por archivo, con reserva atómica en `src/lib/r2-quota.ts` (**2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`**, 9.5 GB totales; ver §4.5). Limpieza en R2 si falla la inserción SQL.
   - Descarga privada por `GET /api/excusas/[id]/soporte` (solo `ADMIN` o `BECARIO` dueño, con `X-Content-Type-Options: nosniff`).
 - **Flujo transaccional y permisos:**
   - Al cerrar asistencia de un `Evento` (`/dashboard/eventos/[id]`), `cerrarAsistenciaYEmitirLlamados` emite `LlamadoAtencion` para convocados ausentes sin excusa aprobada; al llegar a múltiplos de 3 llamados vigentes en el mismo `periodoId`, se crea/activa `ActaCompromiso` dentro de la misma transacción. Para Staff, Directiva confirma las ausencias desde el detalle de la jornada finalizada. Se excluyen excusas aprobadas.
@@ -136,11 +137,15 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
   - `ProyectoArchivo`: `proyectoId`, `etapaId String?`, `nombre`, `mime String?`, `tamano Int?`, `storageKey String?`, `urlExterna String?`, `subidoPorId`, `creadoEn`. Subida privada a R2 (**máx. 3 MB**) o `urlExterna` validada con `new URL()` (`https:` únicamente, sin credenciales/IPs privadas, `rel="noopener noreferrer nofollow"`, sin auto-fetch). Limpieza con `eliminarObjetoR2()` si falla el `insert` en SQL.
   - `ProyectoTarea` *(tanda v1.1)*: tabla independiente de `Tarea` (`/dashboard/tareas`). `proyectoId`, `etapaId String?`, `asignadoAId String` (`Becario`), `titulo`, `descripcion String?`, `fechaLimite DateTime`, `estado EstadoTarea` (`PENDIENTE | EN_PROGRESO | COMPLETADA`). **`VENCIDA` se calcula dinámicamente** (`fechaLimite < hoy_bogota && estado !== 'COMPLETADA'`).
 - **Cuota R2 compartida y seguridad de archivos (`src/lib/r2-quota.ts` + `src/lib/r2.ts`):**
-  - Mantener `src/lib/r2.ts` libre de imports de Prisma; crear `src/lib/r2-quota.ts` usando **`pg_advisory_xact_lock`** (sin tabla extra en `P1.1`) y partición lógica: **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`** (9.5 GB totales). Migrar `radicarExcusa` (`src/modules/disciplina/actions.ts`) a este helper.
-  - Añadir `MIMES_PERMITIDOS_PROYECTO` (PDF, `jpeg`/`png`/`webp`, y OOXML estricto `.docx/.xlsx/.pptx`; rechazar HTML/SVG y macros `.docm/.xlsm/.pptm`), verificando *magic bytes* y `byteLength <= 3 * 1024 * 1024`. No ensanchar `MIMES_PERMITIDOS_SOPORTE`.
-  - Registrar errores (`key` + HTTP status) en `eliminarObjetoR2()` (`src/lib/r2.ts:168`) para evitar fugas silenciosas.
+  - `src/lib/r2.ts` permanece libre de imports de Prisma; `src/lib/r2-quota.ts` usa **`pg_advisory_xact_lock`** y partición lógica: **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`** (9.5 GB totales). `radicarExcusa` (`src/modules/disciplina/actions.ts`) ya está migrada a este helper.
+  - `MIMES_PERMITIDOS_PROYECTO` permite PDF, `jpeg`/`png`/`webp` y OOXML estricto `.docx/.xlsx/.pptx` (rechaza HTML/SVG y macros `.docm/.xlsm/.pptm`), verificando *magic bytes* y `byteLength <= 3 * 1024 * 1024`. No se ensancha `MIMES_PERMITIDOS_SOPORTE`.
+  - `eliminarObjetoR2()` (`src/lib/r2.ts`) registra errores (`key` + HTTP status) para evitar fugas silenciosas.
+- **UI, etiquetas y reordenamiento de Proyectos:**
+  - `src/lib/proyectos-etiquetas.ts` centraliza etiquetas legibles en español y clases semánticas para `EstadoProyecto`, `RolProyecto`, `EstadoEtapa` y `EstadoTarea` (reutilizadas también en `/dashboard/tareas`).
+  - `reordenarEtapa(etapaId, 'ARRIBA' | 'ABAJO')` en `src/modules/proyectos/actions.ts` permite a `ADMIN` ajustar el orden de etapas desde la pestaña `Etapas y evidencias`.
+  - `ControlesProyecto.tsx` implementa **4 pestañas** en `/dashboard/proyectos/[id]`: `Resumen y equipo`, `Etapas y evidencias`, `Tareas` y **`Gestión`** (solo `ADMIN`: estado, edición y archivado).
 - **Autorización y rutas (defensa en profundidad):**
-  - Añadir `'proyectos'` a `MODULOS` y `PERMISOS` (`ADMIN` y `BECARIO`; nunca `DEPENDENCIA`) en `src/lib/permissions.ts`, su icono en `ICONOS_MODULO` (`src/components/layout/Sidebar.tsx`), y sus entradas en `DESCRIPCIONES_MODULO` / `ICONOS_TARJETA` (`src/app/(dashboard)/dashboard/page.tsx`, ambos `Record<Modulo, ...>` exhaustivos).
+  - `'proyectos'` está registrado en `MODULOS` y `PERMISOS` (`ADMIN` y `BECARIO`; nunca `DEPENDENCIA`) en `src/lib/permissions.ts`, ubicado **encima** de `'tareas'`, con su icono en `ICONOS_MODULO` (`src/components/layout/Sidebar.tsx`) y entradas en `DESCRIPCIONES_MODULO` / `ICONOS_TARJETA` (`src/app/(dashboard)/dashboard/page.tsx`).
   - Endurecer `moduloDeRuta()` en `src/lib/permissions.ts` usando límite de segmento (`pathname === m.ruta || pathname.startsWith(m.ruta + '/')`).
   - Helper único `requireProjectRole(userId, proyectoId, allowedRoles)`: resuelve `proyectoId` desde BD, permite acceso total a `ADMIN`, rechaza siempre a `DEPENDENCIA` (`403`) y exige `ProyectoMiembro.activo = true` y proyecto no archivado para `BECARIO`. `LIDER` y `COLIDER` comparten permisos de carga y envío a revisión; `EQUIPO_TRABAJO` solo consulta/descarga y actualiza `estado` en sus `ProyectoTarea` asignadas (`asignadoAId === becario.id`).
   - Rutas API no cubiertas por `src/middleware.ts` (`/api/proyectos/archivos/[id]`, `/api/proyectos/exportar`, `/api/excusas/[id]/soporte`, `/dashboard/eventos/[id]/exportar`): deben autenticar con `auth()`, **revalidar estado activo con `obtenerEstadoUsuario(userId)`** (evita ventana de 8 h de JWT / 60 s de cache), validar pertenencia (sin confiar en `?proyectoId=`/`?becarioId=` sin validar), enviar `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`, sanitizar `filename` en `Content-Disposition` y sanitizar celdas `exceljs` contra *formula injection* (`=`, `+`, `-`, `@`, `\t`, `\r`). En `/api/proyectos/archivos/[id]`, rechazar registros que solo tengan `urlExterna`.
@@ -159,7 +164,12 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 - **RBAC backend:** mantener rechazo en Server Actions (`{ ok: false }` / error) cuando `ADMIN` intenta editar la valoración de Staff o Servicio Social de una dependencia no institucional (`!esInstitucional`), permitiendo solo lectura, y validar ámbito en `DEPENDENCIA`.
 - **Pusher Sandbox:** priorizar canales privados (`private-*`) y emisión agrupada en operaciones por lote.
 - **Migraciones:** actualizar `CURRENT_SCHEMA_VERSION` en `src/lib/db.ts` junto con cada migración de Prisma.
-- **Sistema visual y micro-interacciones (`87916c9`):** `src/app/globals.css` define estilos de barras de desplazamiento suaves (`::-webkit-scrollbar*`, `scrollbar-width: thin`), utilidades `.scrollbar-sidebar` y `.scrollbar-subtle`, `scroll-behavior: smooth` (respetando `prefers-reduced-motion`), `scrollbar-gutter: stable`, `::selection` y `:focus-visible` institucionales. `Sidebar.tsx`, `SidebarShell.tsx`, `BarraProgreso.tsx`, `src/app/page.tsx`, `src/app/login/page.tsx` y `src/app/(dashboard)/dashboard/page.tsx` incorporan micro-interacciones (`active:scale`, hover lift, `tabular-nums`, `backdrop-blur-[2px]` en drawer móvil y anillos de foco).
+- **Sistema visual, micro-interacciones (`87916c9`) y pulido UI/UX (2026-12-24):**
+  - `src/app/globals.css` define estilos de barras de desplazamiento suaves (`::-webkit-scrollbar*`, `scrollbar-width: thin`), utilidades `.scrollbar-sidebar` y `.scrollbar-subtle`, `scroll-behavior: smooth` (respetando `prefers-reduced-motion`), `scrollbar-gutter: stable`, `::selection` y `:focus-visible` institucionales.
+  - `Sidebar.tsx` mantiene `Cerrar sesión` en una sola línea (`whitespace-nowrap`, rol en `title`) y ubica `proyectos` encima de `tareas`.
+  - CRM (`TablaCrmBecarios.tsx`, `CeldaAjustableCrm.tsx`, `GestionBecario.tsx`): columna `Estado` (antes `Periodo Lectivo`) con estilo `Desvinculado` y bloqueo de selector cuando `!b.activo`; panel de gestión fijo centrado y colores de feedback corregidos.
+  - `disciplina/page.tsx` y `tareas/page.tsx`: etiquetas en español y badges semánticos compartidos (`proyectos-etiquetas.ts`).
+  - `Horario` (`HorarioWorkspace.tsx`, `AvailableStudentsTable.tsx`, `horario.css`): contraste WCAG en pestañas de Gestión, jerarquía de botones y reglas responsivas (`@media (max-width: 640px)`, `overflow-x-auto`).
 - **Refactorización y limpieza técnica (diseño cerrado, pendiente implementación — sin cambios de esquema ni UI):**
   - `src/lib/fechas.ts` (nuevo, 100% puro sin `zod` para uso seguro en cliente y servidor): centraliza `fechaYmdBogota`, `hoyBogotaYmd`, `parseFechaBogota` (con validación de rollover `2026-02-31` → `NaN` y fallback `new Date(v)` para cadenas no-YMD) y `finDeHoyBogota`.
   - `src/lib/r2.ts`: añade `sanitizarNombreArchivo(nombre, maxLen = 200)` (remueve caracteres inseguros y `["\r\n]`), reutilizado en `disciplina/actions.ts`, `proyectos/actions.ts`, `excusas/[id]/soporte` y `proyectos/archivos/[id]`.

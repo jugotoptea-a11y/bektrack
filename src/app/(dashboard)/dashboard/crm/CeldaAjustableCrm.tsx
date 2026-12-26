@@ -105,6 +105,35 @@ export function SelectorPeriodoLectivo({
     setEstado(estadoInicial);
   }, [estadoInicial]);
 
+  useEffect(() => {
+    if (desvinculado || !abierto) return;
+    function alClickFuera(e: MouseEvent) {
+      const t = e.target as Node;
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(t) &&
+        btnRef.current &&
+        !btnRef.current.contains(t)
+      ) {
+        setAbierto(false);
+      }
+    }
+    function alTecla(e: KeyboardEvent) {
+      if (e.key === 'Escape') setAbierto(false);
+    }
+    function alScroll() {
+      setAbierto(false);
+    }
+    document.addEventListener('mousedown', alClickFuera);
+    document.addEventListener('keydown', alTecla);
+    window.addEventListener('scroll', alScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', alClickFuera);
+      document.removeEventListener('keydown', alTecla);
+      window.removeEventListener('scroll', alScroll, true);
+    };
+  }, [abierto, desvinculado]);
+
   if (desvinculado) {
     return (
       <span
@@ -135,35 +164,6 @@ export function SelectorPeriodoLectivo({
     }
     setAbierto(true);
   }
-
-  useEffect(() => {
-    if (!abierto) return;
-    function alClickFuera(e: MouseEvent) {
-      const t = e.target as Node;
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(t) &&
-        btnRef.current &&
-        !btnRef.current.contains(t)
-      ) {
-        setAbierto(false);
-      }
-    }
-    function alTecla(e: KeyboardEvent) {
-      if (e.key === 'Escape') setAbierto(false);
-    }
-    function alScroll() {
-      setAbierto(false);
-    }
-    document.addEventListener('mousedown', alClickFuera);
-    document.addEventListener('keydown', alTecla);
-    window.addEventListener('scroll', alScroll, true);
-    return () => {
-      document.removeEventListener('mousedown', alClickFuera);
-      document.removeEventListener('keydown', alTecla);
-      window.removeEventListener('scroll', alScroll, true);
-    };
-  }, [abierto]);
 
   function alCambiar(nuevo: string) {
     const anterior = estado;

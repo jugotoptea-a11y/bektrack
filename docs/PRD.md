@@ -22,7 +22,7 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 | Dashboard `/dashboard/metricas` | ✓ | — | — | Métricas globales |
 | CRM `/dashboard/crm` + `[id]` | ✓ | — | — | Directorio, ficha y promedios |
 | Horario `/dashboard/horario` | ✓ | — | — | Carga CSV/PDF y disponibilidad |
-| Eventos / Calendario `/dashboard/eventos` | ✓ (CRUD + QR + todo) | ✓ (solo lectura + Mi QR) | *(v1.1)* Solo Staff propio | `/staff` y `/asistencia` redirigen aquí; hoy `DEPENDENCIA` **no** tiene acceso |
+| Eventos / Calendario `/dashboard/eventos` | ✓ (CRUD + QR + todo) | ✓ (solo lectura + Mi QR) | Solo Staff propio | `/staff` y `/asistencia` redirigen aquí; rama exhaustiva por rol |
 | Eventos QR/Reporte `/dashboard/eventos/[id]*` | ✓ | — | — | Incluye `/escanear` y `/exportar`; solo `ADMIN` |
 | Apoyos Staff `/dashboard/apoyos-staff` | — | ✓ | — | Turnos asignados al becario |
 | Conteo de horas `/dashboard/conteo-horas` | ✓ (todos) | ✓ (solo las suyas) | — | Progreso de Servicio Social |
@@ -32,8 +32,8 @@ Para el diseño técnico ver [SDD.md](SDD.md). Para las fases de entrega ver [RO
 | Cierre jornada `/dashboard/solicitudes-staff/jornadas/[id]` | ✓ | — | — | Confirmar ausencias de Staff finalizado |
 | Excusas y Disciplina `/dashboard/disciplina` | ✓ (revisión/llamados/actas) | ✓ (radicar/ver propias) | — | Soportes privados R2 |
 | Periodos `/dashboard/periodos` | ✓ | — | — | Sin auto-creación ni auto-activación |
-| Tareas admin `/dashboard/tareas` | ✓ | — | — | Tablero semáforo interno de OP-A |
-| Proyectos `/dashboard/proyectos` + `[id]` *(Fase 3)* | ✓ (total) | ✓ (solo activos; ver §2.7) | — (`403`) | Sub-roles por proyecto |
+| Proyectos `/dashboard/proyectos` + `[id]` | ✓ (total) | ✓ (solo activos; ver §2.7) | — (`403`) | Sub-roles por proyecto; encima de Tareas |
+| Tareas pendientes `/dashboard/tareas` | ✓ | — | — | Tablero semáforo interno de OP-A |
 
 ### 2.0. Vista de Inicio (`/dashboard`)
 - **`ADMIN`:** 4 tarjetas KPI (*Becarios activos*, *Solicitudes Staff pendientes*, *Horas sociales acumuladas*, *Tareas pendientes*) + cuadrícula de módulos permitidos.
@@ -84,7 +84,7 @@ Un **solo calendario compartido** para los 3 roles, con filtros estrictos en ser
 ### 2.4. CRM de Becarios *(Bloque A)*
 - **Tabla estilo Excel existente:** autofiltros desplegables y ordenamiento por columna (`FiltroColumnaExcel.tsx`).
 - **Lenguaje unificado:** **Becario** es la entidad principal del dominio.
-- **Campos adicionales (`LIBRO_GENERAL.xlsx`):**
+- **Columna `Estado` y becarios desvinculados:** la columna `Periodo Lectivo` se renombra a **`Estado`** (`En curso`, `Cumplido`, `Pendiente`, `Exonerado`); cuando un becario está desactivado (`!b.activo`) se muestra diferenciado visualmente con insignia **`Desvinculado`** y selector bloqueado.
   - `municipio`: municipio de residencia en `Becario` como fuente principal de verdad (sincronizado hacia el módulo de Horario).
   - `nivelIngles`: nivel de inglés reportado/certificado.
   - **Promedios académicos por semestre y cortes:** registro estructurado de notas/promedios por periodo académico y corte (carga manual en Bloque A).
@@ -102,11 +102,11 @@ Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
 - Ante duplicados, `Directiva OP-A` decide **caso por caso** si omitir o actualizar cada fila antes de confirmar. *(La importación del archivo definitivo de ~70 dependencias se realizará posteriormente.)*
 - **Unicidad de correo (`Dependencia.email`):** dos dependencias no pueden compartir correo electrónico (normalizado en minúsculas) para evitar fallos silenciosos de autenticación. Si el correo pertenece a una dependencia inactiva, el sistema lo informa explícitamente. *(Implementado en `a96d4a9`.)*
 
-### 2.7. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Diseño cerrado)*
+### 2.7. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Implementado en local, pendiente commit)*
 Requerimientos funcionales y decisiones cerradas para la planificación, seguimiento y control documental de proyectos de Opción Atlántico (reutiliza `PeriodoAcademico`, `Becario`, `Usuario`, Cloudflare R2 y el calendario de `/dashboard/eventos`):
 - **Entrega por tandas:**
-  - **MVP:** CRUD + archivado lógico de `Proyecto`, equipo por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`), 4 etapas plantilla editables (*Planificación y reunión inicial*, *Cotizaciones y presupuesto*, *Ejecución y seguimiento*, *Entregable final y cierre*), carga de archivos (≤ 3 MB) o enlaces `https:`, revisión de Dirección, % oficial por etapas aprobadas, indicadores de salud separados, descarga privada autenticada y exportación Excel + vista imprimible. Ficha `/dashboard/proyectos/[id]` con **2 pestañas** (*Resumen y Equipo*, *Etapas y Evidencias*) y botón/enlace al calendario filtrado (`/dashboard/eventos?proyecto=<id>`).
-  - **v1.1:** integración de fechas de proyectos en el calendario único `/dashboard/eventos`, tabla separada `ProyectoTarea` (reutilizando `EstadoTarea` y calculando `VENCIDA` dinámicamente) y vista de carga de proyectos por becario.
+  - **MVP (implementado):** CRUD + archivado lógico de `Proyecto`, equipo por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`), 4 etapas plantilla editables y reordenables (`reordenarEtapa`), carga de archivos (≤ 3 MB) o enlaces `https:`, revisión de Dirección, % oficial por etapas aprobadas, indicadores de salud separados, descarga privada autenticada y exportación Excel + vista imprimible.
+  - **v1.1 (implementado):** integración de fechas de proyectos en el calendario único `/dashboard/eventos`, tabla separada `ProyectoTarea` (reutilizando `EstadoTarea` y calculando `VENCIDA` dinámicamente) y vista de carga de proyectos por becario. Ficha `/dashboard/proyectos/[id]` con **4 pestañas** (`Resumen y equipo`, `Etapas y evidencias`, `Tareas`, y **`Gestión`** solo para `ADMIN`).
   - **v2 (si el uso real lo exige):** notificaciones/cron, ponderación configurable por etapa, carpetas/versionado binario, log genérico `ProyectoHistorial`, vista diaria de calendario y PDF en servidor.
 - **Matriz de vistas y acciones dentro de Proyectos:**
 

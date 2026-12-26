@@ -6,9 +6,10 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
-### Working tree (posterior a `4586493`, pendiente de commit) — Proyectos MVP + v1.1, Pusher privado y plan de refactor
-- Implementados Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`), Pusher canales privados (`P2.7`), métricas ampliadas/`README.md` (`P2.8` parcial) y correcciones de auditoría de Proyectos (`vincularMiembro` historial real, `validarUrlExterna` IPv6, pre-chequeo de cuota en `subirEvidencia`, pertenencia en `crearProyectoTarea`).
-- Aplicadas en Neon las migraciones `20261224000400_proyectos_mvp` y `20261224000500_proyecto_tareas` (**11/11 migraciones al día**, **105/105 pruebas pasando**).
+### Working tree (posterior a `4586493`, pendiente de commit) — Proyectos MVP + v1.1, pulido UI/UX y Pusher privado
+- Implementados Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`), Pusher canales privados (`P2.7`), métricas ampliadas/`README.md` (`P2.8`), `src/lib/proyectos-etiquetas.ts`, `reordenarEtapa` (Subir/Bajar) y correcciones de auditoría de Proyectos (`vincularMiembro` historial real, `validarUrlExterna` IPv6, pre-chequeo de cuota en `subirEvidencia`, pertenencia en `crearProyectoTarea`).
+- Aplicadas en Neon las migraciones `20261224000400_proyectos_mvp` y `20261224000500_proyecto_tareas` (**11/11 migraciones al día**, **106/106 pruebas pasando**).
+- **Pulido UI/UX (2026-12-24):** 4.ª pestaña `Gestión` (solo `ADMIN`) en `/dashboard/proyectos/[id]`, `Sidebar.tsx` (`Cerrar sesión` en una línea con rol en `title`, `proyectos` encima de `tareas`), CRM (`Periodo Lectivo` → `Estado`, visual `Desvinculado` y selector bloqueado cuando `!b.activo`, `GestionBecario` panel fijo centrado y feedback corregido), etiquetas y badges semánticos en `Disciplina` y `Tareas`, y contraste WCAG + responsividad en `Horario`.
 - Integrado el plan de Refactorización y Limpieza (`R1.1–R1.3` / `R2.1–R2.3`, tras 2 iteraciones Goldfish) en `docs/SDD.md`, `docs/ROADMAP.md` y `CONTEXT.md`. Eliminado el borrador temporal `design_draft_refactor.md`.
 
 ### Documentación y BD (posterior a `a96d4a9`, pendiente de commit)

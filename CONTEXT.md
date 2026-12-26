@@ -1,8 +1,8 @@
 # CONTEXT.md — Bitácora Viva (BecaTrack)
 
-**Última actualización:** 2026-12-24  
-**Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, commit `a96d4a9`)  
-**Estado actual:** Fases 0, 1, 2, 2.5, cierre técnico, auditoría (`a96d4a9`) y **Fase 3 — Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`) + Pusher canales privados (`P2.7`)** están implementados en el working tree local (`CURRENT_SCHEMA_VERSION = 'v10-proyecto-tareas'`), verificados con `npx prisma validate`, `npx tsc --noEmit` y **105/105 pruebas pasando (14/14 archivos)**, y con las **11 migraciones aplicadas en Neon**. Pendiente commit de los cambios locales.
+**Última actualización:** 2026-12-26  
+**Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, commit `4586493` + working tree)  
+**Estado actual:** Fases 0, 1, 2, 2.5, cierre técnico, auditoría (`a96d4a9`), **Fase 3 — Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`)**, **pulido UI/UX (2026-12-24)** y **Pusher canales privados (`P2.7`)** están implementados en el working tree local (`CURRENT_SCHEMA_VERSION = 'v10-proyecto-tareas'`), verificados con `npx prisma validate`, `npx tsc --noEmit` y **106/106 pruebas pasando (14/14 archivos)**, y con las **11 migraciones aplicadas en Neon**. Pendiente commit de los cambios locales.
 
 ---
 
@@ -26,12 +26,13 @@
   - Periodos: eliminadas auto-creación `'2026-2'` y auto-activación silenciosa; añadido `obtenerPeriodoActivoOpcional()` para `obtenerPeriodosVisibles()` y `/dashboard/periodos`.
   - Solicitudes Staff: validada fecha calendario real `YYYY-MM-DD` y bloqueadas fechas pasadas en `America/Bogota` solo para `DEPENDENCIA` (`ADMIN` puede regularizar).
   - Smells y pruebas: `desactivar: boolean` en `alternarActiva`, eliminado `const total = horasRegistro;` en `horas/queries.ts`, comentario aclaratorio en `historialBecarioPorId` y suite `tests/auditoria-hallazgos.test.ts`.
-- **Proyectos (Fase 3 — diseño cerrado, pendiente implementación):**
-  - Entrega por tandas: **MVP** (2 pestañas + enlace a calendario, 4 etapas plantilla, R2 compartido / enlaces `https:`, Excel + impresión) → **v1.1** (calendario unificado `/dashboard/eventos` para 3 roles + `ProyectoTarea` separada con `VENCIDA` calculada) → **v2** (extras opcionales).
+- **Proyectos (Fase 3 — implementado en local, pendiente commit):**
+  - Entrega implementada: **MVP + v1.1** (4 pestañas en `/dashboard/proyectos/[id]`: `Resumen y equipo`, `Etapas y evidencias`, `Tareas` y `Gestión` solo `ADMIN`; 4 etapas plantilla reordenables con `reordenarEtapa`; `src/lib/proyectos-etiquetas.ts`; calendario unificado `/dashboard/eventos` para los 3 roles; `ProyectoTarea` separada con `VENCIDA` calculada; R2 compartido / enlaces `https:`; Excel + impresión).
   - Cuota R2 compartida con reserva atómica (`src/lib/r2-quota.ts`): **2 GB exclusivos para `Excusa`** y **7.5 GB para `ProyectoArchivo`** (9.5 GB totales); **máx. 3 MB por archivo** y enlaces `https:` para videos.
   - Roles por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`) sin modificar `enum Rol` global; solo `Directiva OP-A` edita proyectos/etapas, asigna tareas y aprueba entregables; `LIDER`/`COLIDER` cargan evidencias; `EQUIPO_TRABAJO` puede descargar archivos de sus proyectos activos.
   - Progreso oficial solo por etapas aprobadas (`0%` si `totalEtapas === 0`); `FINALIZADO` con etapas pendientes permitido para `ADMIN` solo con justificación textual.
-- **Diferido a v2 / resto de Fase 3:** notificaciones/cron de proyectos (§7), pesos configurables, carpetas/versionado binario, `ProyectoHistorial` genérico, vista diaria de calendario, PDF en servidor, lector automático de notas académicas, alcance por `periodoId`, canales privados Pusher, métricas ampliadas y retiro de la tabla `AsignacionStaff`.
+- **Pulido UI/UX (2026-12-24):** `Sidebar.tsx` (`Cerrar sesión` en una línea, `proyectos` encima de `tareas`), CRM (`Periodo Lectivo` → `Estado`, visual `Desvinculado`, panel `GestionBecario` fijo centrado y feedback corregido), badges semánticos en `Disciplina` y `Tareas`, y mejoras responsivas/WCAG en `Horario`.
+- **Diferido a v2 / resto de Fase 3:** notificaciones/cron de proyectos (`P2.9`), pesos configurables, carpetas/versionado binario, `ProyectoHistorial` genérico, vista diaria de calendario, PDF en servidor, lector automático de notas académicas, alcance por `periodoId` y retiro de la tabla `AsignacionStaff`.
 
 ---
 
