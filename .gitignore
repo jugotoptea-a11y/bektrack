@@ -42,3 +42,6 @@ yarn-error.log*
 next-env.d.ts
 
 /.local-db/
+
+# Firma manuscrita institucional (repositorio público: provisionar vía ACTA_FIRMA_PATH)
+/src/assets/acta/firma-directora.png

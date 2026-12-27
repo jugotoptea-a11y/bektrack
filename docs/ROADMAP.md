@@ -117,7 +117,7 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
 
 ---
 
-## Fase 4 — Ajustes UX, Operativos y `AsignacionDependencia` Temporal *(Implementado en working tree — pendiente aplicar migración en Neon, pulir detalles menores y commitear)*
+## Fase 4 — Ajustes UX, Operativos y `AsignacionDependencia` Temporal *(Mergeado en `main` — `b615e44`, 12/12 migraciones aplicadas en Neon)*
 
 
 - [x] **Etapa 1 — Bug de Seguimiento y modelo temporal de Servicio Social + CRM:**
@@ -136,46 +136,33 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
 
 ---
 
-## Fase 5 — Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(En curso — reparto sin solapamiento)*
+## Fase 5 — Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(Mergeado en `dev` `b9ce98e` — cierre unificado `F5.7` pendiente)*
 
-Requerimientos en [PRD.md](PRD.md) §2.9; diseño técnico completo en [SDD.md](SDD.md) §7. *(Aprobado tras 2 iteraciones `egm-review-loop`, 0 Blockers.)*
+Requerimientos en [PRD.md](PRD.md) §2.9; diseño técnico y plan de cierre en [SDD.md](SDD.md) §7 y §7.5. *(Los commits `86477cc` y `001c22e` fueron mergeados en `dev`; las correcciones restantes se ejecutan en un solo bloque sin división por actores.)*
 
-> Cada archivo pertenece exclusivamente a un solo actor para permitir trabajo en paralelo entre `crm-op-actor1` (`ACTOR1`) y `crm-op-actor2` (`ACTOR2`) sin conflictos de merge.
+### Entrega inicial mergeada en `dev` (`F5.1–F5.6`)
 
-### ACTOR 1 — Esquema, Migración #13, Motor PDF, Backend y Endpoints (`crm-op-actor1`)
+- [x] **F5.1 — Esquema, configuración, assets y dependencias (`pdf-lib` + `@pdf-lib/fontkit`):** `package.json`, `next.config.ts`, `prisma/schema.prisma`, `prisma/migrations/20261227000100_actas_plantillas/migration.sql` (seed idempotente, sin `DROP INDEX "AsignacionDependencia_becario_activa_key"`), `src/lib/db.ts` (`v12-actas-plantillas`), `src/assets/acta/*` y `src/assets/fonts/*`. *(Migración #13 pendiente de aplicar en Neon.)*
+- [x] **F5.2a — Backend de Disciplina, plantillas y endpoints PDF:** `acta-config.ts`, `plantillas.ts`, `acta-pdf.ts`, `disciplina/actions.ts`, `/api/disciplina/actas/preview` y `/api/disciplina/actas/[id]/pdf`. *(Ajustes de CRLF/sanitización/mensaje en `F5.7`.)*
+- [x] **F5.3a — Backend de CRM (`PromedioAcademico` y hitos):** bloqueadas `guardarPromedioAcademico` y `eliminarPromedioAcademico`, añadida `obtenerHitosBecario(becarioId)`.
+- [x] **F5.6a — Base de pruebas backend:** `tests/disciplina-actas.test.ts` y nuevos casos en `tests/crm-crud.test.ts`. *(Ampliación de endpoints en `F5.7`.)*
+- [~] **F5.2b — UI de Disciplina (parcial, completar en `F5.7`):** 3 pestañas, modales de llamado/emisión y include `jornadaStaff` presentes; faltan prop `plantillas`, exclusión de `actasVinculadas`, firma objeto en `emitirActaCompromiso`, CRUD UI de plantillas, `cuerpoFinal`, lifecycle `previewUrl` y retiro de botón PDF admin.
+- [~] **F5.3b — UI de CRM (parcial, completar en `F5.7`):** `ultimoPromedio` y UI de promedios retirados; `ModalHitosBecario.tsx` requiere alinear tipo `HitoBecario` (`fecha` en vez de `fechaTexto`) y `useId()`.
+- [~] **F5.4 — Ajustes puntuales UI (parcial, completar en `F5.7`):** subtítulo de Inicio y botón QR en `conteo-horas` retirados; `Solicitudes Staff` 40%/60% listo; faltan ajuste `1366×768` en `MiQr`, quitar doble encabezado/marco en `ModalRegistroHoras.tsx` y revisar tipografía de `proyectos/{page,[id]/page}.tsx`.
+- [~] **F5.5 — Reconstrucción de `Horario y Disponibilidad` (parcial, completar en `F5.7`):** `horario.css` eliminado y migrado a Tailwind v4; faltan fix `peer-focus-visible`, `<button>` en dropdowns, migración de `style={{ ... }}` estáticos en `WeeklyTimetable.tsx`, `revokeObjectURL` en `CsvUploadPanel.tsx` y limpieza de hexes no-CUC.
+- [~] **F5.6b — Pruebas de permisos (parcial, completar en `F5.7`):** tests de `requireApiUser` presentes; faltan pruebas ejecutables de handlers PDF y ownership.
 
-Implementación incorporada en código. La migración y las verificaciones quedan pendientes de ejecución por el usuario.
+### F5.7 — Cierre unificado e integración en `dev` *(sin dividir por actores)*
 
-- [x] **F5.1 — Esquema, configuración, assets y dependencias (`pdf-lib` + `@pdf-lib/fontkit`):**
-  - Archivos: `package.json`, `next.config.ts`, `prisma/schema.prisma`, `prisma/migrations/<timestamp>_actas_plantillas/migration.sql`, `src/lib/db.ts`, `src/assets/acta/{banner-cuc,pie-cuc,firma-directora}.png`, `src/assets/fonts/RedHatDisplay-{Regular,Bold}.ttf`.
-  - Tareas: añadir `pdf-lib` y `@pdf-lib/fontkit`; configurar `serverExternalPackages` y `outputFileTracingIncludes` en `next.config.ts`; crear `PlantillaActa`, `ActaLlamado` (`onDelete: Cascade`) y columnas nullable de emisión/snapshot/revocación en `ActaCompromiso`; seed idempotente de las 2 plantillas base en `migration.sql` (verificando que **no** contenga `DROP INDEX "AsignacionDependencia_becario_activa_key"`); subir `CURRENT_SCHEMA_VERSION` a `'v12-actas-plantillas'`.
-- [x] **F5.2a — Backend de Disciplina, plantillas y endpoints PDF:**
-  - Archivos nuevos: `src/modules/disciplina/acta-config.ts`, `src/modules/disciplina/plantillas.ts`, `src/modules/disciplina/acta-pdf.ts`, `src/app/api/disciplina/actas/preview/route.ts`, `src/app/api/disciplina/actas/[id]/pdf/route.ts`.
-  - Archivos modificados: `src/modules/disciplina/actions.ts`.
-  - Tareas: `soloAdminDisciplina`, lock `pg_advisory_xact_lock`, `emitirActaCompromiso`, `revocarActaCompromiso`, bloqueo antes de `updateMany` en `levantarLlamado`/`revisarExcusa`, guardia en `marcarActaFirmada`, algoritmo exacto en `reconciliarActasEnTx`, validación `Origin` proxy-safe en `preview` (`POST`) y autorización `403`/`409`/`200` en descarga (`GET`).
-- [x] **F5.3a — Backend de CRM (`PromedioAcademico` y hitos):**
-  - Archivo: `src/modules/crm/actions.ts`.
-  - Tareas: bloquear `guardarPromedioAcademico` y `eliminarPromedioAcademico` retornando `{ ok: false, mensaje }`; añadir `obtenerHitosBecario(becarioId)` con `requireModule('crm')` y `findUnique` (DTO `HitoBecario`, sin `RegistroHoras`, orden descendente `America/Bogota`, tope 100 hitos).
-- [x] **F5.6a — Pruebas backend:**
-  - Archivo nuevo: `tests/disciplina-actas.test.ts`.
-  - Archivo modificado: `tests/crm-crud.test.ts` (rechazo de promedios, `obtenerHitosBecario` sin horas y `eliminarBecario` con `ActaLlamado`).
+Detalle técnico exacto, allowlist de archivos y tabla hex→token en [SDD.md](SDD.md) §7.5:
 
-### ACTOR 2 — UI/UX, Disciplina Frontend, CRM Modal, Horario Rebuild y Pruebas de Permisos (`crm-op-actor2`)
-
-- [ ] **F5.2b — UI de Disciplina (Directiva y Becarios):**
-  - Archivos: `src/app/(dashboard)/dashboard/disciplina/page.tsx`, `PanelDisciplinaAdmin.tsx`, `PanelDisciplinaBecario.tsx`, `FormExcusa.tsx`.
-  - Tareas: añadir include `jornadaStaff` en consultas admin (`excusas`, `llamados`) y becario (`llamados`); en `PanelDisciplinaAdmin.tsx`, 3 tarjetas resumen como pestañas por registro con `FiltroColumnaExcel.tsx`, botones `"Emitir llamado"` y `"Plantillas de acta"`, y modales `<dialog>` con preview `fetch()` + `blob:` + `URL.revokeObjectURL`; en `PanelDisciplinaBecario.tsx`, quitar `disabled` en las 3 tarjetas + botón descarga solo tras emisión; actualizar copy de `FormExcusa.tsx`.
-- [ ] **F5.3b — UI de CRM (`PromedioAcademico` y modal `Ver Ficha`):**
-  - Archivos: `src/app/(dashboard)/dashboard/crm/page.tsx`, `TablaCrmBecarios.tsx`, `crm/[id]/page.tsx` + nuevo `ModalHitosBecario.tsx`.
-  - Tareas: quitar `ultimoPromedio` y `"promedios"` del subtítulo; ocultar UI y `<form action=...>` de promedios en `crm/[id]/page.tsx`; conectar `Ver Ficha` a `ModalHitosBecario.tsx` (estados loading/vacío/error y botón `"Abrir ficha completa"`).
-- [ ] **F5.4 — Ajustes puntuales UI (General, Dependencias, Becarios):**
-  - Archivos: `src/app/(dashboard)/dashboard/page.tsx`, `src/modules/asistencia/components/MiQr.tsx`, `src/app/(dashboard)/dashboard/conteo-horas/page.tsx`, `src/app/(dashboard)/dashboard/solicitudes-staff/{page,FormSolicitudStaff,BandejaSolicitudesStaff}.tsx`, `src/app/(dashboard)/dashboard/registro-horas/{page,FormRegistro}.tsx` + nuevo `ModalRegistroHoras.tsx`, verificación DevTools en `src/app/(dashboard)/dashboard/proyectos/{page,[id]/page}.tsx`.
-  - Tareas: quitar subtítulo CUC en Inicio; `MiQr` grande a la izquierda y barra compacta debajo en `BECARIO`; quitar botón rojo QR, `<div>` divisor y `QrCode` (mantener `Link`) en `conteo-horas`; `Solicitudes Staff` 40%/60% (`compacto` en `FormSolicitudStaff`, apilado de `<aside>` en `BandejaSolicitudesStaff`); `Registro de horas` tabla + `ModalRegistroHoras.tsx` (`!esAdmin`, `onExito`, `key={formKey}`, banner externo).
-- [ ] **F5.5 — Reconstrucción de `Horario y Disponibilidad`:**
-  - Archivos: `src/modules/horario/components/{HorarioWorkspace,SearchFilters,AvailableStudentsTable,WeeklyTimetable,StudentScheduleModal,CsvUploadPanel,PdfUploadPanel}.tsx` y eliminación de `src/modules/horario/horario.css`.
-  - Tareas: migrar los 7 componentes a Tailwind v4 + tokens CUC de `globals.css`, retirar estilos inline y `CucLogo` duplicado, y verificar `/dashboard/horario` y `/dashboard/horario/gestion`.
-- [ ] **F5.6b — Pruebas de permisos:**
-  - Archivo: `tests/permissions.test.ts` (autorización de preview/descarga PDF por rol y ownership).
+- [ ] **F5.7.1 — Contratos TS e integración (`disciplina/page.tsx`, `ModalHitosBecario.tsx`):** quitar `where: { activa: true }` y añadir `activa: true` + prop `plantillas={plantillas}`; añadir `becarioId` en `actas.map`/`llamados.map` + `vinculadoActaActiva` (`actasVinculadas`); importar `type { HitoBecario }` desde `@/modules/crm/actions` con `ETIQUETA_TIPO_HITO`, `useId()` y refetch al abrir.
+- [ ] **F5.7.2 — Backend Disciplina, Staff, R2 & PDF (`plantillas.ts`, `acta-pdf.ts`, `disciplina/actions.ts`, `solicitudes-staff/queries.ts`, `preview/route.ts`, `pdf/route.ts`, `r2.ts`):** `normalizarSaltosLinea` + `sanitizarValorActa` (`z.preprocess` compatible con Zod 3.24.2); `PlantillaActaUpdateSchema` (`activa: z.boolean()` explícito) + `P2025` + `descripcion: null` (controles rechazados); `SolicitudActaSchema.cuerpoFinal` (`.optional()` antes de `.transform()`, `max(12000)`, `"" → undefined`); `errorTextoResuelto` manteniendo `validarTextoResuelto(): boolean` + `ActaPdfValidacionError`; `prepararActaCompromiso` ignorando `cuerpoFinal`; `marcarActaFirmada` mensaje actualizado; `emitirLlamadoManual` validando becario activo; `revocarActaCompromiso` con `recrearBorrador = false`; cache de 4 assets + lectura de firma desde R2 vía `ACTA_FIRMA_R2_KEY` (sin firma en `vistaPrevia`) + `envolver(..., { permitirCorte })` + `nombreCorto` sin truncar + `verificarCabeEnUnaPagina` fuera del advisory lock; **fix bug crítico 12h AM/PM en `cerrarJornadaStaff` y `calcularValoracionPendiente` (regex estricta + `toMin`)**; `preview` `Origin` estricto (`AUTH_TRUST_HOST`), byte-cap UTF-8 (`413`) y separación `400`/`500`; `pdf` check `visibleBecario` (`403`) + `try/catch` (`500`); `sanitizarNombreArchivo` con `.normalize('NFD')`.
+- [ ] **F5.7.3 — UI completa de Disciplina (`PanelDisciplinaAdmin.tsx`, `PanelDisciplinaBecario.tsx`, `FormExcusa.tsx`):** importar `guardarPlantillaActa`/`prepararActaCompromiso`; tipos actualizados (`ActaAdminItem.becarioId`, `LlamadoAdminItem.{becarioId,vinculadoActaActiva}`, `PlantillaActaItem.activa`); filtro `p.activa` y `!l.vinculadoActaActiva`; objeto en `emitirActaCompromiso`; `"Preparar texto"` + `<textarea>` `cuerpoFinal`; `AbortController` + `previewUrlRef` (limpiar también en `onChange` de `cuerpoFinal`) + `iniciarTransicion`; modal CRUD `"Plantillas de acta"` en cabecera (`descripcion: descripcion.trim() || null`); retirar botón `PDF` Admin y `puedeDescargar`; badge `Anulada` para borradores auto-anulados; mantener `accionDialogo` abierto si `!res.ok` o `catch`; checkbox `recrearBorrador` en `REVOCAR`; reset de `emitirLlamadoManual`; `"Llamados vigentes"`, contador `estado !== 'ANULADA'` (admin y becario) y ordenamiento por `estado` en `FiltroColumnaExcel`; etiqueta `"En elaboración (aún sin emitir)"` en `PanelDisciplinaBecario`; copy de revocación previa en `FormExcusa`.
+- [ ] **F5.7.4 — Pulidos UI (`ModalRegistroHoras.tsx`, `FormRegistro.tsx`, `dashboard/page.tsx`, `MiQr.tsx`, `proyectos/page.tsx`, `proyectos/[id]/page.tsx`):** prop `enModal` en `FormRegistro` (sin doble tarjeta/título; pasar en `ModalRegistroHoras.tsx:85`) y `step="0.1"`; `MiQr compacto` (`260px`, pasar en `dashboard/page.tsx:159`) para `1366×768`; mantener eliminado subtítulo de bienvenida; alinear pesos `font-bold` en `proyectos/page.tsx` (L110, L117, L150) y `<dt>` de `proyectos/[id]/page.tsx` (L97–118).
+- [ ] **F5.7.5 — Cierre de Horario (`SearchFilters.tsx`, `AvailableStudentsTable.tsx`, `WeeklyTimetable.tsx`, `CsvUploadPanel.tsx`, `PdfUploadPanel.tsx`):** aislar radios `peer-focus-visible`; `<button type="button">` en dropdowns (incl. L157), `"-- Todos --"`/`"Todas"` y `<th aria-sort>`; 3 `style={{ ... }}` estáticos a Tailwind v4 (`w-[calc((100%_-_75px)/6)]` / `w-[calc((100%_-_80px)/6)]`); `URL.revokeObjectURL` en `CsvUploadPanel.tsx`; reemplazo completo según tabla hex→token de `SDD.md §7.5 #13`.
+- [ ] **F5.7.6 — Cobertura real de pruebas (`tests/disciplina-actas.test.ts`, `tests/permissions.test.ts`, `tests/cierre-tecnico.test.ts`):** mocks completos (`generarActaPdf`, `ActaPdfValidacionError`, `becario.findFirst`, `llamadoAtencion.create`, `@/lib/periodo`, `@/lib/db`, `@/auth`, `@/lib/estado-usuario`), 3 llamadas `findUnique` en `emitirActaCompromiso`, CRUD plantillas (`P2002`, `P2025`, `descripcion: null`), CRLF/sanitización, `cuerpoFinal: ""` / `undefined`, `recrearBorrador`, `emitirLlamadoManual` inactivo, handlers `preview` (`403`/`413`/`400`/`500`/`200` + `AUTH_TRUST_HOST`) y `pdf` (`404`/`403` ownership + `visibleBecario`/`409`/`500`/`200`), y casos 12h AM/PM `'06:00 PM'`/`'10:00 AM'` con `ahoraMs` explícito en `cierre-tecnico.test.ts`.
+- [ ] **F5.7.7 — Verificación manual, limpieza de historial de firma y migración #13 (usuario):** `npx prisma db push` ya fue retirado de `.github/workflows/deploy.yml`, `firma-directora.png` agregada a `.gitignore` y `ACTA_FIRMA_R2_KEY` a `.env.example`; falta sacar `firma-directora.png` del índice/historial público (`origin/ACTOR1`, `origin/dev`), subirla al bucket privado **Cloudflare R2** (`config/firma-directora.png`), configurar `AUTH_TRUST_HOST=true` + `AUTH_URL` + `ACTA_FIRMA_R2_KEY` en **Vercel**, ejecutar `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` (comprobar `.nft.json`) y aplicar `20261227000100_actas_plantillas` en Neon conservando `"AsignacionDependencia_becario_activa_key"`.
 
 ---
 
