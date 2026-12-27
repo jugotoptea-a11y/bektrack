@@ -37,7 +37,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 ## 3. Diseño Técnico — Bloque A
 
 > [!IMPORTANT]
-> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v11-asignacion-dependencia-temporal'`. Hay **12 migraciones SQL versionadas** en `prisma/migrations/` (las primeras 11 aplicadas en Neon; `20261226000100_asignacion_dependencia_temporal/` está en working tree pendiente de aplicar en Neon).
+> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v11-asignacion-dependencia-temporal'`. Hay **12 migraciones SQL versionadas y aplicadas en Neon** en `prisma/migrations/` (incluyendo `20261226000100_asignacion_dependencia_temporal/`); la migración #13 (`actas_plantillas`) está planificada en Fase 5.
 
 ### 3.1. Calendario (`src/app/(dashboard)/dashboard/eventos/CalendarioEventos.tsx`)
 - **Esquema Prisma (`Evento` + `EventoConvocado`):**
@@ -186,7 +186,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 
 ---
 
-## 6. Ajustes UX, Operativos y Modelo Temporal de `AsignacionDependencia` *(Fase 4 — Implementado en working tree, pendiente migración en Neon y commit)*
+## 6. Ajustes UX, Operativos y Modelo Temporal de `AsignacionDependencia` *(Fase 4 — Implementado en working tree, 12/12 migraciones aplicadas en Neon)*
 
 Diseño consolidado tras 2 rondas Goldfish (`egm-design`, `egm-codebase-details`, `egm-implementation-readiness`).
 
@@ -200,3 +200,94 @@ Diseño consolidado tras 2 rondas Goldfish (`egm-design`, `egm-codebase-details`
   - Escrituras/lecturas impactadas: `asignarBecarioDependencia` (sin `upsert` sobre `dependenciaId_becarioId`), `quitarBecarioDependencia` (`updateMany` cerrando `fechaFin`), `horas/actions.ts` (`findFirst` con `fechaFin: null`), `registro-horas/page.tsx`, `dependencias/page.tsx` y `dashboard/page.tsx` línea 103.
 - **Anti-duplicado en *Seguimiento* (`agregarSeguimiento`):** Client Component `FormSeguimiento.tsx` con `useActionState`, retorno `{ ok: boolean; mensaje: string }`, y `pg_advisory_xact_lock(hashtextextended(becarioId || '\0' || tipoTrimmed || '\0' || notaTrimmed, 0))` (sin `revalidatePath` cuando se rechaza un duplicado en la ventana de `10 s`).
 - **Cambios UI clave:** `hoyBogotaYmd()` en `FormRegistro.tsx`; `valoracionPendiente` en `JornadaSolicitudDTO` / `SolicitudStaffItem` comparando `finJornada.getTime() <= Date.now()` (`^\d{2}:\d{2}(?::\d{2})?$`); desmontaje condicional en `FormExcusa.tsx`; `FiltroColumnaExcel.tsx` reutilizado en `TablaDependencias.tsx` y columna `Dependencia` del CRM; y armonización visual de `proyectos/{page,[id]/page,carga/page}.tsx` y `HorarioWorkspace.tsx`. *(Pulidos menores pendientes documentados en `2026-12-26_DRIFT_REPORT.md`.)*
+
+---
+
+## 7. Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(Fase 5 — Diseño adoptado, pendiente de implementación)*
+
+Requerimientos funcionales en [PRD.md](PRD.md) §2.9; tareas archivo por archivo en [ROADMAP.md](ROADMAP.md) (Fase 5). *(Aprobado tras 2 iteraciones `egm-review-loop`, 0 Blockers.)*  
+Activos de referencia: `C:\Users\sebas\OneDrive\Documents\OP-A\2026\ACTAS Y LLAMADOS\ACTAS\3`.
+
+### 7.1. Modelo de Datos y Migración #13 (`CURRENT_SCHEMA_VERSION = 'v12-actas-plantillas'`)
+
+No se añade ningún campo `manual` ni `origen` en `LlamadoAtencion`, y `enum EstadoActa` conserva sus 3 valores (`PENDIENTE`, `FIRMADA`, `ANULADA`).
+
+```prisma
+model PlantillaActa {
+  id            String           @id @default(cuid())
+  nombre        String           @unique // trim, máx. 120 chars
+  descripcion   String?          // máx. 300 chars
+  cuerpoTexto   String           // Texto plano (máx. 2800 chars) con placeholders cerrados
+  activa        Boolean          @default(true)
+  creadoPorId   String?
+  creadoEn      DateTime         @default(now())
+  actualizadoEn DateTime         @updatedAt
+  actas         ActaCompromiso[]
+}
+
+model ActaLlamado {
+  id        String          @id @default(cuid())
+  actaId    String
+  acta      ActaCompromiso  @relation(fields: [actaId], references: [id], onDelete: Cascade)
+  // NO ejecutar llamadoAtencion.delete físico fuera de eliminarBecario.
+  llamadoId String
+  llamado   LlamadoAtencion @relation(fields: [llamadoId], references: [id], onDelete: Cascade)
+  creadoEn  DateTime        @default(now())
+
+  @@unique([actaId, llamadoId])
+  @@index([llamadoId])
+}
+```
+
+- **Columnas nullable nuevas en `ActaCompromiso`:** `plantillaId` (`onDelete: SetNull`), `fechaGeneracion` (`DateTime?`, almacenada con `parseFechaBogota`), `emitidaEn`, `emitidaPorId`, `textoResueltoSnapshot`, `llamadosSnapshot` (`Json?`: `Array<{ id, fechaYmd, motivo, origenTitulo: string | null }>`), `revocadaEn`, `motivoRevocacion` y relación `llamadosVinculados`.
+- **Por qué `onDelete: Cascade` en `ActaLlamado.llamado`:** evita `P2003` en `eliminarBecario`; en el flujo disciplinario normal los llamados se anulan lógicamente (`estado = 'ANULADO'`).
+- **Seed idempotente en `migration.sql`:** insertar las 2 plantillas base (*Inasistencia reiterada* y *Mixta: inasistencia y otros motivos*) con `INSERT INTO "PlantillaActa" ... ON CONFLICT ("nombre") DO NOTHING` para no depender de `prisma/seed.ts` (exige `HORARIO_DATABASE_URL` y `BECATRACK_ADMIN_PASSWORD`).
+- **Seguridad Prisma 6 / rollout / rollback:** inspeccionar SQL generado para confirmar que **no** contenga `DROP INDEX "AsignacionDependencia_becario_activa_key"`. Aplicar `prisma migrate deploy` antes de desplegar `v12`. Rollback: revertir app (columnas/tablas aditivas nullable quedan sin uso).
+
+### 7.2. Máquina de Estados, Concurrencia y Bloqueo Retroactivo (`src/modules/disciplina/actions.ts`)
+
+| Sub-estado lógico | `estado` | `fechaGeneracion` | `revocadaEn` | `reconciliarActasEnTx` | Descarga PDF Becario |
+| --- | --- | --- | --- | --- | --- |
+| **Borrador pendiente** | `PENDIENTE` | `null` | `null` | Reutilizable; auto-anulable si sobran | Bloqueada (`403`) |
+| **Auto-anulada (borrador)** | `ANULADA` | `null` | `null` | Reactivable si vuelven a requerirse | Bloqueada (`403`) |
+| **Emitida vigente** | `PENDIENTE` | `!= null` | `null` | **Inmutable** | Permitida |
+| **Firmada** | `FIRMADA` | `!= null` | `null` | **Inmutable** | Permitida |
+| **Revocada (terminal)** | `ANULADA` | `!= null` | `!= null` | **Terminal / inmutable** (no se resucita) | Bloqueada (`403`) |
+
+```mermaid
+flowchart LR
+  L["3 LlamadoAtencion VIGENTE sin acta activa"] -->|reconciliarActasEnTx| B["PENDIENTE borrador (fechaGeneracion=null)"]
+  B -->|emitirActaCompromiso| E["PENDIENTE emitida (snapshot + ActaLlamado)"]
+  E -->|marcarActaFirmada| F["FIRMADA (fechaGeneracion != null)"]
+  E -->|revocarActaCompromiso| R["ANULADA revocada (revocadaEn != null, terminal)"]
+  F -->|revocarActaCompromiso| R
+  E -->|Becario descarga| PDF["GET /api/disciplina/actas/[id]/pdf"]
+  F -->|Becario descarga| PDF
+  L2["levantarLlamado / revisarExcusa(APROBADA)"] -->|Lock + check ActaLlamado antes de mutar| Chk{"¿En acta emitida/firmada no revocada?"}
+  Chk -->|Sí| Blk["Rollback + error: revocar primero el acta"]
+  Chk -->|No| OK["Anular llamado / aprobar excusa"]
+  R -.->|Libera bloqueo| OK
+```
+
+1. **Lock obligatorio en las 4 operaciones:** `emitirActaCompromiso`, `revocarActaCompromiso`, `levantarLlamado` y `revisarExcusa` (`decision === 'APROBADA'`) ejecutan al inicio de `$transaction`: `SELECT pg_advisory_xact_lock(hashtext('acta:' || becarioId || ':' || periodoId))`.
+2. **Orden estricto antes de mutar:** en `levantarLlamado` y `revisarExcusa`, verificar `ActaLlamado` (`acta.fechaGeneracion IS NOT NULL AND acta.revocadaEn IS NULL`) **antes** de `updateMany`; si bloquea, lanzar error centinela para rollback y retornar `{ ok: false, mensaje }`.
+3. **`emitirActaCompromiso`:** guardia `soloAdminDisciplina()`. Valida `actaId` borrador (`PENDIENTE`, `fechaGeneracion == null`, `revocadaEn == null`), `llamadoIds` distintos de longitud 3 (`z.string().min(1)`) no vinculados a otra acta activa, `cuerpoFinal` con el mismo `validarPlantillaTexto()` del preview, `fechaGeneracion` (`parseFechaBogota` + `esFechaCalendarioValida`) y `verificarCabeEnUnaPagina()`. `llamadosSnapshot.fechaYmd` toma `evento.fecha` / `jornadaStaff.fecha` (o `llamado.creadoEn` en `America/Bogota`), ordenado ascendente por `(fechaYmd, creadoEn, id)`. Persiste `emitidaEn`, `emitidaPorId`, `plantillaId`, `textoResueltoSnapshot`, `llamadosSnapshot` y las 3 filas de `ActaLlamado`.
+4. **`marcarActaFirmada`:** exigir `fechaGeneracion != null && revocadaEn == null && estado === 'PENDIENTE'`.
+5. **`revocarActaCompromiso`:** exclusivo `ADMIN` (`soloAdminDisciplina()`), permitido en `PENDIENTE` emitida y `FIRMADA`; motivo obligatorio en `<dialog>`. Fija `estado = 'ANULADA'`, `revocadaEn`, `anuladaEn`, `motivoRevocacion` y `motivoAnulacion` preservando snapshots y `ActaLlamado`. **No** llama a `reconciliarActasEnTx` para evitar crear borradores fantasma.
+6. **Algoritmo exacto de `reconciliarActasEnTx`:** ignora actas con `fechaGeneracion != null`; cuenta `vigentesLibres` (llamados `VIGENTE` sin `ActaLlamado` en acta activa no revocada); `borradoresRequeridos = Math.floor(vigentesLibres / 3)`. Reutiliza borradores `PENDIENTE` existentes, luego reactiva `ANULADA` (`fechaGeneracion == null`), luego crea con `numeroCiclo = ++maxNumeroCiclo`, y auto-anula excedentes `PENDIENTE` (`fechaGeneracion == null`) en orden `numeroCiclo desc`.
+
+### 7.3. Motor PDF Bajo Demanda (`pdf-lib`), Plantillas y Endpoints
+
+- **Dependencias open-source (MIT):** `pdf-lib` (~500 KB) y `@pdf-lib/fontkit`. En `next.config.ts`: añadir ambos a `serverExternalPackages` y configurar `outputFileTracingIncludes` con `./src/assets/acta/**/*` y `./src/assets/fonts/**/*` para `/api/disciplina/actas/preview`, `/api/disciplina/actas/[id]/pdf` y `/dashboard/disciplina`. Resolver rutas siempre con `path.join(process.cwd(), ...)` (nunca `__dirname`).
+- **Assets solo-servidor (fuera de `public/`):** `src/assets/acta/{banner-cuc,pie-cuc,firma-directora}.png` (evaluar `.gitignore` si el repo es público) y `src/assets/fonts/RedHatDisplay-{Regular,Bold}.ttf` (estáticos; `pdf-lib` no soporta `WOFF2` variable). Firmante centralizado en `src/modules/disciplina/acta-config.ts`.
+- **Validación de plantillas (`src/modules/disciplina/plantillas.ts`):** texto plano sin HTML ni `dangerouslySetInnerHTML`, escáner de un solo paso para `{`/`}` (sin desbalanceo ni anidamiento), lista blanca `{nombre, documento, promocion, fecha_acta, fechas_llamados, motivos_llamados}`, sin caracteres de control fuera de `\n`/`\t`, límites Zod (`nombre` 120 + `P2002`, `descripcion` 300, `cuerpoTexto` 2,800). Fecha formateada con `Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', year: 'numeric' })`.
+- **Endpoints:**
+  - `POST /api/disciplina/actas/preview`: `requireApiUser(['ADMIN'])`, verificación `Origin` proxy-safe (`x-forwarded-host` primer valor, `host`, `AUTH_URL`/`NEXTAUTH_URL`; rechaza `Origin` ausente salvo `Sec-Fetch-Site: same-origin` con `403`), body Zod, `Content-Type: application/pdf`, `Content-Disposition: inline`, `CABECERAS_DESCARGA_PRIVADA`. Consumido vía `fetch()` + `URL.createObjectURL(blob)` (mantiene `X-Frame-Options: DENY`) con `URL.revokeObjectURL(prev)`.
+  - `GET /api/disciplina/actas/[id]/pdf`: `requireApiUser(['ADMIN', 'BECARIO'])`, ownership check, `403` para `BECARIO` si `fechaGeneracion == null || revocadaEn != null`, `409` para `ADMIN` si `textoResueltoSnapshot == null`, `200` histórico si emitida/revocada, `Content-Disposition: attachment` con `sanitizarNombreArchivo`, `CABECERAS_DESCARGA_PRIVADA`. Sin almacenamiento en R2 ni botón permanente en UI admin.
+
+### 7.4. CRM, Horario y Ajustes Puntuales UI
+
+- **CRM:** retirar `ultimoPromedio` en `crm/page.tsx` (y `"promedios"` del subtítulo), `TablaCrmBecarios.tsx` y `crm/[id]/page.tsx` (retirando `<form action=...>` callers); bloquear `guardarPromedioAcademico` y `eliminarPromedioAcademico` en `src/modules/crm/actions.ts` retornando `{ ok: false, mensaje }` preservando la tabla en DB. Nueva `obtenerHitosBecario(becarioId)` con `requireModule('crm')` y `findUnique` (DTO `HitoBecario`, sin `RegistroHoras`, orden descendente `America/Bogota`, tope 100 hitos, eventos separados para fechas de cierre/anulación/revocación) consumida por `ModalHitosBecario.tsx` (`<dialog>` nativo con botón `"Abrir ficha completa"` → `/dashboard/crm/[id]`).
+- **Disciplina UI:** include `jornadaStaff: { select: { orden: true, solicitud: { select: { nombreEvento: true } } } }` en consultas admin (`excusas`, `llamados`) y becario (`llamados`) de `disciplina/page.tsx`. En `PanelDisciplinaAdmin.tsx`, 3 tarjetas resumen como pestañas por registro con `FiltroColumnaExcel.tsx` (`src/app/(dashboard)/dashboard/crm/FiltroColumnaExcel.tsx`), botones `"Emitir llamado"` en `Llamados` y `"Plantillas de acta"` en `Actas`. En `PanelDisciplinaBecario.tsx`, quitar `disabled` en las 3 tarjetas; descarga PDF solo tras emisión. Actualizar copy de `FormExcusa.tsx`.
+- **Ajustes UI:** quitar subtítulo CUC en `dashboard/page.tsx` (~líneas 128–130); `MiQr` grande a la izquierda (`max-w-[380px]`, `width={340}`) con barra debajo para `BECARIO`; quitar botón rojo QR, `<div>` divisor y `QrCode` (conservar `Link`) en `conteo-horas/page.tsx`; `Solicitudes Staff` 40%/60% (`lg:grid-cols-[minmax(360px,2fr)_3fr] xl:grid-cols-[2fr_3fr] items-start`, prop `compacto?: boolean` en `FormSolicitudStaff.tsx`, apilar `<aside>` de valoraciones en `BandejaSolicitudesStaff.tsx`); `Registro de horas` con `ModalRegistroHoras.tsx` (`!esAdmin`, `onExito`, `key={formKey}`, banner externo; `<details>` se mantiene en `ADMIN`); verificar DevTools en `proyectos/{page,[id]/page}.tsx`.
+- **Reconstrucción de `Horario y Disponibilidad`:** migrar los 7 componentes a Tailwind v4 + tokens CUC de `globals.css` (retirar import `'../horario.css'` en `HorarioWorkspace.tsx`, eliminar `style={{ ... }}` y `CucLogo` duplicado), borrar `src/modules/horario/horario.css` y verificar `/dashboard/horario` y `/dashboard/horario/gestion`.

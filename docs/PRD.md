@@ -132,6 +132,28 @@ Requerimientos funcionales y decisiones cerradas para la planificación, seguimi
 ### 2.8. Alcance Futuro *(Resto de Fase 3)*
 - **Lector automático de notas académicas:** carga de documento de notas por parte del estudiante y lectura automática de los cortes/promedios por el sistema.
 
+### 2.9. Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(Fase 5 — Especificado, pendiente de implementación)*
+Requerimientos funcionales consolidados a partir de las observaciones por rol (detalle técnico en [SDD.md](SDD.md) §7; tareas en [ROADMAP.md](ROADMAP.md)):
+- **General:** retirar el subtítulo redundante `· Sistema de Gestión de Becarios de la Universidad de la Costa` en Inicio (`/dashboard`); verificar y alinear pesos/tracking tipográficos de **Proyecto** con `--font-red-hat`.
+- **Dependencias:**
+  - *Solicitudes Staff (`/dashboard/solicitudes-staff`):* layout **40% izquierda** (formulario de creación en columna única) y **60% derecha** (bandeja de solicitudes enviadas, filtros y estados, con valoraciones pendientes apiladas arriba).
+  - *Registro de horas (`/dashboard/registro-horas`):* tabla principal a ancho completo + botón `"Añadir horas"` que abre un modal (`<dialog>`) para registrar horas (`!esAdmin`, manteniendo `<details>` en `ADMIN`), con confirmación visible tras cerrar.
+- **Becarios:**
+  - *Inicio (`/dashboard`):* `MiQr` más grande a la **izquierda** y `"Mi avance de Servicio Social"` debajo como barra compacta (ajustado a `1366×768`).
+  - *Conteo de horas (`/dashboard/conteo-horas`):* retirar el botón rojo `Ir a mi QR en Inicio` y su separador vacío.
+- **Directiva — CRM (`/dashboard/crm`):**
+  - Ocultar `PromedioAcademico` en UI y bloquear sus mutaciones en servidor hasta que exista el módulo futuro de notas (preservando datos históricos en DB).
+  - **Ver Ficha:** abrir un modal central con los **hitos cronológicos fechados** del becario (registro en plataforma, llamados, actas, proyectos y cambios de dependencia; **excluyendo horas**), con un botón secundario `"Abrir ficha completa"` hacia `/dashboard/crm/[id]`.
+- **Directiva — Horario y Disponibilidad (`/dashboard/horario` y `/gestion`):** reconstrucción visual completa con Tailwind v4 y tokens CUC, eliminando `horario.css` y estilos inline, y preservando el 100% de las funcionalidades actuales.
+- **Directiva y Becarios — Excusas y Disciplina (`/dashboard/disciplina`):**
+  - Conservar **únicamente las 3 tarjetas resumen** (`Llamados vigentes`, `Excusas radicadas`, `Actas de compromiso`) en ambos roles, operando como selector de **3 pestañas** por registro relacionadas en base de datos (en `BECARIO`, las 3 tarjetas permanecen clicables incluso en `0`; `Excusas` permite radicar y `Llamados`/`Actas` muestran estados vacíos).
+  - **Sin campo ni filtro `Manual`** en `LlamadoAtencion`: solo `motivo` y vínculos opcionales `eventoId`/`jornadaStaffId`. Mostrar también el nombre de la jornada Staff en consultas admin y becario.
+  - **Regla de 3 llamados:** 3 llamados vigentes (por inasistencia o creados manualmente) disparan un acta cuya razón combina los motivos.
+  - **Plantillas reutilizables y Acta PDF (`ACTA DE COMPROMISO-3.pdf`):** múltiples plantillas editables en texto plano con placeholders en lista blanca cerrada (`{nombre}`, `{documento}`, `{promocion}`, `{fecha_acta}`, `{fechas_llamados}`, `{motivos_llamados}`), banner/pie CUC y firma de la directora fijos (solo-servidor), vista previa PDF en 1 página y snapshot inmutable al elegir `fechaGeneracion` y confirmar emisión.
+  - **Descarga bajo demanda sin almacenamiento:** los PDFs **no** se guardan en R2 ni en disco; el becario genera/descarga su PDF únicamente después de que Directiva emita el acta (`fechaGeneracion != null && revocadaEn == null`).
+  - **Bloqueo ante anulación retroactiva:** un llamado vinculado a un acta emitida no revocada no puede anularse (ni por `levantarLlamado` ni por aprobar una excusa) hasta que Directiva revoque explícitamente el acta primero con motivo obligatorio. Las actas revocadas son terminales (no se resucitan).
+  - **Activos de referencia:** `C:\Users\sebas\OneDrive\Documents\OP-A\2026\ACTAS Y LLAMADOS\ACTAS\3`.
+
 ---
 
 ## 3. Criterios de Aceptación — Bloque A (Estado de Implementación y Pruebas)

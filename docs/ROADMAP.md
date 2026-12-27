@@ -135,3 +135,23 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
   - Alineados los 4 títulos `<h1>` restantes con `MODULOS` (`crm`, `metricas`, `periodos`, `registro-horas`).
   - En `PanelDisciplinaBecario.tsx`, deshabilitado clic cuando conteo `=== 0`; en `FormExcusa.tsx`, selector guiado de 2 pasos (`tipo → evento/jornada`).
   - Retirado `"(máx. 500)"` visible en placeholder/subtítulo de `FormRegistro.tsx` y ajustado badge a `"Valoración pendiente"` en `BandejaSolicitudesStaff.tsx`.
+
+---
+
+## Fase 5 — Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(Especificado — pendiente de implementación)*
+
+Requerimientos en [PRD.md](PRD.md) §2.9; diseño técnico completo en [SDD.md](SDD.md) §7. *(Aprobado tras 2 iteraciones `egm-review-loop`, 0 Blockers.)*
+
+- [ ] **F5.1 — Esquema, configuración, assets y dependencias (`pdf-lib` + `@pdf-lib/fontkit`):**
+  - `package.json`, `next.config.ts` (`serverExternalPackages` + `outputFileTracingIncludes` para `/api/disciplina/actas/preview`, `/api/disciplina/actas/[id]/pdf` y `/dashboard/disciplina`), `prisma/schema.prisma`, migración #13 `<timestamp>_actas_plantillas/migration.sql` (con `INSERT ... ON CONFLICT DO NOTHING` de 2 plantillas base e inspección manual de `"AsignacionDependencia_becario_activa_key"`), `src/lib/db.ts` (`CURRENT_SCHEMA_VERSION = 'v12-actas-plantillas'`), `src/assets/acta/{banner-cuc,pie-cuc,firma-directora}.png` y `src/assets/fonts/RedHatDisplay-{Regular,Bold}.ttf`.
+- [ ] **F5.2 — Disciplina (Directiva y Becarios), plantillas y endpoints PDF:**
+  - Nuevos: `src/modules/disciplina/acta-config.ts`, `src/modules/disciplina/plantillas.ts`, `src/modules/disciplina/acta-pdf.ts`, `src/app/api/disciplina/actas/preview/route.ts` (`POST`, check `Origin` proxy-safe, `blob:`), `src/app/api/disciplina/actas/[id]/pdf/route.ts` (`GET`, `403` becario sin emisión/revocada, `409` admin sin snapshot, `200` histórico).
+  - Modificar: `src/modules/disciplina/actions.ts` (`soloAdminDisciplina`, lock `pg_advisory_xact_lock`, `emitirActaCompromiso`, `revocarActaCompromiso`, bloqueo antes de `updateMany` en `levantarLlamado`/`revisarExcusa`, guardia en `marcarActaFirmada`, algoritmo exacto en `reconciliarActasEnTx`), `disciplina/page.tsx` (`jornadaStaff` en admin y becario), `PanelDisciplinaAdmin.tsx` (3 tarjetas como pestañas por registro con `FiltroColumnaExcel.tsx`, botones `"Emitir llamado"` y `"Plantillas de acta"`), `PanelDisciplinaBecario.tsx` (quitar `disabled` en las 3 tarjetas + botón descarga solo tras emisión) y `FormExcusa.tsx` (copy de no auto-anulación).
+- [ ] **F5.3 — CRM (`PromedioAcademico` y modal `Ver Ficha`):**
+  - `src/modules/crm/actions.ts` (bloquear `guardarPromedioAcademico`/`eliminarPromedioAcademico`, nueva `obtenerHitosBecario` con `requireModule('crm')`), `crm/page.tsx` (sin `ultimoPromedio` ni `"promedios"`), `TablaCrmBecarios.tsx`, `ModalHitosBecario.tsx` (nuevo, sin horas, enlace `"Abrir ficha completa"`), `crm/[id]/page.tsx`.
+- [ ] **F5.4 — Ajustes puntuales UI (General, Dependencias, Becarios):**
+  - `dashboard/page.tsx` (quitar subtítulo CUC + `MiQr` grande a la izquierda y barra compacta debajo en `BECARIO`), `MiQr.tsx`, `conteo-horas/page.tsx` (quitar botón rojo QR, `<div>` divisor y `QrCode`), `solicitudes-staff/{page,FormSolicitudStaff,BandejaSolicitudesStaff}.tsx` (40%/60%, prop `compacto`, apilar `<aside>` de valoraciones), `registro-horas/{page,FormRegistro}.tsx` + `ModalRegistroHoras.tsx` (nuevo, `onExito`, `key={formKey}`, banner externo), verificación DevTools en `proyectos/{page,[id]/page}.tsx`.
+- [ ] **F5.5 — Reconstrucción de `Horario y Disponibilidad`:**
+  - Migrar `src/modules/horario/components/{HorarioWorkspace,SearchFilters,AvailableStudentsTable,WeeklyTimetable,StudentScheduleModal,CsvUploadPanel,PdfUploadPanel}.tsx` a Tailwind v4 + tokens CUC de `globals.css`, eliminar `src/modules/horario/horario.css` y estilos inline, y verificar `/dashboard/horario` y `/dashboard/horario/gestion`.
+- [ ] **F5.6 — Pruebas automatizadas (ejecutadas por el usuario):**
+  - `tests/disciplina-actas.test.ts` (nuevo), casos nuevos en `tests/crm-crud.test.ts` y `tests/permissions.test.ts`.

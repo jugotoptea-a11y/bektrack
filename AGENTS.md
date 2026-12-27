@@ -29,10 +29,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Modify only files required by the request. Do not introduce unrelated refactors, formatting-only diffs, or unrequested dependencies.
 - Reuse existing modules, types, validation helpers, and error-handling conventions before introducing new abstractions.
 - When a requirement is ambiguous with irreversible or multi-file impact, ask a clarifying question before editing.
+- For UI, UX, layout, typography, motion, or visual design tasks in this environment, consult and apply the relevant skills under `C:\Users\sebas\.agents\skills` when available.
 
 ## 4. Documentation & Generated Blocks
 
 - Keep documentation factual, concise, and synchronized with the code. Do not reference removed files, unverified behavior, or speculative features as implemented.
+- Adopt approved designs and specs directly into the canonical project docs (`CONTEXT.md`, `docs/PRD.md`, `docs/SDD.md`, `docs/ROADMAP.md`). Delete temporary, draft, or intermediate `.md` files (such as `docs/designs/*.md`, `design_draft.md`, `concepts_brief.md`, or review reports) once their content has been adopted.
 - Treat auto-generated or tool-maintained regions (such as `<!-- BEGIN:... -->` / `<!-- END:... -->` blocks) as read-only.
 
 ## 5. Safety, Secrets & Destructive Actions
