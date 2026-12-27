@@ -29,6 +29,7 @@ import { analizarArchivoDependencias, confirmarImportacionDependencias } from '@
 import { registrarHoras } from '@/modules/horas/actions';
 import { editarBecario } from '@/modules/crm/actions';
 import { cerrarJornadaStaff, revisarExcusa, radicarExcusa } from '@/modules/disciplina/actions';
+import { calcularValoracionPendiente } from '@/modules/solicitudes-staff/queries';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -144,7 +145,7 @@ describe('Bloque B', () => {
   });
   it('emite llamados de Staff solo para ausentes asignados sin excusa aprobada', async () => {
     mocks.db.solicitudStaffJornada.findUnique.mockResolvedValue({
-      fecha: new Date('2020-01-01T17:00:00Z'), horaFin: '10:00',
+      fecha: new Date('2020-01-01T17:00:00Z'), horaFin: '06:00 PM',
       solicitud: { estado: 'APROBADA', periodoId: 'p1', nombreEvento: 'Apoyo' },
       becarios: [{ becarioId: 'b1' }, { becarioId: 'b2' }],
     });
@@ -162,6 +163,17 @@ describe('Bloque B', () => {
     expect(await cerrarJornadaStaff(undefined, form)).toContain('1 llamado');
     expect(tx.llamadoAtencion.create).toHaveBeenCalledTimes(1);
     expect(tx.llamadoAtencion.create).toHaveBeenCalledWith({ data: expect.objectContaining({ becarioId: 'b1', jornadaStaffId: 'j1' }) });
+  });
+  it('detecta valoración pendiente respetando horas 12 h AM/PM en Bogotá', () => {
+    const fecha = new Date('2026-04-02T17:00:00Z');
+    const antes = new Date('2026-04-02T09:55:00-05:00').getTime();
+    const despues = new Date('2026-04-02T10:05:00-05:00').getTime();
+    expect(
+      calcularValoracionPendiente('APROBADA', fecha, '10:00 AM', [{ calificacion: null }], antes),
+    ).toBe(false);
+    expect(
+      calcularValoracionPendiente('APROBADA', fecha, '10:00 AM', [{ calificacion: null }], despues),
+    ).toBe(true);
   });
   it('anula llamados y actas al aprobar una excusa retroactiva', async () => {
     mocks.db.excusa.findUnique.mockResolvedValue({ id: 'ex1', becarioId: 'b1', periodoId: 'p1', eventoId: 'e1' });

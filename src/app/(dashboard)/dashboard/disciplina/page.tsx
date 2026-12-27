@@ -219,6 +219,11 @@ export default async function DisciplinaPage({
             solicitud: { select: { nombreEvento: true } },
           },
         },
+        actasVinculadas: {
+          select: {
+            acta: { select: { fechaGeneracion: true, revocadaEn: true } },
+          },
+        },
       },
     }),
     db.actaCompromiso.findMany({
@@ -239,9 +244,14 @@ export default async function DisciplinaPage({
       },
     }),
     db.plantillaActa.findMany({
-      where: { activa: true },
       orderBy: { nombre: 'asc' },
-      select: { id: true, nombre: true, descripcion: true, cuerpoTexto: true },
+      select: {
+        id: true,
+        nombre: true,
+        descripcion: true,
+        cuerpoTexto: true,
+        activa: true,
+      },
     }),
   ]);
 
@@ -280,6 +290,7 @@ export default async function DisciplinaPage({
         }))}
         llamados={llamados.map((l) => ({
           id: l.id,
+          becarioId: l.becarioId,
           becarioNombre: l.becario.usuario.nombre,
           becarioDocumento: l.becario.documento,
           eventoNombre: l.evento?.nombre ?? null,
@@ -289,12 +300,16 @@ export default async function DisciplinaPage({
           motivo: l.motivo,
           estado: l.estado,
           motivoAnulacion: l.motivoAnulacion,
+          vinculadoActaActiva: l.actasVinculadas.some((v) =>
+            Boolean(v.acta.fechaGeneracion && !v.acta.revocadaEn),
+          ),
           creadoEnTexto: l.creadoEn.toLocaleDateString('es-CO', {
             timeZone: 'America/Bogota',
           }),
         }))}
         actas={actas.map((a) => ({
           id: a.id,
+          becarioId: a.becarioId,
           becarioNombre: a.becario.usuario.nombre,
           becarioDocumento: a.becario.documento,
           numeroCiclo: a.numeroCiclo,
@@ -313,6 +328,7 @@ export default async function DisciplinaPage({
           documento: b.documento,
           programa: b.programa,
         }))}
+        plantillas={plantillas}
       />
     </section>
   );

@@ -158,8 +158,11 @@ export default function SearchFilters({
         </span>
       </label>
       <div className="relative mb-3 w-full" ref={dropdownRef}>
-        <div
-          className="flex w-full cursor-pointer select-none items-center justify-between rounded-lg border border-[#A3161A]/20 bg-white px-3 py-2.5 text-sm"
+        <button
+          type="button"
+          aria-expanded={isDropdownOpen}
+          aria-haspopup="listbox"
+          className="flex w-full cursor-pointer select-none items-center justify-between rounded-lg border border-[#A3161A]/20 bg-white px-3 py-2.5 text-left text-sm"
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
         >
           <span className="truncate">
@@ -176,23 +179,24 @@ export default function SearchFilters({
           >
             ▼
           </span>
-        </div>
+        </button>
         <div
           className={`absolute left-0 right-0 top-full z-[100] mt-1 max-h-[250px] overflow-y-auto rounded-lg border border-[#A3161A]/20 bg-white p-1.5 shadow-md ${
             isDropdownOpen ? 'block' : 'hidden'
           }`}
         >
-          <label
-            className="mb-1 flex cursor-pointer select-none items-center border-b-2 border-[#DDDDDD] px-2 py-2 text-sm font-semibold text-[#1A1A2E]"
+          <button
+            type="button"
+            className="mb-1 flex w-full cursor-pointer select-none items-center border-b-2 border-[#CCCCCC] px-2 py-2 text-left text-sm font-semibold text-[#262626] hover:bg-[#A3161A]/5"
             onClick={() => {
               setSelEstudiantes([]);
             }}
           >
             ☐ -- Todos --
-          </label>
+          </button>
           {estudiantes.map((est) => (
             <label
-              className="flex cursor-pointer items-center gap-2 px-2 py-2 text-sm font-medium hover:bg-[#FDF1F2]"
+              className="flex cursor-pointer items-center gap-2 px-2 py-2 text-sm font-medium hover:bg-[#A3161A]/5"
               key={est.nombre_completo}
             >
               <input
@@ -345,7 +349,7 @@ export default function SearchFilters({
                   className="relative mb-3 grid grid-cols-[150px_1fr_1fr] items-end gap-3 rounded-xl border border-[#A3161A]/15 border-l-4 border-l-[#A3161A] bg-white p-3 max-sm:grid-cols-1 max-sm:gap-2.5"
                   key={`${d}-${bIdx}`}
                 >
-                  <div className="text-sm font-bold text-[#1A1A2E]">
+                  <div className="text-sm font-bold text-[#262626]">
                     {bIdx === 0 ? (
                       <>
                         <span className="mr-1.5 inline-block h-6 w-6 rounded-full bg-[#595959] text-center text-xs leading-6 text-white">
@@ -453,43 +457,47 @@ export default function SearchFilters({
         <span className="mb-2.5 text-sm font-bold text-[#262626]">
           Modo de búsqueda
         </span>
-        <div className="relative flex gap-1 rounded-full bg-[#F1EFEF] p-1 shadow-[inset_0_2px_6px_rgba(89,89,89,0.12)]">
-          <input
-            type="radio"
-            id="modo-disp"
-            value="disponibilidad"
-            className="peer sr-only"
-            checked={modo === 'disponibilidad'}
-            onChange={() => setModo('disponibilidad')}
-          />
-          <label
-            htmlFor="modo-disp"
-            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2 text-sm font-bold transition-colors max-sm:px-3 max-sm:py-2 max-sm:text-xs peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#A3161A] ${
-              modo === 'disponibilidad'
-                ? 'bg-[#A3161A] text-white shadow-md'
-                : 'text-[#595959]'
-            }`}
-          >
-            Disponibilidad
-          </label>
-          <input
-            type="radio"
-            id="modo-anti"
-            value="antidisponibilidad"
-            className="peer sr-only"
-            checked={modo === 'antidisponibilidad'}
-            onChange={() => setModo('antidisponibilidad')}
-          />
-          <label
-            htmlFor="modo-anti"
-            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2 text-sm font-bold transition-colors max-sm:px-3 max-sm:py-2 max-sm:text-xs peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#A3161A] ${
-              modo === 'antidisponibilidad'
-                ? 'bg-[#595959] text-white shadow-md'
-                : 'text-[#595959]'
-            }`}
-          >
-            Antidisponibilidad
-          </label>
+        <div className="flex gap-1 rounded-full bg-[#F7F7F7] p-1 shadow-[inset_0_2px_6px_rgba(89,89,89,0.12)]">
+          <div className="relative">
+            <input
+              type="radio"
+              id="modo-disp"
+              value="disponibilidad"
+              className="peer sr-only"
+              checked={modo === 'disponibilidad'}
+              onChange={() => setModo('disponibilidad')}
+            />
+            <label
+              htmlFor="modo-disp"
+              className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2 text-sm font-bold transition-colors max-sm:px-3 max-sm:py-2 max-sm:text-xs peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#A3161A] ${
+                modo === 'disponibilidad'
+                  ? 'bg-[#A3161A] text-white shadow-md'
+                  : 'text-[#595959]'
+              }`}
+            >
+              Disponibilidad
+            </label>
+          </div>
+          <div className="relative">
+            <input
+              type="radio"
+              id="modo-anti"
+              value="antidisponibilidad"
+              className="peer sr-only"
+              checked={modo === 'antidisponibilidad'}
+              onChange={() => setModo('antidisponibilidad')}
+            />
+            <label
+              htmlFor="modo-anti"
+              className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2 text-sm font-bold transition-colors max-sm:px-3 max-sm:py-2 max-sm:text-xs peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#A3161A] ${
+                modo === 'antidisponibilidad'
+                  ? 'bg-[#595959] text-white shadow-md'
+                  : 'text-[#595959]'
+              }`}
+            >
+              Antidisponibilidad
+            </label>
+          </div>
         </div>
       </div>
     </form>

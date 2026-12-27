@@ -69,6 +69,8 @@ export function verificarMagicBytes(buffer: Buffer, mime: string): boolean {
 /** Sanitiza un nombre de archivo para almacenamiento y cabecera `Content-Disposition`. */
 export function sanitizarNombreArchivo(nombre: string, maxLen = 200): string {
   return nombre
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\w.\-\s]/g, '_')
     .replace(/["\r\n]/g, '')
     .trim()

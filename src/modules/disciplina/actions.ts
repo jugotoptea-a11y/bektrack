@@ -5,8 +5,14 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { fechaYmdBogota, parseFechaBogota } from '@/lib/fechas';
-import { obtenerDatosActa, PlantillaActaSchema, SolicitudActaSchema } from './plantillas';
+import {
+  obtenerDatosActa,
+  PlantillaActaSchema,
+  PlantillaActaUpdateSchema,
+  SolicitudActaSchema,
+} from './plantillas';
 import { verificarCabeEnUnaPagina } from './acta-pdf';
+import { normalizarHora24 } from '@/modules/solicitudes-staff/queries';
 import { requireModule } from '@/lib/guards';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
 import {
@@ -386,7 +392,11 @@ export async function cerrarJornadaStaff(
     return 'La jornada no existe o la solicitud no está aprobada.';
   }
   const fin = fechaYmdBogota(jornada.fecha);
-  const finIso = new Date(`${fin}T${jornada.horaFin}-05:00`);
+  const horaFin24 = normalizarHora24(jornada.horaFin);
+  if (!horaFin24) {
+    return 'La hora de finalización de la jornada no es válida.';
+  }
+  const finIso = parseFechaBogota(`${fin}T${horaFin24}`);
   if (Number.isNaN(finIso.getTime()) || finIso > new Date()) {
     return 'Solo se puede cerrar una jornada que ya terminó.';
   }
@@ -447,7 +457,12 @@ export async function emitirLlamadoManual(
   }
 
   const periodo = await obtenerPeriodoActivo();
-  await db.$transaction(async (tx) => {
+  const creado = await db.$transaction(async (tx) => {
+    const becarioActivo = await tx.becario.findFirst({
+      where: { id: parsed.data.becarioId, usuario: { activo: true } },
+      select: { id: true },
+    });
+    if (!becarioActivo) return false;
     await tx.llamadoAtencion.create({
       data: {
         becarioId: parsed.data.becarioId,
@@ -457,7 +472,12 @@ export async function emitirLlamadoManual(
       },
     });
     await reconciliarActasEnTx(tx, parsed.data.becarioId, periodo.id);
+    return true;
   });
+
+  if (!creado) {
+    return 'El becario seleccionado no existe o no está activo.';
+  }
 
   revalidatePath(RUTA);
   return 'Llamado de atención emitido y actas evaluadas.';
@@ -525,7 +545,7 @@ export async function marcarActaFirmada(
     },
   });
   if (updated.count === 0) {
-    return { ok: false, mensaje: 'Solo se pueden firmar actas en estado PENDIENTE.' };
+    return { ok: false, mensaje: 'Solo se pueden firmar actas emitidas, vigentes y en estado PENDIENTE.' };
   }
   revalidatePath(RUTA);
   return { ok: true, mensaje: 'Acta marcada como firmada.' };
@@ -533,7 +553,9 @@ export async function marcarActaFirmada(
 
 export async function guardarPlantillaActa(entrada: unknown, id?: string) {
   const admin = await soloAdminDisciplina();
-  const parsed = PlantillaActaSchema.safeParse(entrada);
+  const parsed = id
+    ? PlantillaActaUpdateSchema.safeParse(entrada)
+    : PlantillaActaSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, mensaje: parsed.error.issues[0]?.message ?? 'Plantilla inválida.' };
   try {
     if (id) {
@@ -544,6 +566,9 @@ export async function guardarPlantillaActa(entrada: unknown, id?: string) {
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return { ok: false, mensaje: 'Ya existe una plantilla con ese nombre.' };
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      return { ok: false, mensaje: 'Plantilla no encontrada.' };
     }
     throw error;
   }
@@ -558,7 +583,7 @@ export async function prepararActaCompromiso(entrada: unknown) {
   const fecha = parseFechaBogota(parsed.data.fechaGeneracion);
   if (Number.isNaN(fecha.getTime())) return { ok: false as const, mensaje: 'La fecha de emisión es inválida.' };
   try {
-    const { texto } = await obtenerDatosActa(db, parsed.data, fecha);
+    const { texto } = await obtenerDatosActa(db, parsed.data, fecha, { ignorarCuerpoFinal: true });
     return { ok: true as const, texto };
   } catch (error) {
     return { ok: false as const, mensaje: error instanceof Error ? error.message : 'No se pudo preparar el acta.' };
@@ -573,6 +598,10 @@ export async function emitirActaCompromiso(entrada: unknown) {
   const fecha = parseFechaBogota(datos.fechaGeneracion);
   if (Number.isNaN(fecha.getTime())) return { ok: false, mensaje: 'La fecha de emisión es inválida.' };
   try {
+    // Pre-validación fuera del advisory lock para no retenerlo durante I/O y CPU de pdf-lib.
+    const pre = await obtenerDatosActa(db, datos, fecha);
+    await verificarCabeEnUnaPagina(pre.texto, pre.nombre);
+
     await db.$transaction(async tx => {
       const referencia = await tx.actaCompromiso.findUnique({
         where: { id: datos.actaId }, select: { becarioId: true, periodoId: true },
@@ -580,7 +609,9 @@ export async function emitirActaCompromiso(entrada: unknown) {
       if (!referencia) throw new Error('Acta no encontrada.');
       await bloquearActas(tx, referencia.becarioId, referencia.periodoId);
       const { texto, nombre, snapshot } = await obtenerDatosActa(tx, datos, fecha);
-      await verificarCabeEnUnaPagina(texto, nombre);
+      if (texto !== pre.texto || nombre !== pre.nombre) {
+        await verificarCabeEnUnaPagina(texto, nombre);
+      }
       await tx.actaCompromiso.update({
         where: { id: datos.actaId },
         data: {
@@ -598,7 +629,11 @@ export async function emitirActaCompromiso(entrada: unknown) {
   return { ok: true, mensaje: 'Acta emitida correctamente.' };
 }
 
-export async function revocarActaCompromiso(actaId: string, motivo: string) {
+export async function revocarActaCompromiso(
+  actaId: string,
+  motivo: string,
+  recrearBorrador = false,
+) {
   await soloAdminDisciplina();
   const razon = motivo.trim();
   if (razon.length < 3 || razon.length > 1000) return { ok: false, mensaje: 'Indica un motivo de 3 a 1000 caracteres.' };
@@ -611,6 +646,9 @@ export async function revocarActaCompromiso(actaId: string, motivo: string) {
       where: { id: actaId, estado: { in: ['PENDIENTE', 'FIRMADA'] }, fechaGeneracion: { not: null }, revocadaEn: null },
       data: { estado: 'ANULADA', revocadaEn: ahora, anuladaEn: ahora, motivoRevocacion: razon, motivoAnulacion: razon },
     });
+    if (cambio.count === 1 && recrearBorrador) {
+      await reconciliarActasEnTx(tx, acta.becarioId, acta.periodoId);
+    }
     return cambio.count === 1;
   });
   if (!revocada) return { ok: false, mensaje: 'Solo se pueden revocar actas emitidas vigentes.' };

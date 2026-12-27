@@ -26,6 +26,7 @@ export default function CsvUploadPanel() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,16 +91,16 @@ export default function CsvUploadPanel() {
   };
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+    <div className="rounded-xl border border-[#CCCCCC] bg-[#F7F7F7] p-5">
       <h3 className="mb-2.5 text-base font-bold text-[#262626]">
         Actualizar tabla de Estudiantes
       </h3>
-      <p className="mb-4 text-sm text-[#475569]">
+      <p className="mb-4 text-sm text-[#595959]">
         Sube un archivo CSV para añadir estudiantes. Asegúrate de respetar el
         formato exacto de las columnas.
       </p>
 
-      <label className="mb-4 flex w-fit cursor-pointer items-center rounded-lg bg-[#E2E8F0] p-2.5 text-[13px]">
+      <label className="mb-4 flex w-fit cursor-pointer items-center rounded-lg bg-[#CCCCCC]/60 p-2.5 text-[13px]">
         <input
           type="checkbox"
           checked={allowUpdate}
@@ -113,12 +114,12 @@ export default function CsvUploadPanel() {
       <button
         type="button"
         onClick={downloadCsvTemplate}
-        className="mb-5 cursor-pointer rounded-md bg-[#262626] px-4 py-2 text-[13px] text-white hover:bg-[#404040]"
+        className="mb-5 cursor-pointer rounded-md bg-[#262626] px-4 py-2 text-[13px] text-white hover:bg-[#262626]/90"
       >
         ↓ Descargar plantilla CSV
       </button>
 
-      <div className="rounded-lg border-2 border-dashed border-[#CBD5E1] bg-white p-8 text-center">
+      <div className="rounded-lg border-2 border-dashed border-[#CCCCCC] bg-white p-8 text-center">
         <input
           type="file"
           accept=".csv"
@@ -156,20 +157,20 @@ export default function CsvUploadPanel() {
             </div>
           )}
 
-          <div className="mt-2.5 max-h-[400px] overflow-y-auto rounded-lg border border-[#E2E8F0]">
+          <div className="mt-2.5 max-h-[400px] overflow-y-auto rounded-lg border border-[#CCCCCC]">
             <table className="w-full border-collapse text-[13px]">
-              <thead className="sticky top-0 bg-[#F1F5F9]">
+              <thead className="sticky top-0 bg-[#F7F7F7]">
                 <tr>
-                  <th className="border-b border-[#CBD5E1] p-2 text-left">
+                  <th className="border-b border-[#CCCCCC] p-2 text-left">
                     Documento
                   </th>
-                  <th className="border-b border-[#CBD5E1] p-2 text-left">
+                  <th className="border-b border-[#CCCCCC] p-2 text-left">
                     Nombre Compuesto
                   </th>
-                  <th className="border-b border-[#CBD5E1] p-2 text-center">
+                  <th className="border-b border-[#CCCCCC] p-2 text-center">
                     Acción
                   </th>
-                  <th className="border-b border-[#CBD5E1] p-2 text-left">
+                  <th className="border-b border-[#CCCCCC] p-2 text-left">
                     Estado / Errores
                   </th>
                 </tr>
@@ -181,8 +182,8 @@ export default function CsvUploadPanel() {
                   return (
                     <tr
                       key={i}
-                      className={`border-b border-[#F1F5F9] ${
-                        isError ? 'bg-[#FEF2F2]' : 'bg-white'
+                      className={`border-b border-neutral-100 ${
+                        isError ? 'bg-[#A3161A]/10' : 'bg-white'
                       }`}
                     >
                       <td className="p-2">{s.id || '-'}</td>
@@ -197,7 +198,7 @@ export default function CsvUploadPanel() {
                             className={`rounded-full px-2 py-0.5 text-[11px] ${
                               s.estado === 'Nuevo'
                                 ? 'bg-[#078930]/10 text-[#078930]'
-                                : 'bg-[#C9A227]/15 text-[#7A5E0A]'
+                                : 'bg-[#FCD116]/25 text-[#262626]'
                             }`}
                           >
                             {s.estado}

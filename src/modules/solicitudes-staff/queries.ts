@@ -1,7 +1,40 @@
 import { db } from '@/lib/db';
 import { fechaYmdBogota, parseFechaBogota } from '@/lib/fechas';
+import { toMin } from '@/modules/horario/constants';
 
-const HORA_FIN_RE = /^\d{2}:\d{2}(?::\d{2})?$/;
+const HORA_12_RE = /^(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)$/i;
+const HORA_FIN_RE = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
+
+/**
+ * Normaliza una hora en formato 12 h (`'06:00 PM'`, `'10:00AM'`) o 24 h (`'18:00'`, `'18:00:00'`)
+ * a formato 24 h (`'HH:mm'` o `'HH:mm:ss'`). Retorna `null` si el valor no es válido.
+ */
+export function normalizarHora24(hora: string): string | null {
+  const limpio = hora.trim();
+  const match12 = HORA_12_RE.exec(limpio);
+  if (match12) {
+    const h12 = match12[1].padStart(2, '0');
+    const mm = match12[2];
+    const ampm = match12[3].toUpperCase();
+    const min = toMin(`${h12}:${mm} ${ampm}`);
+    if (min === null || !Number.isFinite(min) || min < 0 || min >= 1440) {
+      return null;
+    }
+    const hh = String(Math.floor(min / 60)).padStart(2, '0');
+    const rest = String(min % 60).padStart(2, '0');
+    return `${hh}:${rest}`;
+  }
+
+  const match24 = HORA_FIN_RE.exec(limpio);
+  if (match24) {
+    const hh = match24[1].padStart(2, '0');
+    const mm = match24[2];
+    const ss = match24[3];
+    return ss ? `${hh}:${mm}:${ss}` : `${hh}:${mm}`;
+  }
+
+  return null;
+}
 
 export function calcularValoracionPendiente(
   estadoSolicitud: 'PENDIENTE' | 'APROBADA' | 'RECHAZADA',
@@ -12,7 +45,7 @@ export function calcularValoracionPendiente(
 ): boolean {
   if (estadoSolicitud !== 'APROBADA' || asignados.length === 0) return false;
   if (asignados.every((b) => b.calificacion != null)) return false;
-  const horaNorm = HORA_FIN_RE.test(horaFin.trim()) ? horaFin.trim() : '23:59:59';
+  const horaNorm = normalizarHora24(horaFin) ?? '23:59:59';
   const fin = parseFechaBogota(`${fechaYmdBogota(fecha)}T${horaNorm}`);
   if (Number.isNaN(fin.getTime())) return false;
   return fin.getTime() <= ahoraMs;

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => {
   const db = {
     $executeRaw: vi.fn(),
     actaLlamado: { findFirst: vi.fn() },
-    becario: { findMany: vi.fn(), findUnique: vi.fn() },
+    becario: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn() },
     usuario: { create: vi.fn(), update: vi.fn() },
     dependencia: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), update: vi.fn() },
     periodoAcademico: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -123,6 +123,7 @@ describe('Disciplina y permisos', () => {
     expect(mocks.db.actaCompromiso.updateMany).not.toHaveBeenCalled();
   });
   it('emite llamado manual y crea acta al tercer llamado vigente', async () => {
+    mocks.db.becario.findFirst.mockResolvedValue({ id: 'b1' });
     mocks.db.llamadoAtencion.count.mockResolvedValue(3);
     mocks.db.actaCompromiso.findMany.mockResolvedValue([]);
     const form = new FormData();

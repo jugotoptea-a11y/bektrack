@@ -1,9 +1,11 @@
 'use client';
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import {
   Check,
   ExternalLink,
   FileText,
+  Pencil,
+  Plus,
   Printer,
   ShieldAlert,
   Undo2,
@@ -12,8 +14,10 @@ import {
 import {
   emitirActaCompromiso,
   emitirLlamadoManual,
+  guardarPlantillaActa,
   levantarLlamado,
   marcarActaFirmada,
+  prepararActaCompromiso,
   revisarExcusa,
   revocarActaCompromiso,
 } from '@/modules/disciplina/actions';
@@ -40,6 +44,7 @@ export type ExcusaAdminItem = {
 
 export type LlamadoAdminItem = {
   id: string;
+  becarioId: string;
   becarioNombre: string;
   becarioDocumento: string;
   eventoNombre: string | null;
@@ -47,11 +52,13 @@ export type LlamadoAdminItem = {
   motivo: string;
   estado: 'VIGENTE' | 'ANULADO';
   motivoAnulacion: string | null;
+  vinculadoActaActiva: boolean;
   creadoEnTexto: string;
 };
 
 export type ActaAdminItem = {
   id: string;
+  becarioId: string;
   becarioNombre: string;
   becarioDocumento: string;
   numeroCiclo: number;
@@ -68,6 +75,7 @@ export type PlantillaActaItem = {
   nombre: string;
   descripcion: string | null;
   cuerpoTexto: string;
+  activa: boolean;
 };
 
 type Seccion = 'llamados' | 'excusas' | 'actas';
@@ -79,12 +87,33 @@ type AccionDialogo =
   | { tipo: 'REVOCAR'; id: string }
   | null;
 
+const PLACEHOLDERS_PLANTILLA = [
+  '{nombre}',
+  '{documento}',
+  '{promocion}',
+  '{fecha_acta}',
+  '{fechas_llamados}',
+  '{motivos_llamados}',
+] as const;
+
 function contarOpciones(valores: string[]): OpcionFiltroColumna[] {
   const mapa = new Map<string, number>();
   for (const v of valores) mapa.set(v, (mapa.get(v) ?? 0) + 1);
   return Array.from(mapa.entries())
     .sort(([a], [b]) => a.localeCompare(b, 'es'))
     .map(([value, count]) => ({ value, label: value, count }));
+}
+
+function ordenarPorEstado<T extends { estado: string }>(
+  items: T[],
+  orden: 'asc' | 'desc' | null,
+): T[] {
+  if (!orden) return items;
+  return [...items].sort((a, b) =>
+    orden === 'asc'
+      ? a.estado.localeCompare(b.estado, 'es')
+      : b.estado.localeCompare(a.estado, 'es'),
+  );
 }
 
 export function PanelDisciplinaAdmin({
@@ -107,9 +136,13 @@ export function PanelDisciplinaAdmin({
   const [filtroExcusa, setFiltroExcusa] = useState<string[]>([]);
   const [filtroLlamado, setFiltroLlamado] = useState<string[]>([]);
   const [filtroActa, setFiltroActa] = useState<string[]>([]);
+  const [ordenExcusa, setOrdenExcusa] = useState<'asc' | 'desc' | null>(null);
+  const [ordenLlamado, setOrdenLlamado] = useState<'asc' | 'desc' | null>(null);
+  const [ordenActa, setOrdenActa] = useState<'asc' | 'desc' | null>(null);
 
   const [becarioSel, setBecarioSel] = useState('');
   const [emitirAbierto, setEmitirAbierto] = useState(false);
+  const emitirFormRef = useRef<HTMLFormElement>(null);
   const [msgLlamado, accionLlamado, cargandoLlamado] = useActionState(
     emitirLlamadoManual,
     undefined,
@@ -117,19 +150,68 @@ export function PanelDisciplinaAdmin({
 
   const [accionDialogo, setAccionDialogo] = useState<AccionDialogo>(null);
   const [textoDialogo, setTextoDialogo] = useState('');
+  const [recrearBorrador, setRecrearBorrador] = useState(false);
   const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const emitirDialogRef = useRef<HTMLDialogElement>(null);
 
-  // Plantillas de acta (emisión)
+  // Emisión de actas (preview + edición opcional + snapshot)
   const [plantillaActiva, setPlantillaActiva] = useState<string | null>(null);
   const [plantillaSel, setPlantillaSel] = useState('');
   const [llamadosSel, setLlamadosSel] = useState<string[]>([]);
   const [fechaGeneracion, setFechaGeneracion] = useState(hoyBogotaYmd());
+  const [cuerpoFinal, setCuerpoFinal] = useState('');
+  const [textoPreparado, setTextoPreparado] = useState(false);
+  const [preparandoTexto, setPreparandoTexto] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cargandoPreview, setCargandoPreview] = useState(false);
   const [errorPlantilla, setErrorPlantilla] = useState<string | null>(null);
   const plantillaDialogRef = useRef<HTMLDialogElement>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewSeqRef = useRef(0);
+
+  // CRUD de plantillas de acta
+  const [crudAbierto, setCrudAbierto] = useState(false);
+  const crudDialogRef = useRef<HTMLDialogElement>(null);
+  const [tplEditId, setTplEditId] = useState<string | null>(null);
+  const [tplNombre, setTplNombre] = useState('');
+  const [tplDescripcion, setTplDescripcion] = useState('');
+  const [tplCuerpo, setTplCuerpo] = useState('');
+  const [tplActiva, setTplActiva] = useState(true);
+  const [msgPlantillaCrud, setMsgPlantillaCrud] = useState<{
+    ok: boolean;
+    mensaje: string;
+  } | null>(null);
+
+  const limpiarPreview = useCallback(() => {
+    previewSeqRef.current += 1;
+    if (previewAbortRef.current) {
+      previewAbortRef.current.abort();
+      previewAbortRef.current = null;
+    }
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewUrl(null);
+    setCargandoPreview(false);
+  }, []);
+
+  const establecerPreviewUrl = useCallback((url: string | null) => {
+    if (previewUrlRef.current && previewUrlRef.current !== url) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+    previewUrlRef.current = url;
+    setPreviewUrl(url);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewAbortRef.current) previewAbortRef.current.abort();
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const dlg = dialogRef.current;
@@ -148,14 +230,24 @@ export function PanelDisciplinaAdmin({
       if (!dlg.open) dlg.showModal();
     } else if (dlg.open) {
       dlg.close();
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
+      limpiarPreview();
       setLlamadosSel([]);
       setPlantillaSel('');
+      setCuerpoFinal('');
+      setTextoPreparado(false);
       setErrorPlantilla(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plantillaActiva]);
+  }, [plantillaActiva, limpiarPreview]);
+
+  useEffect(() => {
+    const dlg = crudDialogRef.current;
+    if (!dlg) return;
+    if (crudAbierto) {
+      if (!dlg.open) dlg.showModal();
+    } else if (dlg.open) {
+      dlg.close();
+    }
+  }, [crudAbierto]);
 
   useEffect(() => {
     const dlg = emitirDialogRef.current;
@@ -167,12 +259,13 @@ export function PanelDisciplinaAdmin({
     }
   }, [emitirAbierto]);
 
-  // Cierra el diálogo de "emitir llamado" al tener éxito.
+  // Cierra y limpia el formulario de "emitir llamado" al tener éxito.
   useEffect(() => {
     if (typeof msgLlamado === 'string' && msgLlamado.includes('emitido')) {
       setAviso({ ok: true, mensaje: msgLlamado });
       setEmitirAbierto(false);
       setBecarioSel('');
+      emitirFormRef.current?.reset();
     }
   }, [msgLlamado]);
 
@@ -186,10 +279,12 @@ export function PanelDisciplinaAdmin({
 
   const vigentes = llamados.filter((l) => l.estado === 'VIGENTE').length;
   const excusasPendientes = excusas.filter((e) => e.estado === 'PENDIENTE').length;
-  const actasActivas = actas.filter((a) => !a.revocada).length;
+  const actasActivas = actas.filter((a) => a.estado !== 'ANULADA').length;
+  const plantillasActivas = plantillas.filter((p) => p.activa);
 
   function abrirDialogo(accion: Exclude<AccionDialogo, null>) {
     setTextoDialogo('');
+    setRecrearBorrador(false);
     setErrorDialogo(null);
     setAccionDialogo(accion);
   }
@@ -207,25 +302,28 @@ export function PanelDisciplinaAdmin({
     }
 
     const actual = accionDialogo;
-    setAccionDialogo(null);
+    const recrear = recrearBorrador;
+    setErrorDialogo(null);
     setAviso(null);
     iniciarTransicion(async () => {
       try {
-        if (actual.tipo === 'REVISAR') {
-          const res = await revisarExcusa(actual.id, actual.decision, texto);
-          setAviso({ ok: res.ok, mensaje: res.mensaje });
-        } else if (actual.tipo === 'LEVANTAR') {
-          const res = await levantarLlamado(actual.id, texto);
-          setAviso({ ok: res.ok, mensaje: res.mensaje });
-        } else if (actual.tipo === 'REVOCAR') {
-          const res = await revocarActaCompromiso(actual.id, texto);
-          setAviso({ ok: res.ok, mensaje: res.mensaje });
-        } else {
-          const res = await marcarActaFirmada(actual.id, texto);
-          setAviso({ ok: res.ok, mensaje: res.mensaje });
+        const res =
+          actual.tipo === 'REVISAR'
+            ? await revisarExcusa(actual.id, actual.decision, texto)
+            : actual.tipo === 'LEVANTAR'
+              ? await levantarLlamado(actual.id, texto)
+              : actual.tipo === 'REVOCAR'
+                ? await revocarActaCompromiso(actual.id, texto, recrear)
+                : await marcarActaFirmada(actual.id, texto);
+
+        if (!res.ok) {
+          setErrorDialogo(res.mensaje);
+          return;
         }
+        setAviso({ ok: true, mensaje: res.mensaje });
+        setAccionDialogo(null);
       } catch {
-        setAviso({ ok: false, mensaje: 'No se pudo completar la operación.' });
+        setErrorDialogo('No se pudo completar la operación.');
       }
     });
   }
@@ -250,83 +348,209 @@ export function PanelDisciplinaAdmin({
         ? 'Motivo (obligatorio)'
         : 'Observaciones del acta firmada (opcional)';
 
-  function abrirPlantillas(actaId: string) {
+  function abrirEmisionActa(actaId: string) {
+    limpiarPreview();
     setPlantillaSel('');
     setLlamadosSel([]);
     setFechaGeneracion(hoyBogotaYmd());
-    setPreviewUrl(null);
+    setCuerpoFinal('');
+    setTextoPreparado(false);
     setErrorPlantilla(null);
     setPlantillaActiva(actaId);
+  }
+
+  function reiniciarFormularioEmision() {
+    setCuerpoFinal('');
+    setTextoPreparado(false);
+    limpiarPreview();
+    setErrorPlantilla(null);
+  }
+
+  function abrirCrudPlantillas() {
+    setTplEditId(null);
+    setTplNombre('');
+    setTplDescripcion('');
+    setTplCuerpo('');
+    setTplActiva(true);
+    setMsgPlantillaCrud(null);
+    setCrudAbierto(true);
+  }
+
+  function cargarPlantillaEnEditor(p: PlantillaActaItem) {
+    setTplEditId(p.id);
+    setTplNombre(p.nombre);
+    setTplDescripcion(p.descripcion ?? '');
+    setTplCuerpo(p.cuerpoTexto);
+    setTplActiva(p.activa);
+    setMsgPlantillaCrud(null);
+  }
+
+  function guardarPlantillaSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setMsgPlantillaCrud(null);
+    iniciarTransicion(async () => {
+      try {
+        const res = await guardarPlantillaActa(
+          {
+            nombre: tplNombre,
+            descripcion: tplDescripcion.trim() || null,
+            cuerpoTexto: tplCuerpo,
+            activa: tplActiva,
+          },
+          tplEditId ?? undefined,
+        );
+        setMsgPlantillaCrud({ ok: res.ok, mensaje: res.mensaje });
+        if (res.ok && !tplEditId) {
+          setTplNombre('');
+          setTplDescripcion('');
+          setTplCuerpo('');
+          setTplActiva(true);
+        }
+      } catch {
+        setMsgPlantillaCrud({
+          ok: false,
+          mensaje: 'No se pudo guardar la plantilla.',
+        });
+      }
+    });
   }
 
   const actaEnEdicion = actas.find((a) => a.id === plantillaActiva);
   const llamadosDisponibles = actaEnEdicion
     ? llamados.filter(
         (l) =>
-          l.becarioDocumento === actaEnEdicion.becarioDocumento &&
-          l.estado === 'VIGENTE',
+          l.becarioId === actaEnEdicion.becarioId &&
+          l.estado === 'VIGENTE' &&
+          !l.vinculadoActaActiva,
       )
     : [];
+
+  async function manejarPrepararTexto() {
+    if (!plantillaActiva || !plantillaSel || llamadosSel.length !== 3) {
+      setErrorPlantilla('Selecciona una plantilla y exactamente 3 llamados vigentes.');
+      return;
+    }
+    setPreparandoTexto(true);
+    setErrorPlantilla(null);
+    try {
+      const res = await prepararActaCompromiso({
+        actaId: plantillaActiva,
+        plantillaId: plantillaSel,
+        llamadoIds: llamadosSel,
+        fechaGeneracion,
+      });
+      if (!res.ok) {
+        setErrorPlantilla(res.mensaje);
+        return;
+      }
+      limpiarPreview();
+      setCuerpoFinal(res.texto);
+      setTextoPreparado(true);
+    } catch {
+      setErrorPlantilla('No se pudo preparar el texto del acta.');
+    } finally {
+      setPreparandoTexto(false);
+    }
+  }
 
   async function generarPreview() {
     if (!plantillaActiva || !plantillaSel || llamadosSel.length !== 3) {
       setErrorPlantilla('Selecciona una plantilla y exactamente 3 llamados vigentes.');
       return;
     }
+    const seq = ++previewSeqRef.current;
+    if (previewAbortRef.current) {
+      previewAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+
     setCargandoPreview(true);
     setErrorPlantilla(null);
     try {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
       const res = await fetch('/api/disciplina/actas/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           actaId: plantillaActiva,
           plantillaId: plantillaSel,
           llamadoIds: llamadosSel,
           fechaGeneracion,
+          cuerpoFinal: cuerpoFinal.trim() ? cuerpoFinal : undefined,
         }),
       });
+      if (seq !== previewSeqRef.current) return;
       if (!res.ok) {
-        setPreviewUrl(null);
-        setErrorPlantilla('No se pudo generar la vista previa del acta.');
+        let mensajeError = 'No se pudo generar la vista previa del acta.';
+        try {
+          const body = (await res.json()) as { error?: string };
+          if (body?.error) mensajeError = body.error;
+        } catch {
+          // Mantiene mensaje por defecto si la respuesta no es JSON.
+        }
+        establecerPreviewUrl(null);
+        setErrorPlantilla(mensajeError);
         return;
       }
       const blob = await res.blob();
-      setPreviewUrl(URL.createObjectURL(blob));
-    } catch {
-      setPreviewUrl(null);
+      if (seq !== previewSeqRef.current) return;
+      establecerPreviewUrl(URL.createObjectURL(blob));
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (seq !== previewSeqRef.current) return;
+      establecerPreviewUrl(null);
       setErrorPlantilla('No se pudo generar la vista previa del acta.');
     } finally {
-      setCargandoPreview(false);
+      if (seq === previewSeqRef.current) {
+        setCargandoPreview(false);
+        previewAbortRef.current = null;
+      }
     }
   }
 
-  async function confirmarEmision() {
-    if (!plantillaActiva || llamadosSel.length !== 3) return;
+  function confirmarEmision() {
+    if (!plantillaActiva || !plantillaSel || llamadosSel.length !== 3 || !previewUrl) return;
+    setErrorPlantilla(null);
     setAviso(null);
-    try {
-      const res = await emitirActaCompromiso(
-        plantillaActiva,
-        llamadosSel,
-        plantillaSel,
-        fechaGeneracion,
-      );
-      setAviso({ ok: res.ok, mensaje: res.mensaje });
-      if (res.ok) setPlantillaActiva(null);
-    } catch {
-      setAviso({ ok: false, mensaje: 'No se pudo emitir el acta.' });
-    }
+    iniciarTransicion(async () => {
+      try {
+        const res = await emitirActaCompromiso({
+          actaId: plantillaActiva,
+          plantillaId: plantillaSel,
+          llamadoIds: llamadosSel,
+          fechaGeneracion,
+          cuerpoFinal: cuerpoFinal.trim() ? cuerpoFinal : undefined,
+        });
+        if (!res.ok) {
+          setErrorPlantilla(res.mensaje);
+          return;
+        }
+        setAviso({ ok: true, mensaje: res.mensaje });
+        setPlantillaActiva(null);
+      } catch {
+        setErrorPlantilla('No se pudo emitir el acta.');
+      }
+    });
   }
 
-  const excusasFiltradas = excusas.filter(
-    (e) => filtroExcusa.length === 0 || filtroExcusa.includes(e.estado),
+  const excusasFiltradas = ordenarPorEstado(
+    excusas.filter(
+      (e) => filtroExcusa.length === 0 || filtroExcusa.includes(e.estado),
+    ),
+    ordenExcusa,
   );
-  const llamadosFiltrados = llamados.filter(
-    (l) => filtroLlamado.length === 0 || filtroLlamado.includes(l.estado),
+  const llamadosFiltrados = ordenarPorEstado(
+    llamados.filter(
+      (l) => filtroLlamado.length === 0 || filtroLlamado.includes(l.estado),
+    ),
+    ordenLlamado,
   );
-  const actasFiltradas = actas.filter(
-    (a) => filtroActa.length === 0 || filtroActa.includes(a.estado),
+  const actasFiltradas = ordenarPorEstado(
+    actas.filter(
+      (a) => filtroActa.length === 0 || filtroActa.includes(a.estado),
+    ),
+    ordenActa,
   );
 
   const opcionesEstadoExcusa = contarOpciones(excusas.map((e) => e.estado));
@@ -405,6 +629,17 @@ export function PanelDisciplinaAdmin({
                 placeholder="Escribe aquí..."
                 className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
               />
+              {accionDialogo.tipo === 'REVOCAR' && (
+                <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-[#262626] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={recrearBorrador}
+                    onChange={(e) => setRecrearBorrador(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[#A3161A] cursor-pointer"
+                  />
+                  <span>Crear nuevo borrador para reemitir</span>
+                </label>
+              )}
               {errorDialogo && <EstadoMensaje mensaje={errorDialogo} ok={false} />}
             </div>
             <div className="flex justify-end gap-2 pt-1">
@@ -440,7 +675,7 @@ export function PanelDisciplinaAdmin({
         aria-labelledby="emitir-dialog-titulo"
         className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-[#CCCCCC] bg-white p-0 text-left shadow-2xl"
       >
-        <form action={accionLlamado} className="p-5 space-y-4">
+        <form ref={emitirFormRef} action={accionLlamado} className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-3">
             <h3 id="emitir-dialog-titulo" className="text-base font-bold text-[#262626] flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-[#A3161A]" />
@@ -493,7 +728,181 @@ export function PanelDisciplinaAdmin({
         </form>
       </dialog>
 
-      {/* Diálogo Plantillas de acta (preview + emisión) */}
+      {/* Diálogo CRUD de plantillas de acta */}
+      <dialog
+        ref={crudDialogRef}
+        onCancel={(e) => {
+          e.preventDefault();
+          setCrudAbierto(false);
+        }}
+        onClick={(e) => {
+          if (e.target === crudDialogRef.current) setCrudAbierto(false);
+        }}
+        aria-labelledby="crud-plantillas-titulo"
+        className="m-auto w-[min(94vw,52rem)] rounded-2xl border border-[#CCCCCC] bg-white p-0 text-left shadow-2xl"
+      >
+        <div className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-3">
+            <h3
+              id="crud-plantillas-titulo"
+              className="text-base font-bold text-[#262626] flex items-center gap-2"
+            >
+              <FileText className="h-4 w-4 text-[#A3161A]" />
+              Plantillas de acta
+            </h3>
+            <button
+              type="button"
+              onClick={() => setCrudAbierto(false)}
+              aria-label="Cerrar ventana"
+              className="rounded-lg p-1 text-[#595959] hover:bg-neutral-100 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#595959]">
+                  Plantillas registradas ({plantillas.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTplEditId(null);
+                    setTplNombre('');
+                    setTplDescripcion('');
+                    setTplCuerpo('');
+                    setTplActiva(true);
+                    setMsgPlantillaCrud(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1 text-[11px] font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Nueva plantilla
+                </button>
+              </div>
+              {plantillas.length === 0 ? (
+                <p className="text-xs text-[#595959]">Aún no hay plantillas creadas.</p>
+              ) : (
+                <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                  {plantillas.map((p) => (
+                    <div
+                      key={p.id}
+                      className={`rounded-lg border p-3 text-xs space-y-1 ${
+                        tplEditId === p.id
+                          ? 'border-[#A3161A] bg-[#A3161A]/5'
+                          : 'border-[#CCCCCC]/70 bg-[#F7F7F7]/50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#262626] truncate">{p.nombre}</p>
+                          <span
+                            className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              p.activa
+                                ? 'bg-[#078930]/15 text-[#078930]'
+                                : 'bg-neutral-200 text-[#595959]'
+                            }`}
+                          >
+                            {p.activa ? 'Activa' : 'Inactiva'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => cargarPlantillaEnEditor(p)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#CCCCCC] bg-white px-2 py-1 text-[11px] font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] cursor-pointer"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Editar
+                        </button>
+                      </div>
+                      {p.descripcion && (
+                        <p className="text-[#595959] line-clamp-2">{p.descripcion}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={guardarPlantillaSubmit} className="space-y-3">
+              <p className="text-xs font-bold text-[#262626]">
+                {tplEditId ? 'Editar plantilla' : 'Crear nueva plantilla'}
+              </p>
+              <label className="block space-y-1 text-xs font-bold text-[#595959]">
+                <span>Nombre</span>
+                <input
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={tplNombre}
+                  onChange={(e) => setTplNombre(e.target.value)}
+                  placeholder="Ej. Inasistencia reiterada"
+                  className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1 text-xs font-bold text-[#595959]">
+                <span>Descripción (opcional)</span>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={tplDescripcion}
+                  onChange={(e) => setTplDescripcion(e.target.value)}
+                  placeholder="Cuándo usar esta plantilla..."
+                  className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1 text-xs font-bold text-[#595959]">
+                <span>Cuerpo de la plantilla (texto plano)</span>
+                <textarea
+                  required
+                  rows={6}
+                  maxLength={2800}
+                  value={tplCuerpo}
+                  onChange={(e) => setTplCuerpo(e.target.value)}
+                  placeholder="Escribe el texto del acta..."
+                  className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-xs font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+                />
+              </label>
+              <p className="text-[11px] text-[#595959]">
+                Marcadores permitidos:{' '}
+                <span className="font-mono text-[#262626]">
+                  {PLACEHOLDERS_PLANTILLA.join(', ')}
+                </span>
+              </p>
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#262626] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={tplActiva}
+                  onChange={(e) => setTplActiva(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#A3161A] cursor-pointer"
+                />
+                <span>Plantilla activa para emitir actas</span>
+              </label>
+              <EstadoMensaje mensaje={msgPlantillaCrud} />
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCrudAbierto(false)}
+                  className="rounded-lg border border-[#CCCCCC] bg-white px-3.5 py-2 text-xs font-semibold text-[#595959] hover:text-[#262626] cursor-pointer"
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="submit"
+                  disabled={pendiente}
+                  className="rounded-lg bg-[#A3161A] px-4 py-2 text-xs font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 cursor-pointer"
+                >
+                  {pendiente ? 'Guardando...' : tplEditId ? 'Guardar cambios' : 'Crear plantilla'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </dialog>
+
+      {/* Diálogo Emisión de acta (preview + edición opcional + emisión) */}
       <dialog
         ref={plantillaDialogRef}
         onCancel={(e) => {
@@ -504,7 +913,7 @@ export function PanelDisciplinaAdmin({
           if (e.target === plantillaDialogRef.current) setPlantillaActiva(null);
         }}
         aria-labelledby="plantillas-dialog-titulo"
-        className="m-auto w-[min(92vw,44rem)] rounded-2xl border border-[#CCCCCC] bg-white p-0 text-left shadow-2xl"
+        className="m-auto w-[min(92vw,46rem)] rounded-2xl border border-[#CCCCCC] bg-white p-0 text-left shadow-2xl"
       >
         {actaEnEdicion && (
           <div className="p-5 space-y-4">
@@ -530,11 +939,14 @@ export function PanelDisciplinaAdmin({
               <span>Plantilla de acta</span>
               <select
                 value={plantillaSel}
-                onChange={(e) => setPlantillaSel(e.target.value)}
+                onChange={(e) => {
+                  setPlantillaSel(e.target.value);
+                  reiniciarFormularioEmision();
+                }}
                 className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
               >
                 <option value="">Selecciona una plantilla...</option>
-                {plantillas.map((p) => (
+                {plantillasActivas.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nombre}
                   </option>
@@ -548,7 +960,7 @@ export function PanelDisciplinaAdmin({
               </span>
               {llamadosDisponibles.length === 0 ? (
                 <p className="text-xs text-[#595959]">
-                  No hay llamados vigentes para este becario en el periodo.
+                  No hay llamados vigentes libres para este becario en el periodo.
                 </p>
               ) : (
                 <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
@@ -562,15 +974,16 @@ export function PanelDisciplinaAdmin({
                         <input
                           type="checkbox"
                           checked={marcado}
-                          onChange={() =>
+                          onChange={() => {
                             setLlamadosSel((prev) =>
                               marcado
                                 ? prev.filter((x) => x !== l.id)
                                 : prev.length >= 3
                                   ? prev
                                   : [...prev, l.id],
-                            )
-                          }
+                            );
+                            reiniciarFormularioEmision();
+                          }}
                           className="mt-0.5 h-3.5 w-3.5 accent-[#A3161A] cursor-pointer"
                         />
                         <span className="min-w-0">
@@ -591,10 +1004,30 @@ export function PanelDisciplinaAdmin({
               <input
                 type="date"
                 value={fechaGeneracion}
-                onChange={(e) => setFechaGeneracion(e.target.value)}
+                onChange={(e) => {
+                  setFechaGeneracion(e.target.value);
+                  reiniciarFormularioEmision();
+                }}
                 className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
               />
             </label>
+
+            {textoPreparado && (
+              <label className="block space-y-1 text-xs font-bold text-[#595959]">
+                <span>Texto final del acta (editable antes de previsualizar y emitir)</span>
+                <textarea
+                  rows={8}
+                  maxLength={12000}
+                  value={cuerpoFinal}
+                  onChange={(e) => {
+                    setCuerpoFinal(e.target.value);
+                    limpiarPreview();
+                    setErrorPlantilla(null);
+                  }}
+                  className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-xs font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+                />
+              </label>
+            )}
 
             {previewUrl && (
               <div className="space-y-2">
@@ -612,6 +1045,15 @@ export function PanelDisciplinaAdmin({
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <button
                 type="button"
+                onClick={manejarPrepararTexto}
+                disabled={preparandoTexto || !plantillaSel || llamadosSel.length !== 3}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3.5 py-2 text-xs font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] disabled:opacity-50 cursor-pointer"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                {preparandoTexto ? 'Preparando...' : 'Preparar texto'}
+              </button>
+              <button
+                type="button"
                 onClick={generarPreview}
                 disabled={cargandoPreview || !plantillaSel || llamadosSel.length !== 3}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3.5 py-2 text-xs font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] disabled:opacity-50 cursor-pointer"
@@ -622,10 +1064,10 @@ export function PanelDisciplinaAdmin({
               <button
                 type="button"
                 onClick={confirmarEmision}
-                disabled={!plantillaSel || llamadosSel.length !== 3 || !previewUrl}
+                disabled={!plantillaSel || llamadosSel.length !== 3 || !previewUrl || pendiente}
                 className="rounded-lg bg-[#A3161A] px-4 py-2 text-xs font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 cursor-pointer"
               >
-                Emitir acta
+                {pendiente ? 'Emitiendo...' : 'Emitir acta'}
               </button>
             </div>
           </div>
@@ -636,7 +1078,7 @@ export function PanelDisciplinaAdmin({
 
       {/* Tarjetas resumen como pestañas */}
       <div className="grid gap-3 sm:grid-cols-3">
-        {tarjeta('llamados', 'Llamados de atención', vigentes, `${llamados.length} registros · vigentes destacados`)}
+        {tarjeta('llamados', 'Llamados vigentes', vigentes, `${llamados.length} registros · vigentes destacados`)}
         {tarjeta('excusas', 'Excusas radicadas', excusasPendientes, `${excusas.length} registros · pendientes destacadas`)}
         {tarjeta('actas', 'Actas de compromiso', actasActivas, `${actas.length} registros · activas destacadas`)}
       </div>
@@ -650,8 +1092,8 @@ export function PanelDisciplinaAdmin({
             <div className="flex flex-wrap items-center gap-2">
               <FiltroColumnaExcel
                 titulo="Estado"
-                ordenActivo={null}
-                onOrdenar={() => {}}
+                ordenActivo={ordenLlamado}
+                onOrdenar={setOrdenLlamado}
                 opciones={opcionesEstadoLlamado}
                 seleccionados={filtroLlamado}
                 onAplicarFiltro={setFiltroLlamado}
@@ -734,8 +1176,8 @@ export function PanelDisciplinaAdmin({
             </h2>
             <FiltroColumnaExcel
               titulo="Estado"
-              ordenActivo={null}
-              onOrdenar={() => {}}
+              ordenActivo={ordenExcusa}
+              onOrdenar={setOrdenExcusa}
               opciones={opcionesEstadoExcusa}
               seleccionados={filtroExcusa}
               onAplicarFiltro={setFiltroExcusa}
@@ -828,14 +1270,24 @@ export function PanelDisciplinaAdmin({
             <h2 className="text-base font-extrabold text-[#262626]">
               Actas de Compromiso (3 llamados = 1 acta) ({actasFiltradas.length})
             </h2>
-            <FiltroColumnaExcel
-              titulo="Estado"
-              ordenActivo={null}
-              onOrdenar={() => {}}
-              opciones={opcionesEstadoActa}
-              seleccionados={filtroActa}
-              onAplicarFiltro={setFiltroActa}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <FiltroColumnaExcel
+                titulo="Estado"
+                ordenActivo={ordenActa}
+                onOrdenar={setOrdenActa}
+                opciones={opcionesEstadoActa}
+                seleccionados={filtroActa}
+                onAplicarFiltro={setFiltroActa}
+              />
+              <button
+                type="button"
+                onClick={abrirCrudPlantillas}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] cursor-pointer"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Plantillas de acta
+              </button>
+            </div>
           </div>
 
           {actasFiltradas.length === 0 ? (
@@ -852,7 +1304,13 @@ export function PanelDisciplinaAdmin({
                   (a.estado === 'PENDIENTE' || a.estado === 'FIRMADA') &&
                   a.emitida &&
                   !a.revocada;
-                const puedeDescargar = a.emitida;
+                const etiquetaBadge = a.revocada
+                  ? 'Revocada'
+                  : a.estado === 'ANULADA'
+                    ? 'Anulada'
+                    : a.emitida
+                      ? 'Emitida'
+                      : 'Borrador';
                 return (
                   <div
                     key={a.id}
@@ -862,7 +1320,7 @@ export function PanelDisciplinaAdmin({
                       <p className="font-extrabold text-[#262626]">
                         {a.becarioNombre} ({a.becarioDocumento}) · Ciclo #{a.numeroCiclo}
                         <span className="ml-2 rounded-full bg-[#A3161A]/10 px-2 py-0.5 text-[10px] font-bold text-[#A3161A]">
-                          {a.revocada ? 'Revocada' : a.emitida ? 'Emitida' : 'Borrador'}
+                          {etiquetaBadge}
                         </span>
                       </p>
                       <p className="text-[#595959]">
@@ -874,26 +1332,15 @@ export function PanelDisciplinaAdmin({
                       {a.observaciones && <p className="text-[#595959]">{a.observaciones}</p>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {puedeDescargar && (
-                        <a
-                          href={`/api/disciplina/actas/${a.id}/pdf`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#CCCCCC] px-3 py-1.5 font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A]"
-                        >
-                          <FileText className="h-3.5 w-3.5" />
-                          <span>PDF</span>
-                        </a>
-                      )}
                       {puedeEmitir && (
                         <button
                           type="button"
                           disabled={pendiente}
-                          onClick={() => abrirPlantillas(a.id)}
+                          onClick={() => abrirEmisionActa(a.id)}
                           className="inline-flex items-center gap-1 rounded-lg bg-[#A3161A] px-3 py-1.5 font-bold text-white hover:bg-[#7A1013] cursor-pointer"
                         >
                           <FileText className="h-3.5 w-3.5" />
-                          <span>Plantillas de acta</span>
+                          <span>Emitir acta</span>
                         </button>
                       )}
                       {puedeFirmar && (

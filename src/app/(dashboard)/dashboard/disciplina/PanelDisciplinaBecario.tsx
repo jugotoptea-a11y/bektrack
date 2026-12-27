@@ -51,6 +51,7 @@ export function PanelDisciplinaBecario({
 }) {
   const [seccion, setSeccion] = useState<Seccion>('llamados');
   const [mostrarForm, setMostrarForm] = useState(false);
+  const actasActivas = actas.filter((a) => a.estado !== 'ANULADA').length;
 
   function seleccionarSeccion(nueva: Seccion) {
     setSeccion(nueva);
@@ -118,7 +119,7 @@ export function PanelDisciplinaBecario({
         >
           <p className="text-xs font-bold text-[#595959]">Actas de compromiso</p>
           <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#262626]">
-            {actas.length}
+            {actasActivas}
           </p>
           <p className="mt-1 text-[11px] font-semibold text-[#595959]">
             {actas.length > 0 ? 'Ver actas del periodo →' : 'Sin actas registradas'}
@@ -300,7 +301,9 @@ export function PanelDisciplinaBecario({
                         {a.estado === 'FIRMADA'
                           ? 'Firmada'
                           : a.estado === 'PENDIENTE'
-                            ? 'Pendiente'
+                            ? a.emisionDisponible
+                              ? 'Pendiente'
+                              : 'En elaboración (aún sin emitir)'
                             : 'Anulada'}
                       </span>
                     </div>

@@ -1,14 +1,15 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Eye, X } from 'lucide-react';
-import { obtenerHitosBecario } from '@/modules/crm/actions';
+import { obtenerHitosBecario, type HitoBecario } from '@/modules/crm/actions';
 
-export type HitoBecario = {
-  id: string;
-  titulo: string;
-  detalle: string | null;
-  fechaTexto: string;
+const ETIQUETA_TIPO_HITO: Record<HitoBecario['tipo'], string> = {
+  REGISTRO: 'Registro',
+  LLAMADO: 'Llamado',
+  ACTA: 'Acta',
+  PROYECTO: 'Proyecto',
+  DEPENDENCIA: 'Dependencia',
 };
 
 export function ModalHitosBecario({
@@ -23,6 +24,7 @@ export function ModalHitosBecario({
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const tituloId = useId();
 
   useEffect(() => {
     const dlg = dialogRef.current;
@@ -36,17 +38,15 @@ export function ModalHitosBecario({
 
   async function abrir() {
     setAbierto(true);
-    if (hitos === null) {
-      setCargando(true);
-      setError(null);
-      try {
-        const data = await obtenerHitosBecario(becarioId);
-        setHitos(data);
-      } catch {
-        setError('No se pudieron cargar los hitos del becario.');
-      } finally {
-        setCargando(false);
-      }
+    setCargando(true);
+    setError(null);
+    try {
+      const data = await obtenerHitosBecario(becarioId);
+      setHitos(data);
+    } catch {
+      setError('No se pudieron cargar los hitos del becario.');
+    } finally {
+      setCargando(false);
     }
   }
 
@@ -70,11 +70,11 @@ export function ModalHitosBecario({
         onClick={(e) => {
           if (e.target === dialogRef.current) setAbierto(false);
         }}
-        aria-labelledby="hitos-titulo"
+        aria-labelledby={tituloId}
         className="m-auto w-[min(92vw,34rem)] rounded-2xl border border-[#CCCCCC] bg-white p-0 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-5 py-3.5">
-          <h3 id="hitos-titulo" className="text-base font-bold text-[#262626]">
+          <h3 id={tituloId} className="text-base font-bold text-[#262626]">
             Historial de {becarioNombre}
           </h3>
           <button
@@ -102,10 +102,15 @@ export function ModalHitosBecario({
                   key={h.id}
                   className="rounded-lg border border-[#CCCCCC]/60 bg-[#F7F7F7]/50 p-3"
                 >
-                  <p className="text-xs font-bold text-[#262626]">{h.titulo}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[#262626]">{h.titulo}</p>
+                    <span className="rounded-full bg-[#A3161A]/10 px-2 py-0.5 text-[10px] font-bold text-[#A3161A]">
+                      {ETIQUETA_TIPO_HITO[h.tipo]}
+                    </span>
+                  </div>
                   {h.detalle && <p className="mt-0.5 text-xs text-[#595959]">{h.detalle}</p>}
                   <p className="mt-1 text-[11px] font-semibold text-[#A3161A]">
-                    {h.fechaTexto}
+                    {h.fecha}
                   </p>
                 </li>
               ))}

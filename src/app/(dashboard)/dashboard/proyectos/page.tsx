@@ -107,14 +107,14 @@ export default async function ProyectosPage({
             </option>
           ))}
         </select>
-        <button className="w-full sm:w-auto rounded-lg bg-[#A3161A] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#8a1216] cursor-pointer">
+        <button className="w-full sm:w-auto rounded-lg bg-[#A3161A] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#7A1013] cursor-pointer">
           Filtrar
         </button>
       </form>
 
       {usuario.rol === 'ADMIN' && (
         <details className="rounded-xl border border-[#CCCCCC]/70 bg-white p-4 shadow-sm print:hidden">
-          <summary className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#A3161A]">
+          <summary className="inline-flex cursor-pointer items-center gap-2 text-sm font-bold text-[#A3161A]">
             <Plus className="h-4 w-4" />
             <span>Nuevo proyecto</span>
           </summary>
@@ -147,7 +147,7 @@ export default async function ProyectosPage({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <Link
                       href={`/dashboard/proyectos/${p.id}`}
-                      className="text-base font-semibold text-[#262626] hover:text-[#A3161A] transition-colors"
+                      className="text-base font-bold text-[#262626] hover:text-[#A3161A] transition-colors"
                     >
                       {p.nombre}
                     </Link>

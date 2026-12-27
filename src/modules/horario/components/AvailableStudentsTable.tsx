@@ -132,7 +132,7 @@ export default function AvailableStudentsTable({
 
   if (!hasSelectedDays) {
     return (
-      <div className="mt-6 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-5 py-4 text-center text-sm text-[#64748B]">
+      <div className="mt-6 rounded-xl border border-dashed border-[#CCCCCC] bg-[#F7F7F7] px-5 py-4 text-center text-sm text-[#595959]">
         Selecciona uno o más <strong>días</strong> arriba para ver la
         disponibilidad en tiempo real automáticamente.
       </div>
@@ -181,8 +181,11 @@ export default function AvailableStudentsTable({
             Filtrar Promoción
           </label>
           <div className="relative w-full" ref={dropdownRef}>
-            <div
-              className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-[13px]"
+            <button
+              type="button"
+              aria-expanded={isPromoDropdownOpen}
+              aria-haspopup="listbox"
+              className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-left text-[13px]"
               onClick={() => setIsPromoDropdownOpen(!isPromoDropdownOpen)}
             >
               <span className="truncate">
@@ -199,20 +202,21 @@ export default function AvailableStudentsTable({
               >
                 ▼
               </span>
-            </div>
+            </button>
             <div
               className={`absolute left-0 top-full z-10 mt-1 max-h-[200px] w-full overflow-y-auto rounded-lg border border-[#CCCCCC] bg-white p-1.5 shadow-md ${
                 isPromoDropdownOpen ? 'block' : 'hidden'
               }`}
             >
-              <label
-                className="mb-1 flex cursor-pointer items-center border-b border-[#EEE] px-1.5 py-1.5 text-[13px] font-bold"
+              <button
+                type="button"
+                className="mb-1 flex w-full cursor-pointer items-center border-b border-neutral-200 px-1.5 py-1.5 text-left text-[13px] font-bold hover:bg-[#A3161A]/5"
                 onClick={() => {
                   setPromoFilter([]);
                 }}
               >
                 ☐ Todas
-              </label>
+              </button>
               {promocionesDisponibles.map((p) => (
                 <label
                   key={p}
@@ -256,7 +260,7 @@ export default function AvailableStudentsTable({
         <button
           type="button"
           disabled={selectedRows.size === 0}
-          className="rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#8a1216] disabled:opacity-40 cursor-pointer"
+          className="rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#7A1013] disabled:opacity-40 cursor-pointer"
           onClick={() => {
             const sel = sortedAndFilteredResult.filter((e) =>
               selectedRows.has(e.id),
@@ -299,9 +303,10 @@ export default function AvailableStudentsTable({
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr>
-              <th className="w-[34px] border-b-2 border-[#A3161A]/20 py-2 text-center text-[#5A2021]">
+              <th className="w-[34px] border-b-2 border-[#A3161A]/20 py-2 text-center text-[#7A1013]">
                 <input
                   type="checkbox"
+                  aria-label="Seleccionar todos los estudiantes"
                   checked={
                     selectedRows.size === sortedAndFilteredResult.length &&
                     sortedAndFilteredResult.length > 0
@@ -316,61 +321,121 @@ export default function AvailableStudentsTable({
                 />
               </th>
               <th
-                className="cursor-pointer border-b-2 border-[#A3161A]/20 py-2 text-left text-[#5A2021]"
-                onClick={() => requestSort('promo')}
+                aria-sort={
+                  sortConfig?.key === 'promo'
+                    ? sortConfig.direction === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="border-b-2 border-[#A3161A]/20 py-2 text-left text-[#7A1013]"
               >
-                Prom{' '}
-                {sortConfig?.key === 'promo'
-                  ? sortConfig.direction === 'asc'
-                    ? '↑'
-                    : '↓'
-                  : ''}
+                <button
+                  type="button"
+                  onClick={() => requestSort('promo')}
+                  className="inline-flex cursor-pointer items-center gap-1 text-left font-bold text-[#7A1013] hover:text-[#A3161A]"
+                >
+                  Prom{' '}
+                  {sortConfig?.key === 'promo'
+                    ? sortConfig.direction === 'asc'
+                      ? '↑'
+                      : '↓'
+                    : ''}
+                </button>
               </th>
               <th
-                className="cursor-pointer border-b-2 border-[#A3161A]/20 py-2 text-left text-[#5A2021]"
-                onClick={() => requestSort('nombre_completo')}
+                aria-sort={
+                  sortConfig?.key === 'nombre_completo'
+                    ? sortConfig.direction === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="border-b-2 border-[#A3161A]/20 py-2 text-left text-[#7A1013]"
               >
-                Nombre{' '}
-                {sortConfig?.key === 'nombre_completo'
-                  ? sortConfig.direction === 'asc'
-                    ? '↑'
-                    : '↓'
-                  : ''}
+                <button
+                  type="button"
+                  onClick={() => requestSort('nombre_completo')}
+                  className="inline-flex cursor-pointer items-center gap-1 text-left font-bold text-[#7A1013] hover:text-[#A3161A]"
+                >
+                  Nombre{' '}
+                  {sortConfig?.key === 'nombre_completo'
+                    ? sortConfig.direction === 'asc'
+                      ? '↑'
+                      : '↓'
+                    : ''}
+                </button>
               </th>
               <th
-                className="cursor-pointer border-b-2 border-[#A3161A]/20 py-2 text-left text-[#5A2021]"
-                onClick={() => requestSort('id')}
+                aria-sort={
+                  sortConfig?.key === 'id'
+                    ? sortConfig.direction === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="border-b-2 border-[#A3161A]/20 py-2 text-left text-[#7A1013]"
               >
-                Documento{' '}
-                {sortConfig?.key === 'id'
-                  ? sortConfig.direction === 'asc'
-                    ? '↑'
-                    : '↓'
-                  : ''}
+                <button
+                  type="button"
+                  onClick={() => requestSort('id')}
+                  className="inline-flex cursor-pointer items-center gap-1 text-left font-bold text-[#7A1013] hover:text-[#A3161A]"
+                >
+                  Documento{' '}
+                  {sortConfig?.key === 'id'
+                    ? sortConfig.direction === 'asc'
+                      ? '↑'
+                      : '↓'
+                    : ''}
+                </button>
               </th>
               <th
-                className="cursor-pointer border-b-2 border-[#A3161A]/20 py-2 text-left text-[#5A2021]"
-                onClick={() => requestSort('correo')}
+                aria-sort={
+                  sortConfig?.key === 'correo'
+                    ? sortConfig.direction === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="border-b-2 border-[#A3161A]/20 py-2 text-left text-[#7A1013]"
               >
-                Correo{' '}
-                {sortConfig?.key === 'correo'
-                  ? sortConfig.direction === 'asc'
-                    ? '↑'
-                    : '↓'
-                  : ''}
+                <button
+                  type="button"
+                  onClick={() => requestSort('correo')}
+                  className="inline-flex cursor-pointer items-center gap-1 text-left font-bold text-[#7A1013] hover:text-[#A3161A]"
+                >
+                  Correo{' '}
+                  {sortConfig?.key === 'correo'
+                    ? sortConfig.direction === 'asc'
+                      ? '↑'
+                      : '↓'
+                    : ''}
+                </button>
               </th>
               <th
-                className="cursor-pointer border-b-2 border-[#A3161A]/20 py-2 text-left text-[#5A2021]"
-                onClick={() => requestSort('contacto')}
+                aria-sort={
+                  sortConfig?.key === 'contacto'
+                    ? sortConfig.direction === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="border-b-2 border-[#A3161A]/20 py-2 text-left text-[#7A1013]"
               >
-                Contacto{' '}
-                {sortConfig?.key === 'contacto'
-                  ? sortConfig.direction === 'asc'
-                    ? '↑'
-                    : '↓'
-                  : ''}
+                <button
+                  type="button"
+                  onClick={() => requestSort('contacto')}
+                  className="inline-flex cursor-pointer items-center gap-1 text-left font-bold text-[#7A1013] hover:text-[#A3161A]"
+                >
+                  Contacto{' '}
+                  {sortConfig?.key === 'contacto'
+                    ? sortConfig.direction === 'asc'
+                      ? '↑'
+                      : '↓'
+                    : ''}
+                </button>
               </th>
-              <th className="border-b-2 border-[#A3161A]/20 py-2 text-left text-[#5A2021]">
+              <th className="border-b-2 border-[#A3161A]/20 py-2 text-left text-[#7A1013]">
                 Acción
               </th>
             </tr>
@@ -388,12 +453,12 @@ export default function AvailableStudentsTable({
             ) : (
               sortedAndFilteredResult.map((est) => (
                 <tr
-                  className="cursor-pointer hover:bg-[#FFF7F7]"
+                  className="cursor-pointer hover:bg-[#A3161A]/5"
                   key={est.id}
                   onClick={() => onStudentClick(est)}
                 >
                   <td
-                    className="border-b border-[#EEE] py-1.5 pr-2 text-center align-middle"
+                    className="border-b border-neutral-200 py-1.5 pr-2 text-center align-middle"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <input
@@ -407,25 +472,25 @@ export default function AvailableStudentsTable({
                       }}
                     />
                   </td>
-                  <td className="border-b border-[#EEE] py-1.5 pr-2 align-middle">
-                    <span className="inline-block whitespace-nowrap rounded-full bg-[#C9A227]/15 px-2 py-0.5 text-[11px] font-semibold text-[#7A5E0A]">
+                  <td className="border-b border-neutral-200 py-1.5 pr-2 align-middle">
+                    <span className="inline-block whitespace-nowrap rounded-full bg-[#FCD116]/25 px-2 py-0.5 text-[11px] font-semibold text-[#262626]">
                       {est.promo}
                     </span>
                   </td>
-                  <td className="border-b border-[#EEE] py-1.5 pr-2 align-middle font-medium text-[#333]">
+                  <td className="border-b border-neutral-200 py-1.5 pr-2 align-middle font-medium text-[#262626]">
                     {est.nombre_completo}
                   </td>
-                  <td className="border-b border-[#EEE] py-1.5 pr-2 align-middle">
+                  <td className="border-b border-neutral-200 py-1.5 pr-2 align-middle">
                     {est.id}
                   </td>
-                  <td className="border-b border-[#EEE] py-1.5 pr-2 align-middle">
+                  <td className="border-b border-neutral-200 py-1.5 pr-2 align-middle">
                     {est.correo}
                   </td>
-                  <td className="border-b border-[#EEE] py-1.5 pr-2 align-middle">
+                  <td className="border-b border-neutral-200 py-1.5 pr-2 align-middle">
                     {est.contacto}
                   </td>
                   <td
-                    className="border-b border-[#EEE] py-1.5 pr-2 align-middle"
+                    className="border-b border-neutral-200 py-1.5 pr-2 align-middle"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button

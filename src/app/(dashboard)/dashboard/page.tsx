@@ -160,7 +160,7 @@ export default async function InicioPage() {
         <div className="grid gap-4 lg:grid-cols-2 items-start">
           <div className="space-y-4">
             {resumenBecario[1] ? (
-              <MiQr documento={resumenBecario[1].documento} />
+              <MiQr documento={resumenBecario[1].documento} compacto />
             ) : (
               <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959] h-full flex items-center justify-center">
                 Tu cuenta aún no tiene una ficha de becario asociada.

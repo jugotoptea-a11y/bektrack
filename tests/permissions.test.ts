@@ -4,11 +4,28 @@ import { ETIQUETA_ROL, moduloDeRuta, puede } from '@/lib/permissions';
 const apiMocks = vi.hoisted(() => ({
   auth: vi.fn(),
   estado: vi.fn(),
+  db: {
+    actaCompromiso: { findUnique: vi.fn() },
+    plantillaActa: { findFirst: vi.fn() },
+    llamadoAtencion: { findMany: vi.fn() },
+  },
+  generarPdf: vi.fn(),
 }));
 vi.mock('@/auth', () => ({ auth: apiMocks.auth }));
 vi.mock('@/lib/estado-usuario', () => ({ obtenerEstadoUsuario: apiMocks.estado }));
+vi.mock('@/lib/db', () => ({ db: apiMocks.db }));
+vi.mock('@/modules/disciplina/acta-pdf', async () => {
+  const { ActaPdfValidacionError } = await import('@/modules/disciplina/plantillas');
+  return {
+    ActaPdfValidacionError,
+    generarActaPdf: apiMocks.generarPdf,
+    verificarCabeEnUnaPagina: vi.fn(),
+  };
+});
 
 import { requireApiUser } from '@/lib/api-guards';
+import { POST as previewPost } from '@/app/api/disciplina/actas/preview/route';
+import { GET as pdfGet } from '@/app/api/disciplina/actas/[id]/pdf/route';
 
 describe('permisos por rol', () => {
   it('Directiva OP-A (ADMIN) accede a gestión y Dashboard pero no a vista exclusiva de becario', () => {
@@ -96,9 +113,86 @@ describe('autorización de actas PDF (preview y descarga)', () => {
     if (!res.ok) expect(res.response.status).toBe(403);
   });
 
-  // Ownership (contrato de GET /api/disciplina/actas/[id]/pdf, validado con la
-  // implementación de ACTOR 1): un BECARIO solo descarga su propia acta emitida
-  // (fechaGeneracion != null y revocadaEn == null); si es de otro becario o aún no
-  // está emitida/revocada, responde 403. ADMIN obtiene 409 si textoResueltoSnapshot
-  // es null y 200 histórico una vez emitida/revocada.
+  it('handlers reales: preview y descarga aplican RBAC y ownership', async () => {
+    apiMocks.generarPdf.mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
+    const bodyPreview = JSON.stringify({
+      actaId: 'a1',
+      plantillaId: 't1',
+      llamadoIds: ['1', '2', '3'],
+      fechaGeneracion: '2026-04-02',
+    });
+
+    // Preview: solo ADMIN
+    apiMocks.auth.mockResolvedValue({ user: { id: 'b1', rol: 'BECARIO' } });
+    expect(
+      (
+        await previewPost(
+          new Request('https://bktrack.tech/api/disciplina/actas/preview', {
+            method: 'POST',
+            headers: { 'sec-fetch-site': 'same-origin' },
+            body: bodyPreview,
+          }),
+        )
+      ).status,
+    ).toBe(403);
+
+    apiMocks.auth.mockResolvedValue({ user: { id: 'admin', rol: 'ADMIN' } });
+    apiMocks.db.actaCompromiso.findUnique.mockResolvedValueOnce({
+      estado: 'PENDIENTE',
+      becarioId: 'bec1',
+      periodoId: 'p1',
+      fechaGeneracion: null,
+      revocadaEn: null,
+      becario: { documento: '123', promocion: '2026', usuario: { nombre: 'Ana' } },
+    });
+    apiMocks.db.plantillaActa.findFirst.mockResolvedValueOnce({ cuerpoTexto: 'Hola {nombre}' });
+    apiMocks.db.llamadoAtencion.findMany.mockResolvedValueOnce(
+      ['1', '2', '3'].map((id) => ({
+        id,
+        creadoEn: new Date('2026-04-01T12:00:00Z'),
+        motivo: 'Inasistencia',
+        evento: null,
+        jornadaStaff: null,
+        actasVinculadas: [],
+      })),
+    );
+    expect(
+      (
+        await previewPost(
+          new Request('https://bktrack.tech/api/disciplina/actas/preview', {
+            method: 'POST',
+            headers: { 'sec-fetch-site': 'same-origin' },
+            body: bodyPreview,
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
+    // Descarga PDF: ADMIN, BECARIO dueño, BECARIO ajeno y DEPENDENCIA
+    const actaEmitida = {
+      numeroCiclo: 1,
+      fechaGeneracion: new Date(),
+      revocadaEn: null,
+      textoResueltoSnapshot: 'Texto',
+      nombreSnapshot: 'Ana',
+      periodo: { visibleBecario: true },
+      becario: { usuario: { id: 'u1', nombre: 'Ana' } },
+    };
+    const reqPdf = new Request('https://bktrack.tech/api/disciplina/actas/a1/pdf');
+    const ctxPdf = { params: Promise.resolve({ id: 'a1' }) };
+
+    apiMocks.db.actaCompromiso.findUnique.mockResolvedValueOnce(actaEmitida);
+    expect((await pdfGet(reqPdf, ctxPdf)).status).toBe(200);
+
+    apiMocks.auth.mockResolvedValue({ user: { id: 'u1', rol: 'BECARIO' } });
+    apiMocks.db.actaCompromiso.findUnique.mockResolvedValueOnce(actaEmitida);
+    expect((await pdfGet(reqPdf, ctxPdf)).status).toBe(200);
+
+    apiMocks.auth.mockResolvedValue({ user: { id: 'u2', rol: 'BECARIO' } });
+    apiMocks.db.actaCompromiso.findUnique.mockResolvedValueOnce(actaEmitida);
+    expect((await pdfGet(reqPdf, ctxPdf)).status).toBe(403);
+
+    apiMocks.auth.mockResolvedValue({ user: { id: 'dep1', rol: 'DEPENDENCIA' } });
+    expect((await pdfGet(reqPdf, ctxPdf)).status).toBe(403);
+  });
 });

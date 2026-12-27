@@ -61,7 +61,7 @@ export default function WeeklyTimetable({
       )}
       <div
         className={`overflow-x-auto ${
-          compact ? '' : 'mt-4 rounded-xl border border-[#E2E8F0]'
+          compact ? '' : 'mt-4 rounded-xl border border-[#CCCCCC]'
         }`}
       >
         <div className="relative min-w-[760px]">
@@ -83,9 +83,10 @@ export default function WeeklyTimetable({
                   <th
                     key={d}
                     className={`bg-[#A3161A] text-white ${
-                      compact ? 'p-2' : 'px-1.5 py-2.5'
+                      compact
+                        ? 'w-[calc((100%_-_75px)/6)] p-2'
+                        : 'w-[calc((100%_-_80px)/6)] px-1.5 py-2.5'
                     }`}
-                    style={{ width: `calc((100% - ${colWidth}) / 6)` }}
                   >
                     {d}
                   </th>
@@ -98,10 +99,9 @@ export default function WeeklyTimetable({
                   <td
                     className={`p-1 text-center font-bold ${
                       compact
-                        ? 'bg-[#F3F3F3]'
-                        : 'border-r border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]'
+                        ? 'h-[26px] w-[75px] bg-[#F7F7F7]'
+                        : 'h-[28px] w-[80px] border-r border-[#CCCCCC] bg-[#F7F7F7] text-[#595959]'
                     }`}
-                    style={{ width: colWidth, height: `${rowHeight}px` }}
                   >
                     {formatMin(m)}
                   </td>
@@ -110,10 +110,9 @@ export default function WeeklyTimetable({
                       key={d}
                       className={
                         compact
-                          ? 'border border-[#E4D3D3]'
-                          : 'border-b border-r border-[#F1F5F9]'
+                          ? 'h-[26px] border border-[#CCCCCC]'
+                          : 'h-[28px] border-b border-r border-neutral-100'
                       }
-                      style={{ height: `${rowHeight}px` }}
                     />
                   ))}
                 </tr>

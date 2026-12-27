@@ -83,7 +83,13 @@ export function ModalRegistroHoras({ becarios }: { becarios: BecarioOpcion[] }) 
             <X className="h-4 w-4" />
           </button>
         </div>
-        <FormRegistro key={formKey} becarios={becarios} esAdmin={false} onExito={onExito} />
+        <FormRegistro
+          key={formKey}
+          becarios={becarios}
+          esAdmin={false}
+          enModal
+          onExito={onExito}
+        />
       </dialog>
     </div>
   );

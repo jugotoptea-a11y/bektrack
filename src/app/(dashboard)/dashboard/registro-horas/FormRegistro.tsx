@@ -19,10 +19,17 @@ type Props = {
   dependencias?: { id: string; nombre: string; responsable?: string }[];
   becarios: BecarioOpcion[];
   esAdmin: boolean;
+  enModal?: boolean;
   onExito?: () => void;
 };
 
-export function FormRegistro({ dependencias, becarios, esAdmin, onExito }: Props) {
+export function FormRegistro({
+  dependencias,
+  becarios,
+  esAdmin,
+  enModal = false,
+  onExito,
+}: Props) {
   const [mensaje, accion, cargando] = useActionState(registrarHoras, undefined);
   const [documentoSel, setDocumentoSel] = useState('');
   const [fecha, setFecha] = useState('');
@@ -68,21 +75,27 @@ export function FormRegistro({ dependencias, becarios, esAdmin, onExito }: Props
   return (
     <form
       action={accion}
-      className="grid gap-3 rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 md:grid-cols-2"
+      className={
+        enModal
+          ? 'grid gap-3 p-5 md:grid-cols-2'
+          : 'grid gap-3 rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 md:grid-cols-2'
+      }
     >
       <input type="hidden" name="diasSemana" value={diasSeleccionados.join(', ')} />
       <input type="hidden" name="calificacion" value={calificacion} />
 
-      <div className="md:col-span-2">
-        <h2 className="text-base font-bold text-[#262626]">
-          Registrar horas sociales
-        </h2>
-        <p className="text-xs text-[#595959]">
-          {esAdmin
-            ? 'Selecciona el becario, la dependencia, fecha, horas, días, responsable y valoración. Se suman directamente sin aprobación.'
-            : 'Selecciona el becario asignado a tu dependencia, fecha, horas, días, responsable y valoración. Se acreditan de inmediato.'}
-        </p>
-      </div>
+      {!enModal && (
+        <div className="md:col-span-2">
+          <h2 className="text-base font-bold text-[#262626]">
+            Registrar horas sociales
+          </h2>
+          <p className="text-xs text-[#595959]">
+            {esAdmin
+              ? 'Selecciona el becario, la dependencia, fecha, horas, días, responsable y valoración. Se suman directamente sin aprobación.'
+              : 'Selecciona el becario asignado a tu dependencia, fecha, horas, días, responsable y valoración. Se acreditan de inmediato.'}
+          </p>
+        </div>
+      )}
 
       <SelectorBecario
         name="documento"
@@ -130,7 +143,7 @@ export function FormRegistro({ dependencias, becarios, esAdmin, onExito }: Props
         <input
           name="horas"
           type="number"
-          step="any"
+          step="0.1"
           min="0.1"
           max="500"
           placeholder="Ej. 4"

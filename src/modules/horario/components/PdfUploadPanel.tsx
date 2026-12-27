@@ -123,7 +123,7 @@ export default function PdfUploadPanel() {
   };
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+    <div className="rounded-xl border border-[#CCCCCC] bg-[#F7F7F7] p-5">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-3">
         <h3 className="m-0 text-base font-bold text-[#262626]">
           Actualizar Horarios desde PDFs
@@ -132,14 +132,14 @@ export default function PdfUploadPanel() {
           type="button"
           onClick={handleDownloadExcel}
           disabled={isExporting}
-          className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#078930] px-4 py-2 text-[13px] font-bold text-white shadow-[0_2px_6px_rgba(7,137,48,0.2)] hover:bg-[#067026] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#078930] px-4 py-2 text-[13px] font-bold text-white shadow-[0_2px_6px_rgba(7,137,48,0.2)] hover:bg-[#078930]/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isExporting
             ? 'Generando Excel...'
             : '↓ Descargar Excel de Horarios Actuales (Verificación)'}
         </button>
       </div>
-      <p className="mb-4 text-sm text-[#475569]">
+      <p className="mb-4 text-sm text-[#595959]">
         Selecciona la promoción y sube uno o múltiples archivos PDF. El sistema
         cruzará la información con los estudiantes actuales. Si el estudiante ya
         tenía un horario, será reemplazado.
@@ -157,7 +157,7 @@ export default function PdfUploadPanel() {
         />
       </div>
 
-      <div className="rounded-lg border-2 border-dashed border-[#CBD5E1] bg-white p-8 text-center">
+      <div className="rounded-lg border-2 border-dashed border-[#CCCCCC] bg-white p-8 text-center">
         <input
           type="file"
           accept=".pdf"
@@ -194,7 +194,7 @@ export default function PdfUploadPanel() {
                 Archivos Ignorados o sin coincidencias (
                 {pdfPreview.ignored.length})
               </h5>
-              <ul className="m-0 max-h-[100px] list-disc overflow-y-auto pl-5 text-xs text-[#7F1D1D]">
+              <ul className="m-0 max-h-[100px] list-disc overflow-y-auto pl-5 text-xs text-[#7A1013]">
                 {pdfPreview.ignored.map((ig, i) => (
                   <li key={i}>{ig}</li>
                 ))}
@@ -205,24 +205,24 @@ export default function PdfUploadPanel() {
           <h5 className="text-sm font-bold text-[#262626]">
             Estudiantes Identificados ({pdfPreview.estudiantes.length})
           </h5>
-          <div className="mt-2.5 max-h-[300px] overflow-y-auto rounded-lg border border-[#E2E8F0]">
+          <div className="mt-2.5 max-h-[300px] overflow-y-auto rounded-lg border border-[#CCCCCC]">
             <table className="w-full border-collapse text-[13px]">
-              <thead className="sticky top-0 bg-[#F1F5F9]">
+              <thead className="sticky top-0 bg-[#F7F7F7]">
                 <tr>
-                  <th className="border-b border-[#CBD5E1] p-2 text-left">
+                  <th className="border-b border-[#CCCCCC] p-2 text-left">
                     Nombre
                   </th>
-                  <th className="border-b border-[#CBD5E1] p-2 text-center">
+                  <th className="border-b border-[#CCCCCC] p-2 text-center">
                     Materias Extraídas
                   </th>
-                  <th className="border-b border-[#CBD5E1] p-2 text-center">
+                  <th className="border-b border-[#CCCCCC] p-2 text-center">
                     Acción a ejecutar
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {pdfPreview.estudiantes.map((s, i) => (
-                  <tr key={i} className="border-b border-[#F1F5F9]">
+                  <tr key={i} className="border-b border-neutral-100">
                     <td className="p-2">{s.nombre}</td>
                     <td className="p-2 text-center">{s.materiasCount}</td>
                     <td className="p-2 text-center">
@@ -230,7 +230,7 @@ export default function PdfUploadPanel() {
                         className={`rounded-full px-2 py-0.5 text-[11px] ${
                           s.estado === 'Nuevo'
                             ? 'bg-[#078930]/10 text-[#078930]'
-                            : 'bg-[#C9A227]/15 text-[#7A5E0A]'
+                            : 'bg-[#FCD116]/25 text-[#262626]'
                         }`}
                       >
                         {s.estado === 'Nuevo'
