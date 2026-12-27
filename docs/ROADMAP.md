@@ -60,8 +60,7 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
   - Normalizado en `marcarActaFirmada` (`disciplina/actions.ts`), `crearTarea` (`tareas/actions.ts`) y `crearPeriodoAcademico` (`periodos/actions.ts`); los demás formularios preservan compatibilidad con pruebas existentes y consumen `<EstadoMensaje />`.
 
 #### Fase 3 — Cierre de BD (ACTOR 1)
-- [ ] **P1.6 — Alcance por periodo (si se aprueba):** evaluar/modelar `periodoId` para desactivaciones o bajas de dependencias acotadas por semestre.
-- [ ] **P1.7 — Limpieza de esquema legacy:** eliminar tabla `AsignacionStaff` en migración final (confirmado sin referencias en código).
+*(Las tareas pospuestas `P1.6` y `P1.7` se movieron a la sección **Tareas Pospuestas / Backlog** al final del documento.)*
 
 ---
 
@@ -112,10 +111,9 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
   - `globals.css` (tokens CUC en `@theme inline`, `:focus-visible` global + `.sidebar-dark :focus-visible` en `#FCD116`, `dialog::backdrop`), agrupación del Sidebar `ADMIN` en 3 categorías (*Seguimiento*, *Operación*, *Administración*), renombre `Dashboard` → `Métricas` en `permissions.ts`, reposicionamiento del botón `"Menú"` y `role="dialog"` móvil en `SidebarShell.tsx`, `timeZone: 'America/Bogota'` + copy en `tareas/page.tsx`, limpieza de copy en `page.tsx`/`dashboard/page.tsx`, `role="alert"` en `login/page.tsx` (preservando `type="text"`), y estados vacíos en `dependencias/page.tsx` y `GestorPeriodos.tsx`.
 
 #### Fase 3 — v2 y Evolución (ACTOR 2)
-- [ ] **P2.6 — Lector automático de notas académicas:** omitido por indicación del responsable de esta entrega.
 - [x] **P2.7 — Tiempo real / Pusher:** migración a canales privados `private-*` y monitoreo de cuota Sandbox (o evaluación de alternativa open-source tipo Soketi).
 - [x] **P2.8 — Métricas y `README.md`:** ampliado `/dashboard/metricas` y actualizado `README.md`.
-- [ ] **P2.9 — Extras v2 de Proyectos (solo si el uso real lo exige):** notificaciones/cron, pesos configurables por etapa, carpetas/versionado binario, `ProyectoHistorial`, vista diaria de calendario y PDF en servidor.
+*(Las tareas pospuestas `P2.6` y `P2.9` se movieron a la sección **Tareas Pospuestas / Backlog** al final del documento.)*
 
 ---
 
@@ -138,20 +136,52 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
 
 ---
 
-## Fase 5 — Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(Especificado — pendiente de implementación)*
+## Fase 5 — Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(En curso — reparto sin solapamiento)*
 
 Requerimientos en [PRD.md](PRD.md) §2.9; diseño técnico completo en [SDD.md](SDD.md) §7. *(Aprobado tras 2 iteraciones `egm-review-loop`, 0 Blockers.)*
 
+> Cada archivo pertenece exclusivamente a un solo actor para permitir trabajo en paralelo entre `crm-op-actor1` (`ACTOR1`) y `crm-op-actor2` (`ACTOR2`) sin conflictos de merge.
+
+### ACTOR 1 — Esquema, Migración #13, Motor PDF, Backend y Endpoints (`crm-op-actor1`)
+
 - [ ] **F5.1 — Esquema, configuración, assets y dependencias (`pdf-lib` + `@pdf-lib/fontkit`):**
-  - `package.json`, `next.config.ts` (`serverExternalPackages` + `outputFileTracingIncludes` para `/api/disciplina/actas/preview`, `/api/disciplina/actas/[id]/pdf` y `/dashboard/disciplina`), `prisma/schema.prisma`, migración #13 `<timestamp>_actas_plantillas/migration.sql` (con `INSERT ... ON CONFLICT DO NOTHING` de 2 plantillas base e inspección manual de `"AsignacionDependencia_becario_activa_key"`), `src/lib/db.ts` (`CURRENT_SCHEMA_VERSION = 'v12-actas-plantillas'`), `src/assets/acta/{banner-cuc,pie-cuc,firma-directora}.png` y `src/assets/fonts/RedHatDisplay-{Regular,Bold}.ttf`.
-- [ ] **F5.2 — Disciplina (Directiva y Becarios), plantillas y endpoints PDF:**
-  - Nuevos: `src/modules/disciplina/acta-config.ts`, `src/modules/disciplina/plantillas.ts`, `src/modules/disciplina/acta-pdf.ts`, `src/app/api/disciplina/actas/preview/route.ts` (`POST`, check `Origin` proxy-safe, `blob:`), `src/app/api/disciplina/actas/[id]/pdf/route.ts` (`GET`, `403` becario sin emisión/revocada, `409` admin sin snapshot, `200` histórico).
-  - Modificar: `src/modules/disciplina/actions.ts` (`soloAdminDisciplina`, lock `pg_advisory_xact_lock`, `emitirActaCompromiso`, `revocarActaCompromiso`, bloqueo antes de `updateMany` en `levantarLlamado`/`revisarExcusa`, guardia en `marcarActaFirmada`, algoritmo exacto en `reconciliarActasEnTx`), `disciplina/page.tsx` (`jornadaStaff` en admin y becario), `PanelDisciplinaAdmin.tsx` (3 tarjetas como pestañas por registro con `FiltroColumnaExcel.tsx`, botones `"Emitir llamado"` y `"Plantillas de acta"`), `PanelDisciplinaBecario.tsx` (quitar `disabled` en las 3 tarjetas + botón descarga solo tras emisión) y `FormExcusa.tsx` (copy de no auto-anulación).
-- [ ] **F5.3 — CRM (`PromedioAcademico` y modal `Ver Ficha`):**
-  - `src/modules/crm/actions.ts` (bloquear `guardarPromedioAcademico`/`eliminarPromedioAcademico`, nueva `obtenerHitosBecario` con `requireModule('crm')`), `crm/page.tsx` (sin `ultimoPromedio` ni `"promedios"`), `TablaCrmBecarios.tsx`, `ModalHitosBecario.tsx` (nuevo, sin horas, enlace `"Abrir ficha completa"`), `crm/[id]/page.tsx`.
+  - Archivos: `package.json`, `next.config.ts`, `prisma/schema.prisma`, `prisma/migrations/<timestamp>_actas_plantillas/migration.sql`, `src/lib/db.ts`, `src/assets/acta/{banner-cuc,pie-cuc,firma-directora}.png`, `src/assets/fonts/RedHatDisplay-{Regular,Bold}.ttf`.
+  - Tareas: añadir `pdf-lib` y `@pdf-lib/fontkit`; configurar `serverExternalPackages` y `outputFileTracingIncludes` en `next.config.ts`; crear `PlantillaActa`, `ActaLlamado` (`onDelete: Cascade`) y columnas nullable de emisión/snapshot/revocación en `ActaCompromiso`; seed idempotente de las 2 plantillas base en `migration.sql` (verificando que **no** contenga `DROP INDEX "AsignacionDependencia_becario_activa_key"`); subir `CURRENT_SCHEMA_VERSION` a `'v12-actas-plantillas'`.
+- [ ] **F5.2a — Backend de Disciplina, plantillas y endpoints PDF:**
+  - Archivos nuevos: `src/modules/disciplina/acta-config.ts`, `src/modules/disciplina/plantillas.ts`, `src/modules/disciplina/acta-pdf.ts`, `src/app/api/disciplina/actas/preview/route.ts`, `src/app/api/disciplina/actas/[id]/pdf/route.ts`.
+  - Archivos modificados: `src/modules/disciplina/actions.ts`.
+  - Tareas: `soloAdminDisciplina`, lock `pg_advisory_xact_lock`, `emitirActaCompromiso`, `revocarActaCompromiso`, bloqueo antes de `updateMany` en `levantarLlamado`/`revisarExcusa`, guardia en `marcarActaFirmada`, algoritmo exacto en `reconciliarActasEnTx`, validación `Origin` proxy-safe en `preview` (`POST`) y autorización `403`/`409`/`200` en descarga (`GET`).
+- [ ] **F5.3a — Backend de CRM (`PromedioAcademico` y hitos):**
+  - Archivo: `src/modules/crm/actions.ts`.
+  - Tareas: bloquear `guardarPromedioAcademico` y `eliminarPromedioAcademico` retornando `{ ok: false, mensaje }`; añadir `obtenerHitosBecario(becarioId)` con `requireModule('crm')` y `findUnique` (DTO `HitoBecario`, sin `RegistroHoras`, orden descendente `America/Bogota`, tope 100 hitos).
+- [ ] **F5.6a — Pruebas backend:**
+  - Archivo nuevo: `tests/disciplina-actas.test.ts`.
+  - Archivo modificado: `tests/crm-crud.test.ts` (rechazo de promedios, `obtenerHitosBecario` sin horas y `eliminarBecario` con `ActaLlamado`).
+
+### ACTOR 2 — UI/UX, Disciplina Frontend, CRM Modal, Horario Rebuild y Pruebas de Permisos (`crm-op-actor2`)
+
+- [ ] **F5.2b — UI de Disciplina (Directiva y Becarios):**
+  - Archivos: `src/app/(dashboard)/dashboard/disciplina/page.tsx`, `PanelDisciplinaAdmin.tsx`, `PanelDisciplinaBecario.tsx`, `FormExcusa.tsx`.
+  - Tareas: añadir include `jornadaStaff` en consultas admin (`excusas`, `llamados`) y becario (`llamados`); en `PanelDisciplinaAdmin.tsx`, 3 tarjetas resumen como pestañas por registro con `FiltroColumnaExcel.tsx`, botones `"Emitir llamado"` y `"Plantillas de acta"`, y modales `<dialog>` con preview `fetch()` + `blob:` + `URL.revokeObjectURL`; en `PanelDisciplinaBecario.tsx`, quitar `disabled` en las 3 tarjetas + botón descarga solo tras emisión; actualizar copy de `FormExcusa.tsx`.
+- [ ] **F5.3b — UI de CRM (`PromedioAcademico` y modal `Ver Ficha`):**
+  - Archivos: `src/app/(dashboard)/dashboard/crm/page.tsx`, `TablaCrmBecarios.tsx`, `crm/[id]/page.tsx` + nuevo `ModalHitosBecario.tsx`.
+  - Tareas: quitar `ultimoPromedio` y `"promedios"` del subtítulo; ocultar UI y `<form action=...>` de promedios en `crm/[id]/page.tsx`; conectar `Ver Ficha` a `ModalHitosBecario.tsx` (estados loading/vacío/error y botón `"Abrir ficha completa"`).
 - [ ] **F5.4 — Ajustes puntuales UI (General, Dependencias, Becarios):**
-  - `dashboard/page.tsx` (quitar subtítulo CUC + `MiQr` grande a la izquierda y barra compacta debajo en `BECARIO`), `MiQr.tsx`, `conteo-horas/page.tsx` (quitar botón rojo QR, `<div>` divisor y `QrCode`), `solicitudes-staff/{page,FormSolicitudStaff,BandejaSolicitudesStaff}.tsx` (40%/60%, prop `compacto`, apilar `<aside>` de valoraciones), `registro-horas/{page,FormRegistro}.tsx` + `ModalRegistroHoras.tsx` (nuevo, `onExito`, `key={formKey}`, banner externo), verificación DevTools en `proyectos/{page,[id]/page}.tsx`.
+  - Archivos: `src/app/(dashboard)/dashboard/page.tsx`, `src/modules/asistencia/components/MiQr.tsx`, `src/app/(dashboard)/dashboard/conteo-horas/page.tsx`, `src/app/(dashboard)/dashboard/solicitudes-staff/{page,FormSolicitudStaff,BandejaSolicitudesStaff}.tsx`, `src/app/(dashboard)/dashboard/registro-horas/{page,FormRegistro}.tsx` + nuevo `ModalRegistroHoras.tsx`, verificación DevTools en `src/app/(dashboard)/dashboard/proyectos/{page,[id]/page}.tsx`.
+  - Tareas: quitar subtítulo CUC en Inicio; `MiQr` grande a la izquierda y barra compacta debajo en `BECARIO`; quitar botón rojo QR, `<div>` divisor y `QrCode` (mantener `Link`) en `conteo-horas`; `Solicitudes Staff` 40%/60% (`compacto` en `FormSolicitudStaff`, apilado de `<aside>` en `BandejaSolicitudesStaff`); `Registro de horas` tabla + `ModalRegistroHoras.tsx` (`!esAdmin`, `onExito`, `key={formKey}`, banner externo).
 - [ ] **F5.5 — Reconstrucción de `Horario y Disponibilidad`:**
-  - Migrar `src/modules/horario/components/{HorarioWorkspace,SearchFilters,AvailableStudentsTable,WeeklyTimetable,StudentScheduleModal,CsvUploadPanel,PdfUploadPanel}.tsx` a Tailwind v4 + tokens CUC de `globals.css`, eliminar `src/modules/horario/horario.css` y estilos inline, y verificar `/dashboard/horario` y `/dashboard/horario/gestion`.
-- [ ] **F5.6 — Pruebas automatizadas (ejecutadas por el usuario):**
-  - `tests/disciplina-actas.test.ts` (nuevo), casos nuevos en `tests/crm-crud.test.ts` y `tests/permissions.test.ts`.
+  - Archivos: `src/modules/horario/components/{HorarioWorkspace,SearchFilters,AvailableStudentsTable,WeeklyTimetable,StudentScheduleModal,CsvUploadPanel,PdfUploadPanel}.tsx` y eliminación de `src/modules/horario/horario.css`.
+  - Tareas: migrar los 7 componentes a Tailwind v4 + tokens CUC de `globals.css`, retirar estilos inline y `CucLogo` duplicado, y verificar `/dashboard/horario` y `/dashboard/horario/gestion`.
+- [ ] **F5.6b — Pruebas de permisos:**
+  - Archivo: `tests/permissions.test.ts` (autorización de preview/descarga PDF por rol y ownership).
+
+---
+
+## Tareas Pospuestas / Backlog *(Fases Anteriores — Sin Prioridad Activa)*
+
+Tareas diferidas de fases previas, separadas para no confundirlas con el trabajo en curso:
+
+- [ ] **P1.6 (Fase 3 — BD):** Alcance por periodo — evaluar/modelar `periodoId` para desactivaciones o bajas de dependencias acotadas por semestre.
+- [ ] **P1.7 (Fase 3 — BD):** Limpieza de esquema legacy — eliminar tabla `AsignacionStaff` en migración final (confirmado sin referencias en código).
+- [ ] **P2.6 (Fase 3 — Evolución):** Lector automático de notas académicas — carga y lectura automática de cortes/promedios desde documento.
+- [ ] **P2.9 (Fase 3 — Extras v2 de Proyectos):** notificaciones/cron, pesos configurables por etapa, carpetas/versionado binario, `ProyectoHistorial`, vista diaria de calendario y PDF en servidor *(solo si el uso real lo exige)*.
