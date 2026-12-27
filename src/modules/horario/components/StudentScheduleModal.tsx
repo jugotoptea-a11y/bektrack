@@ -29,48 +29,18 @@ export default function StudentScheduleModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Horario de ${student.nombre_completo}`}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        padding: '14px',
-      }}
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-3.5"
       onClick={onClose}
     >
       <div
-        style={{
-          background: 'white',
-          borderRadius: '10px',
-          maxWidth: '820px',
-          width: '100%',
-          maxHeight: '75vh',
-          overflow: 'auto',
-          padding: '16px',
-          position: 'relative',
-        }}
+        className="relative max-h-[75vh] w-full max-w-[820px] overflow-auto rounded-lg bg-white p-4"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar horario"
-          style={{
-            position: 'absolute',
-            top: '10px',
-            right: '10px',
-            background: 'transparent',
-            border: 'none',
-            fontSize: '20px',
-            color: 'black',
-            cursor: 'pointer',
-            width: 'auto',
-            padding: '0 10px',
-            boxShadow: 'none',
-          }}
+          className="absolute right-2.5 top-2.5 cursor-pointer bg-transparent px-2.5 text-xl text-[#262626]"
         >
           ×
         </button>

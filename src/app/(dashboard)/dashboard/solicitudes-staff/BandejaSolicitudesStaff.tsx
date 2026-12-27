@@ -418,13 +418,9 @@ export function BandejaSolicitudesStaff({
 
   return (
     <>
-      <div className="grid gap-5 lg:grid-cols-12 items-start">
-        <div className={jornadasPendientesValorar.length > 0 ? 'lg:col-span-8' : 'lg:col-span-12'}>
-          {contenidoListado}
-        </div>
-
+      <div className="space-y-5">
         {jornadasPendientesValorar.length > 0 && (
-          <aside className="lg:col-span-4 rounded-xl border border-[#C9A227]/50 bg-[#FCD116]/10 p-4 space-y-3 shadow-sm">
+          <aside className="rounded-xl border border-[#C9A227]/50 bg-[#FCD116]/10 p-4 space-y-3 shadow-sm">
             <div className="flex items-center gap-2">
               <Star className="h-4 w-4 text-[#C9A227]" />
               <h3 className="text-sm font-extrabold text-[#262626]">
@@ -463,6 +459,8 @@ export function BandejaSolicitudesStaff({
             </div>
           </aside>
         )}
+
+        {contenidoListado}
       </div>
 
       {/* Modal ancho nativo para valoración 1-5 de Dependencias */}

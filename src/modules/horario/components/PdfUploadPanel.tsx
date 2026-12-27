@@ -123,105 +123,52 @@ export default function PdfUploadPanel() {
   };
 
   return (
-    <div
-      style={{
-        background: '#f8fafc',
-        padding: '20px',
-        borderRadius: '12px',
-        border: '1px solid #e2e8f0',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px',
-          marginBottom: '10px',
-        }}
-      >
-        <h3 style={{ margin: 0 }}>Actualizar Horarios desde PDFs</h3>
+    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="m-0 text-base font-bold text-[#262626]">
+          Actualizar Horarios desde PDFs
+        </h3>
         <button
           type="button"
           onClick={handleDownloadExcel}
           disabled={isExporting}
-          style={{
-            width: 'auto',
-            margin: 0,
-            padding: '9px 16px',
-            background: isExporting ? '#64748b' : '#078930',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 'bold',
-            cursor: isExporting ? 'not-allowed' : 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 2px 6px rgba(7, 137, 48, 0.2)',
-          }}
+          className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#078930] px-4 py-2 text-[13px] font-bold text-white shadow-[0_2px_6px_rgba(7,137,48,0.2)] hover:bg-[#067026] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isExporting
             ? 'Generando Excel...'
             : '↓ Descargar Excel de Horarios Actuales (Verificación)'}
         </button>
       </div>
-      <p style={{ fontSize: '14px', color: '#475569', marginBottom: '15px' }}>
+      <p className="mb-4 text-sm text-[#475569]">
         Selecciona la promoción y sube uno o múltiples archivos PDF. El sistema
         cruzará la información con los estudiantes actuales. Si el estudiante ya
         tenía un horario, será reemplazado.
       </p>
 
-      <div style={{ marginBottom: '20px' }}>
-        <label
-          style={{
-            fontWeight: 'bold',
-            display: 'block',
-            marginBottom: '8px',
-            fontSize: '13px',
-          }}
-        >
+      <div className="mb-5">
+        <label className="mb-2 block text-[13px] font-bold text-[#262626]">
           Promoción de los archivos a subir:
         </label>
         <input
           type="text"
           value={pdfPromo}
           onChange={(e) => setPdfPromo(e.target.value)}
-          style={{
-            padding: '8px',
-            borderRadius: '6px',
-            border: '1px solid #ccc',
-            width: '150px',
-          }}
+          className="w-[150px] rounded-lg border border-[#CCCCCC] p-2 text-sm focus:border-[#A3161A] focus:outline-none"
         />
       </div>
 
-      <div
-        style={{
-          border: '2px dashed #cbd5e1',
-          padding: '30px',
-          textAlign: 'center',
-          borderRadius: '8px',
-          background: 'white',
-        }}
-      >
+      <div className="rounded-lg border-2 border-dashed border-[#CBD5E1] bg-white p-8 text-center">
         <input
           type="file"
           accept=".pdf"
           multiple
           id="pdfUpload"
-          style={{ display: 'none' }}
+          className="sr-only"
           onChange={handlePdfFiles}
         />
         <label
           htmlFor="pdfUpload"
-          style={{
-            cursor: 'pointer',
-            color: 'var(--cuc-auburn)',
-            fontWeight: 'bold',
-          }}
+          className="cursor-pointer font-bold text-[#A3161A]"
         >
           {isPdfLoading
             ? 'Analizando PDFs, por favor espera...'
@@ -230,47 +177,24 @@ export default function PdfUploadPanel() {
       </div>
 
       {pdfSuccess && (
-        <div
-          style={{
-            marginTop: '15px',
-            padding: '10px',
-            background: '#dcfce7',
-            color: '#166534',
-            borderRadius: '6px',
-          }}
-        >
+        <div className="mt-4 rounded-md bg-[#078930]/10 p-2.5 text-[#078930]">
           {pdfSuccess}
         </div>
       )}
 
       {pdfPreview && (
-        <div style={{ marginTop: '30px' }}>
-          <h4>Resumen de Extracción</h4>
+        <div className="mt-7">
+          <h4 className="mb-2 text-sm font-bold text-[#262626]">
+            Resumen de Extracción
+          </h4>
 
           {pdfPreview.ignored.length > 0 && (
-            <div
-              style={{
-                marginBottom: '20px',
-                padding: '15px',
-                background: '#fee2e2',
-                borderRadius: '8px',
-                border: '1px solid #fca5a5',
-              }}
-            >
-              <h5 style={{ color: '#991b1b', marginTop: 0 }}>
+            <div className="mb-5 rounded-lg border border-[#A3161A]/30 bg-[#A3161A]/10 p-4">
+              <h5 className="mt-0 text-sm font-bold text-[#A3161A]">
                 Archivos Ignorados o sin coincidencias (
                 {pdfPreview.ignored.length})
               </h5>
-              <ul
-                style={{
-                  fontSize: '12px',
-                  color: '#7f1d1d',
-                  margin: 0,
-                  paddingLeft: '20px',
-                  maxHeight: '100px',
-                  overflowY: 'auto',
-                }}
-              >
+              <ul className="m-0 max-h-[100px] list-disc overflow-y-auto pl-5 text-xs text-[#7F1D1D]">
                 {pdfPreview.ignored.map((ig, i) => (
                   <li key={i}>{ig}</li>
                 ))}
@@ -278,77 +202,36 @@ export default function PdfUploadPanel() {
             </div>
           )}
 
-          <h5>Estudiantes Identificados ({pdfPreview.estudiantes.length})</h5>
-          <div
-            style={{
-              maxHeight: '300px',
-              overflowY: 'auto',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              marginTop: '10px',
-            }}
-          >
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                fontSize: '13px',
-              }}
-            >
-              <thead
-                style={{
-                  background: '#f1f5f9',
-                  position: 'sticky',
-                  top: 0,
-                }}
-              >
+          <h5 className="text-sm font-bold text-[#262626]">
+            Estudiantes Identificados ({pdfPreview.estudiantes.length})
+          </h5>
+          <div className="mt-2.5 max-h-[300px] overflow-y-auto rounded-lg border border-[#E2E8F0]">
+            <table className="w-full border-collapse text-[13px]">
+              <thead className="sticky top-0 bg-[#F1F5F9]">
                 <tr>
-                  <th
-                    style={{
-                      padding: '8px',
-                      textAlign: 'left',
-                      borderBottom: '1px solid #cbd5e1',
-                    }}
-                  >
+                  <th className="border-b border-[#CBD5E1] p-2 text-left">
                     Nombre
                   </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      textAlign: 'center',
-                      borderBottom: '1px solid #cbd5e1',
-                    }}
-                  >
+                  <th className="border-b border-[#CBD5E1] p-2 text-center">
                     Materias Extraídas
                   </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      textAlign: 'center',
-                      borderBottom: '1px solid #cbd5e1',
-                    }}
-                  >
+                  <th className="border-b border-[#CBD5E1] p-2 text-center">
                     Acción a ejecutar
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {pdfPreview.estudiantes.map((s, i) => (
-                  <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '8px' }}>{s.nombre}</td>
-                    <td style={{ padding: '8px', textAlign: 'center' }}>
-                      {s.materiasCount}
-                    </td>
-                    <td style={{ padding: '8px', textAlign: 'center' }}>
+                  <tr key={i} className="border-b border-[#F1F5F9]">
+                    <td className="p-2">{s.nombre}</td>
+                    <td className="p-2 text-center">{s.materiasCount}</td>
+                    <td className="p-2 text-center">
                       <span
-                        style={{
-                          background:
-                            s.estado === 'Nuevo' ? '#dbeafe' : '#fef9c3',
-                          color: s.estado === 'Nuevo' ? '#1e40af' : '#854d0e',
-                          padding: '2px 8px',
-                          borderRadius: '12px',
-                          fontSize: '11px',
-                        }}
+                        className={`rounded-full px-2 py-0.5 text-[11px] ${
+                          s.estado === 'Nuevo'
+                            ? 'bg-[#078930]/10 text-[#078930]'
+                            : 'bg-[#C9A227]/15 text-[#7A5E0A]'
+                        }`}
                       >
                         {s.estado === 'Nuevo'
                           ? 'Asignación Nueva'
@@ -365,17 +248,7 @@ export default function PdfUploadPanel() {
             type="button"
             onClick={confirmPdf}
             disabled={isPdfLoading || pdfPreview.estudiantes.length === 0}
-            style={{
-              marginTop: '20px',
-              padding: '12px 24px',
-              background: 'var(--cuc-auburn)',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              fontWeight: 'bold',
-              cursor: 'pointer',
-              width: 'auto',
-            }}
+            className="mt-5 cursor-pointer rounded-lg bg-[#A3161A] px-6 py-3 font-bold text-white hover:bg-[#7A1013] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Confirmar y Guardar Horarios
           </button>

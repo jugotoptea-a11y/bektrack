@@ -74,7 +74,15 @@ export default async function DisciplinaPage({
         db.llamadoAtencion.findMany({
           where: { becarioId: becario.id, periodoId: seleccionado.id },
           orderBy: { creadoEn: 'desc' },
-          include: { evento: { select: { nombre: true } } },
+          include: {
+            evento: { select: { nombre: true } },
+            jornadaStaff: {
+              select: {
+                orden: true,
+                solicitud: { select: { nombreEvento: true } },
+              },
+            },
+          },
         }),
         db.actaCompromiso.findMany({
           where: { becarioId: becario.id, periodoId: seleccionado.id },
@@ -161,7 +169,11 @@ export default async function DisciplinaPage({
           }))}
           llamados={llamados.map((l) => ({
             id: l.id,
-            titulo: l.evento?.nombre ?? 'Llamado institucional',
+            titulo:
+              l.evento?.nombre ??
+              (l.jornadaStaff
+                ? `${l.jornadaStaff.solicitud.nombreEvento} (J${l.jornadaStaff.orden})`
+                : 'Llamado institucional'),
             motivo: l.motivo,
             estado: l.estado,
             motivoAnulacion: l.motivoAnulacion,
@@ -172,6 +184,7 @@ export default async function DisciplinaPage({
             estado: a.estado,
             observaciones: a.observaciones,
             motivoAnulacion: a.motivoAnulacion,
+            emisionDisponible: Boolean(a.fechaGeneracion && !a.revocadaEn),
           }))}
         />
       </section>
@@ -179,13 +192,19 @@ export default async function DisciplinaPage({
   }
 
   // Vista Directiva OP-A
-  const [excusas, llamados, actas, becariosActivos] = await Promise.all([
+  const [excusas, llamados, actas, becariosActivos, plantillas] = await Promise.all([
     db.excusa.findMany({
       where: { periodoId: seleccionado.id },
       orderBy: [{ estado: 'asc' }, { creadoEn: 'desc' }],
       include: {
         becario: { select: { documento: true, usuario: { select: { nombre: true } } } },
         evento: { select: { nombre: true } },
+        jornadaStaff: {
+          select: {
+            orden: true,
+            solicitud: { select: { nombreEvento: true } },
+          },
+        },
       },
     }),
     db.llamadoAtencion.findMany({
@@ -194,6 +213,12 @@ export default async function DisciplinaPage({
       include: {
         becario: { select: { documento: true, usuario: { select: { nombre: true } } } },
         evento: { select: { nombre: true } },
+        jornadaStaff: {
+          select: {
+            orden: true,
+            solicitud: { select: { nombreEvento: true } },
+          },
+        },
       },
     }),
     db.actaCompromiso.findMany({
@@ -212,6 +237,11 @@ export default async function DisciplinaPage({
         programa: true,
         usuario: { select: { nombre: true } },
       },
+    }),
+    db.plantillaActa.findMany({
+      where: { activa: true },
+      orderBy: { nombre: 'asc' },
+      select: { id: true, nombre: true, descripcion: true, cuerpoTexto: true },
     }),
   ]);
 
@@ -237,6 +267,9 @@ export default async function DisciplinaPage({
           becarioNombre: ex.becario.usuario.nombre,
           becarioDocumento: ex.becario.documento,
           eventoNombre: ex.evento?.nombre ?? null,
+          jornadaStaffNombre: ex.jornadaStaff
+            ? `${ex.jornadaStaff.solicitud.nombreEvento} (J${ex.jornadaStaff.orden})`
+            : null,
           motivo: ex.motivo,
           estado: ex.estado,
           observacionAdmin: ex.observacionAdmin,
@@ -250,6 +283,9 @@ export default async function DisciplinaPage({
           becarioNombre: l.becario.usuario.nombre,
           becarioDocumento: l.becario.documento,
           eventoNombre: l.evento?.nombre ?? null,
+          jornadaStaffNombre: l.jornadaStaff
+            ? `${l.jornadaStaff.solicitud.nombreEvento} (J${l.jornadaStaff.orden})`
+            : null,
           motivo: l.motivo,
           estado: l.estado,
           motivoAnulacion: l.motivoAnulacion,
@@ -265,6 +301,8 @@ export default async function DisciplinaPage({
           estado: a.estado,
           observaciones: a.observaciones,
           motivoAnulacion: a.motivoAnulacion,
+          emitida: Boolean(a.fechaGeneracion),
+          revocada: Boolean(a.revocadaEn),
           creadoEnTexto: a.creadoEn.toLocaleDateString('es-CO', {
             timeZone: 'America/Bogota',
           }),

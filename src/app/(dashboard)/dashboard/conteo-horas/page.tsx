@@ -1,9 +1,5 @@
 import Link from 'next/link';
-import {
-  CheckCircle2,
-  Clock,
-  QrCode,
-} from 'lucide-react';
+import { CheckCircle2, Clock } from 'lucide-react';
 import { requireModule } from '@/lib/guards';
 import { resumenHorasListado } from '@/modules/horas/queries';
 import { BarraProgreso } from '@/components/ui/BarraProgreso';
@@ -82,16 +78,6 @@ export default async function ConteoHorasPage() {
                   Para completar tu meta de {mio.requeridas} h
                 </p>
               </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-[#CCCCCC]/60">
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#7A1013]"
-              >
-                <QrCode className="h-4 w-4" />
-                Ir a mi QR en Inicio
-              </Link>
             </div>
           </div>
         )}
