@@ -37,7 +37,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 ## 3. Diseño Técnico — Bloque A
 
 > [!IMPORTANT]
-> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v11-asignacion-dependencia-temporal'`. Hay **12 migraciones SQL versionadas y aplicadas en Neon** en `prisma/migrations/` (incluyendo `20261226000100_asignacion_dependencia_temporal/`); la migración #13 (`actas_plantillas`) está planificada en Fase 5.
+> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v12-actas-plantillas'`. La migración #13 (`actas_plantillas`) está versionada y pendiente de aplicación. La documentación previa registra 12 migraciones aplicadas en Neon.
 
 ### 3.1. Calendario (`src/app/(dashboard)/dashboard/eventos/CalendarioEventos.tsx`)
 - **Esquema Prisma (`Evento` + `EventoConvocado`):**
@@ -239,7 +239,7 @@ model ActaLlamado {
 }
 ```
 
-- **Columnas nullable nuevas en `ActaCompromiso`:** `plantillaId` (`onDelete: SetNull`), `fechaGeneracion` (`DateTime?`, almacenada con `parseFechaBogota`), `emitidaEn`, `emitidaPorId`, `textoResueltoSnapshot`, `llamadosSnapshot` (`Json?`: `Array<{ id, fechaYmd, motivo, origenTitulo: string | null }>`), `revocadaEn`, `motivoRevocacion` y relación `llamadosVinculados`.
+- **Columnas nullable nuevas en `ActaCompromiso`:** `plantillaId` (`onDelete: SetNull`), `fechaGeneracion` (`DateTime?`, almacenada con `parseFechaBogota`), `emitidaEn`, `emitidaPorId`, `textoResueltoSnapshot`, `nombreSnapshot`, `llamadosSnapshot` (`Json?`: `Array<{ id, fechaYmd, motivo, origenTitulo: string | null }>`), `revocadaEn`, `motivoRevocacion` y relación `llamadosVinculados`.
 - **Por qué `onDelete: Cascade` en `ActaLlamado.llamado`:** evita `P2003` en `eliminarBecario`; en el flujo disciplinario normal los llamados se anulan lógicamente (`estado = 'ANULADO'`).
 - **Seed idempotente en `migration.sql`:** insertar las 2 plantillas base (*Inasistencia reiterada* y *Mixta: inasistencia y otros motivos*) con `INSERT INTO "PlantillaActa" ... ON CONFLICT ("nombre") DO NOTHING` para no depender de `prisma/seed.ts` (exige `HORARIO_DATABASE_URL` y `BECATRACK_ADMIN_PASSWORD`).
 - **Seguridad Prisma 6 / rollout / rollback:** inspeccionar SQL generado para confirmar que **no** contenga `DROP INDEX "AsignacionDependencia_becario_activa_key"`. Aplicar `prisma migrate deploy` antes de desplegar `v12`. Rollback: revertir app (columnas/tablas aditivas nullable quedan sin uso).
@@ -284,6 +284,14 @@ flowchart LR
 - **Endpoints:**
   - `POST /api/disciplina/actas/preview`: `requireApiUser(['ADMIN'])`, verificación `Origin` proxy-safe (`x-forwarded-host` primer valor, `host`, `AUTH_URL`/`NEXTAUTH_URL`; rechaza `Origin` ausente salvo `Sec-Fetch-Site: same-origin` con `403`), body Zod, `Content-Type: application/pdf`, `Content-Disposition: inline`, `CABECERAS_DESCARGA_PRIVADA`. Consumido vía `fetch()` + `URL.createObjectURL(blob)` (mantiene `X-Frame-Options: DENY`) con `URL.revokeObjectURL(prev)`.
   - `GET /api/disciplina/actas/[id]/pdf`: `requireApiUser(['ADMIN', 'BECARIO'])`, ownership check, `403` para `BECARIO` si `fechaGeneracion == null || revocadaEn != null`, `409` para `ADMIN` si `textoResueltoSnapshot == null`, `200` histórico si emitida/revocada, `Content-Disposition: attachment` con `sanitizarNombreArchivo`, `CABECERAS_DESCARGA_PRIVADA`. Sin almacenamiento en R2 ni botón permanente en UI admin.
+
+**Contrato del backend implementado para ACTOR1**
+
+- `guardarPlantillaActa(entrada, id?)` crea o actualiza una plantilla. Recibe `nombre`, `descripcion?`, `cuerpoTexto` y `activa`.
+- `prepararActaCompromiso`, `emitirActaCompromiso` y el POST de vista previa reciben `actaId`, `plantillaId`, tres `llamadoIds` distintos y `fechaGeneracion` en formato `YYYY-MM-DD`. `cuerpoFinal` permite editar el texto resuelto. La preparación devuelve `{ ok, texto }` cuando tiene éxito.
+- `revocarActaCompromiso(actaId, motivo)` conserva los datos emitidos. La emisión guarda también el nombre del becario para reproducir su firma aunque cambie su ficha.
+- `obtenerHitosBecario` devuelve hasta 100 elementos `HitoBecario` con fecha local `YYYY-MM-DD`, tipo, título y detalle. Las mutaciones de promedios permanecen bloqueadas.
+- La migración #13 está versionada y pendiente de aplicación. Las pruebas y el build quedan a cargo del usuario.
 
 ### 7.4. CRM, Horario y Ajustes Puntuales UI
 

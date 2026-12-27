@@ -3,6 +3,9 @@ import {
   agregarSeguimiento,
   cambiarEstadoBecario,
   eliminarBecario,
+  guardarPromedioAcademico,
+  eliminarPromedioAcademico,
+  obtenerHitosBecario,
 } from '@/modules/crm/actions';
 
 const {
@@ -53,6 +56,36 @@ vi.mock('@/lib/db', () => ({
 }));
 
 describe('CRUD integral de becarios (Admin)', () => {
+  it('bloquea las dos mutaciones de promedios históricos', async () => {
+    expect((await guardarPromedioAcademico('b', new FormData())).ok).toBe(false);
+    expect((await eliminarPromedioAcademico('b', 'p')).ok).toBe(false);
+    expect(requireModule).toHaveBeenCalledWith('crm');
+  });
+
+  it('ordena los hitos fechados sin consultar registros de horas', async () => {
+    const fecha = new Date('2026-04-01T12:00:00Z');
+    const revocada = new Date('2026-04-03T12:00:00Z');
+    becarioFindUnique.mockResolvedValueOnce({
+      id: 'b', creadoEn: fecha, llamados: [], proyectosMiembro: [],
+      actas: [{ id: 'a', numeroCiclo: 1, creadoEn: fecha, emitidaEn: fecha, revocadaEn: revocada, anuladaEn: revocada, motivoRevocacion: 'Corrección' }],
+      dependenciasAsignadas: [{ id: 'd', fechaInicio: fecha, fechaFin: null, motivoCambio: null, dependencia: { nombre: 'Biblioteca' } }],
+    });
+    const hitos = await obtenerHitosBecario('b');
+    expect(hitos[0]).toEqual(expect.objectContaining({ titulo: 'Acta revocada', fecha: '2026-04-03' }));
+    const consulta = becarioFindUnique.mock.calls.at(-1)?.[0];
+    expect(consulta.select).not.toHaveProperty('registros');
+    expect(hitos.some(h => h.tipo === 'DEPENDENCIA')).toBe(true);
+  });
+
+  it('elimina al becario con llamados vinculados mediante las cascadas del esquema', async () => {
+    becarioFindUnique.mockResolvedValueOnce({
+      id: 'b', usuarioId: 'u', excusas: [],
+      actas: [{ llamadosVinculados: [{ llamadoId: 'l' }] }],
+    });
+    expect((await eliminarBecario('b')).ok).toBe(true);
+    expect(becarioDelete).toHaveBeenCalledWith({ where: { id: 'b' } });
+    expect(usuarioDelete).toHaveBeenCalledWith({ where: { id: 'u' } });
+  });
   it('exige motivo de al menos 3 caracteres al desactivar un becario', async () => {
     const res = await cambiarEstadoBecario('bec_1', false, '  ');
     expect(res.ok).toBe(false);

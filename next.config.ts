@@ -3,7 +3,12 @@ import path from 'node:path';
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
-  serverExternalPackages: ['pdf-parse'],
+  serverExternalPackages: ['pdf-parse', 'pdf-lib', '@pdf-lib/fontkit'],
+  outputFileTracingIncludes: {
+    '/api/disciplina/actas/preview': ['./src/assets/acta/**/*', './src/assets/fonts/**/*'],
+    '/api/disciplina/actas/\\[id\\]/pdf': ['./src/assets/acta/**/*', './src/assets/fonts/**/*'],
+    '/dashboard/disciplina': ['./src/assets/acta/**/*', './src/assets/fonts/**/*'],
+  },
   poweredByHeader: false, // no anuncia "X-Powered-By: Next.js"
   reactStrictMode: true,
   async headers() {

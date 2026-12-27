@@ -7,6 +7,7 @@ import { db } from '@/lib/db';
 import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
 import { eliminarObjetoR2 } from '@/lib/r2';
 import { requireModule } from '@/lib/guards';
+import { fechaYmdBogota } from '@/lib/fechas';
 
 const BecarioSchema = z.object({
   nombre: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres.'),
@@ -377,59 +378,65 @@ export async function agregarSeguimiento(
   return { ok: true, mensaje: 'Seguimiento guardado correctamente.' };
 }
 
-const PromedioSchema = z.object({
-  periodo: z
-    .string()
-    .trim()
-    .regex(/^\d{4}-[12]$/, 'Usa formato de periodo YYYY-1 o YYYY-2 (ej. 2026-1).'),
-  corte: z.enum(['C1', 'C2', 'C3', 'FINAL']).default('FINAL'),
-  promedio: z.coerce
-    .number()
-    .finite('Promedio inválido.')
-    .min(0, 'El promedio debe estar entre 0.00 y 5.00.')
-    .max(5, 'El promedio debe estar entre 0.00 y 5.00.'),
-});
-
-export async function guardarPromedioAcademico(
-  becarioId: string,
-  formData: FormData,
-) {
+export async function guardarPromedioAcademico(_becarioId: string, _formData: FormData) {
   await requireModule('crm');
-  const datos = PromedioSchema.safeParse({
-    periodo: formData.get('periodo') ?? '',
-    corte: (formData.get('corte') as string) || 'FINAL',
-    promedio: formData.get('promedio') ?? '',
-  });
-  if (!datos.success) return;
-
-  await db.promedioAcademico.upsert({
-    where: {
-      becarioId_periodo_corte: {
-        becarioId,
-        periodo: datos.data.periodo,
-        corte: datos.data.corte,
-      },
-    },
-    update: { promedio: datos.data.promedio },
-    create: {
-      becarioId,
-      periodo: datos.data.periodo,
-      corte: datos.data.corte,
-      promedio: datos.data.promedio,
-    },
-  });
-  revalidatePath('/dashboard/crm');
-  revalidatePath(`/dashboard/crm/${becarioId}`);
+  return { ok: false, mensaje: 'El registro de promedios está deshabilitado.' };
 }
 
-export async function eliminarPromedioAcademico(
-  becarioId: string,
-  promedioId: string,
-) {
+export async function eliminarPromedioAcademico(_becarioId: string, _promedioId: string) {
   await requireModule('crm');
-  await db.promedioAcademico.deleteMany({
-    where: { id: promedioId, becarioId },
+  return { ok: false, mensaje: 'La eliminación de promedios está deshabilitada.' };
+}
+
+export type HitoBecario = {
+  id: string;
+  tipo: 'REGISTRO' | 'LLAMADO' | 'ACTA' | 'PROYECTO' | 'DEPENDENCIA';
+  fecha: string;
+  titulo: string;
+  detalle: string;
+};
+
+export async function obtenerHitosBecario(becarioId: string): Promise<HitoBecario[]> {
+  await requireModule('crm');
+  const becario = await db.becario.findUnique({
+    where: { id: becarioId },
+    select: {
+      id: true, creadoEn: true,
+      llamados: {
+        select: { id: true, creadoEn: true, motivo: true, anuladoEn: true, motivoAnulacion: true },
+      },
+      actas: {
+        select: { id: true, numeroCiclo: true, creadoEn: true, emitidaEn: true, revocadaEn: true, anuladaEn: true, motivoRevocacion: true },
+      },
+      proyectosMiembro: {
+        select: { id: true, fechaVinculacion: true, fechaDesvinculacion: true, rol: true, proyecto: { select: { nombre: true } } },
+      },
+      dependenciasAsignadas: {
+        select: { id: true, fechaInicio: true, fechaFin: true, motivoCambio: true, dependencia: { select: { nombre: true } } },
+      },
+    },
   });
-  revalidatePath('/dashboard/crm');
-  revalidatePath(`/dashboard/crm/${becarioId}`);
+  if (!becario) throw new Error('Becario no encontrado.');
+  const hitos: Array<Omit<HitoBecario, 'fecha'> & { fecha: Date }> = [
+    { id: 'registro:' + becario.id, tipo: 'REGISTRO', fecha: becario.creadoEn, titulo: 'Registro en plataforma', detalle: 'Alta del becario.' },
+  ];
+  for (const l of becario.llamados) {
+    hitos.push({ id: 'llamado:' + l.id, tipo: 'LLAMADO', fecha: l.creadoEn, titulo: 'Llamado de atención', detalle: l.motivo });
+    if (l.anuladoEn) hitos.push({ id: 'llamado-anulado:' + l.id, tipo: 'LLAMADO', fecha: l.anuladoEn, titulo: 'Llamado anulado', detalle: l.motivoAnulacion ?? l.motivo });
+  }
+  for (const a of becario.actas) {
+    hitos.push({ id: 'acta:' + a.id, tipo: 'ACTA', fecha: a.emitidaEn ?? a.creadoEn, titulo: a.emitidaEn ? 'Acta emitida' : 'Acta creada', detalle: 'Ciclo ' + a.numeroCiclo });
+    if (a.revocadaEn) hitos.push({ id: 'acta-revocada:' + a.id, tipo: 'ACTA', fecha: a.revocadaEn, titulo: 'Acta revocada', detalle: a.motivoRevocacion ?? 'Ciclo ' + a.numeroCiclo });
+    else if (a.anuladaEn) hitos.push({ id: 'acta-anulada:' + a.id, tipo: 'ACTA', fecha: a.anuladaEn, titulo: 'Acta anulada', detalle: 'Ciclo ' + a.numeroCiclo });
+  }
+  for (const p of becario.proyectosMiembro) {
+    hitos.push({ id: 'proyecto:' + p.id, tipo: 'PROYECTO', fecha: p.fechaVinculacion, titulo: 'Vinculación a proyecto', detalle: p.proyecto.nombre + ' · ' + p.rol });
+    if (p.fechaDesvinculacion) hitos.push({ id: 'proyecto-fin:' + p.id, tipo: 'PROYECTO', fecha: p.fechaDesvinculacion, titulo: 'Salida de proyecto', detalle: p.proyecto.nombre });
+  }
+  for (const d of becario.dependenciasAsignadas) {
+    hitos.push({ id: 'dependencia:' + d.id, tipo: 'DEPENDENCIA', fecha: d.fechaInicio, titulo: 'Asignación de dependencia', detalle: d.dependencia.nombre });
+    if (d.fechaFin) hitos.push({ id: 'dependencia-fin:' + d.id, tipo: 'DEPENDENCIA', fecha: d.fechaFin, titulo: 'Fin de asignación', detalle: d.motivoCambio ?? d.dependencia.nombre });
+  }
+  return hitos.sort((a, b) => b.fecha.getTime() - a.fecha.getTime() || a.id.localeCompare(b.id))
+    .slice(0, 100).map(h => ({ ...h, fecha: fechaYmdBogota(h.fecha) }));
 }

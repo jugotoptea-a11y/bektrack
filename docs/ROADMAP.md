@@ -144,17 +144,19 @@ Requerimientos en [PRD.md](PRD.md) §2.9; diseño técnico completo en [SDD.md](
 
 ### ACTOR 1 — Esquema, Migración #13, Motor PDF, Backend y Endpoints (`crm-op-actor1`)
 
-- [ ] **F5.1 — Esquema, configuración, assets y dependencias (`pdf-lib` + `@pdf-lib/fontkit`):**
+Implementación incorporada en código. La migración y las verificaciones quedan pendientes de ejecución por el usuario.
+
+- [x] **F5.1 — Esquema, configuración, assets y dependencias (`pdf-lib` + `@pdf-lib/fontkit`):**
   - Archivos: `package.json`, `next.config.ts`, `prisma/schema.prisma`, `prisma/migrations/<timestamp>_actas_plantillas/migration.sql`, `src/lib/db.ts`, `src/assets/acta/{banner-cuc,pie-cuc,firma-directora}.png`, `src/assets/fonts/RedHatDisplay-{Regular,Bold}.ttf`.
   - Tareas: añadir `pdf-lib` y `@pdf-lib/fontkit`; configurar `serverExternalPackages` y `outputFileTracingIncludes` en `next.config.ts`; crear `PlantillaActa`, `ActaLlamado` (`onDelete: Cascade`) y columnas nullable de emisión/snapshot/revocación en `ActaCompromiso`; seed idempotente de las 2 plantillas base en `migration.sql` (verificando que **no** contenga `DROP INDEX "AsignacionDependencia_becario_activa_key"`); subir `CURRENT_SCHEMA_VERSION` a `'v12-actas-plantillas'`.
-- [ ] **F5.2a — Backend de Disciplina, plantillas y endpoints PDF:**
+- [x] **F5.2a — Backend de Disciplina, plantillas y endpoints PDF:**
   - Archivos nuevos: `src/modules/disciplina/acta-config.ts`, `src/modules/disciplina/plantillas.ts`, `src/modules/disciplina/acta-pdf.ts`, `src/app/api/disciplina/actas/preview/route.ts`, `src/app/api/disciplina/actas/[id]/pdf/route.ts`.
   - Archivos modificados: `src/modules/disciplina/actions.ts`.
   - Tareas: `soloAdminDisciplina`, lock `pg_advisory_xact_lock`, `emitirActaCompromiso`, `revocarActaCompromiso`, bloqueo antes de `updateMany` en `levantarLlamado`/`revisarExcusa`, guardia en `marcarActaFirmada`, algoritmo exacto en `reconciliarActasEnTx`, validación `Origin` proxy-safe en `preview` (`POST`) y autorización `403`/`409`/`200` en descarga (`GET`).
-- [ ] **F5.3a — Backend de CRM (`PromedioAcademico` y hitos):**
+- [x] **F5.3a — Backend de CRM (`PromedioAcademico` y hitos):**
   - Archivo: `src/modules/crm/actions.ts`.
   - Tareas: bloquear `guardarPromedioAcademico` y `eliminarPromedioAcademico` retornando `{ ok: false, mensaje }`; añadir `obtenerHitosBecario(becarioId)` con `requireModule('crm')` y `findUnique` (DTO `HitoBecario`, sin `RegistroHoras`, orden descendente `America/Bogota`, tope 100 hitos).
-- [ ] **F5.6a — Pruebas backend:**
+- [x] **F5.6a — Pruebas backend:**
   - Archivo nuevo: `tests/disciplina-actas.test.ts`.
   - Archivo modificado: `tests/crm-crud.test.ts` (rechazo de promedios, `obtenerHitosBecario` sin horas y `eliminarBecario` con `ActaLlamado`).
 
