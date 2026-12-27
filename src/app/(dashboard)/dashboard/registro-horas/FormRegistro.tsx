@@ -1,5 +1,5 @@
 'use client';
-import { useActionState, useMemo, useState } from 'react';
+import { useActionState, useEffect, useMemo, useState } from 'react';
 import { Star } from 'lucide-react';
 import { registrarHoras } from '@/modules/horas/actions';
 import { hoyBogotaYmd } from '@/lib/fechas';
@@ -19,9 +19,10 @@ type Props = {
   dependencias?: { id: string; nombre: string; responsable?: string }[];
   becarios: BecarioOpcion[];
   esAdmin: boolean;
+  onExito?: () => void;
 };
 
-export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
+export function FormRegistro({ dependencias, becarios, esAdmin, onExito }: Props) {
   const [mensaje, accion, cargando] = useActionState(registrarHoras, undefined);
   const [documentoSel, setDocumentoSel] = useState('');
   const [fecha, setFecha] = useState('');
@@ -30,6 +31,12 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
   );
   const [diasSeleccionados, setDiasSeleccionados] = useState<string[]>([]);
   const [calificacion, setCalificacion] = useState<string>('');
+
+  useEffect(() => {
+    if (mensaje?.includes('correctamente')) {
+      onExito?.();
+    }
+  }, [mensaje, onExito]);
 
   const sinBecarios = becarios.length === 0;
   const sinDependencias = esAdmin && (!dependencias || dependencias.length === 0);

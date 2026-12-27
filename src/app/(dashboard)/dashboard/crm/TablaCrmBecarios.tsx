@@ -1,9 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import {
-  Eye,
   Filter,
   GraduationCap,
   RotateCcw,
@@ -12,6 +10,7 @@ import {
 } from 'lucide-react';
 import { SelectorHorasMeta } from './CeldaAjustableCrm';
 import { GestionBecario } from './GestionBecario';
+import { ModalHitosBecario } from './ModalHitosBecario';
 import {
   FiltroColumnaExcel,
   type OpcionFiltroColumna,
@@ -28,7 +27,6 @@ export type FilaBecarioCrm = {
   municipioRaw: string | null;
   nivelIngles: string;
   nivelInglesRaw: string | null;
-  ultimoPromedio: string | null;
   telefono: string | null;
   horasLlevadas: number;
   horasRequeridas: number;
@@ -506,11 +504,6 @@ export function TablaCrmBecarios({
                     <GraduationCap className="h-4 w-4 shrink-0 text-[#A3161A]" />
                     <span>{b.programa || 'Sin programa registrado'}</span>
                   </p>
-                  {b.ultimoPromedio && (
-                    <p className="mt-0.5 text-[11px] font-semibold text-[#595959]">
-                      Prom: {b.ultimoPromedio}
-                    </p>
-                  )}
                 </td>
                 <td className={`p-3.5 text-xs text-[#595959] whitespace-nowrap ${!b.activo ? 'opacity-65' : ''}`}>
                   {b.municipio}
@@ -557,13 +550,7 @@ export function TablaCrmBecarios({
                         desactivadoEn: b.desactivadoEn,
                       }}
                     />
-                    <Link
-                      href={`/dashboard/crm/${b.id}`}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013] whitespace-nowrap"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      Ver ficha
-                    </Link>
+                    <ModalHitosBecario becarioId={b.id} becarioNombre={b.nombre} />
                   </div>
                 </td>
               </tr>

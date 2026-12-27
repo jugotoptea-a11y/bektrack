@@ -1,6 +1,8 @@
 # CONTEXT.md — Bitácora Viva (BecaTrack)
 
 **Última actualización:** 2026-12-27  
+
+**Avance ACTOR1 de Fase 5:** esquema y migración #13 versionados, motor PDF, backend de Disciplina y CRM, endpoints y pruebas escritos. La migración no se ha aplicado y las verificaciones manuales siguen pendientes. Las tareas de ACTOR2 permanecen pendientes en el roadmap.
 **Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, rama `desing`, `HEAD` en `b004e16` + working tree Fase 4)  
 **Estado actual:** Fases 0, 1, 2, 2.5, cierre técnico, auditoría (`a96d4a9`), **Fase 3 — Proyectos MVP + v1.1 (`P1.1–P1.5`, `P2.1–P2.5`)**, **Pusher canales privados (`P2.7`)**, **pulido UI/UX (`P2.5b`)**, y **`R1/R2` + `H1/H2`** ya están mergeados en `main` (`b004e16`). **Fase 4 (Etapas 1–4 + pulidos menores)** está implementada en el working tree local (`CURRENT_SCHEMA_VERSION = 'v11-asignacion-dependencia-temporal'`, **12/12 migraciones aplicadas en Neon** incluyendo `20261226000100_asignacion_dependencia_temporal`). **Fase 5** tiene requerimientos y diseño técnico adoptados en [docs/PRD.md](docs/PRD.md) §2.9, [docs/SDD.md](docs/SDD.md) §7 y [docs/ROADMAP.md](docs/ROADMAP.md) (pendiente de implementación; migración #13 `actas_plantillas` planificada).
 

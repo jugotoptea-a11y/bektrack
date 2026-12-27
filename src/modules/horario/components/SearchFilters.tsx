@@ -27,6 +27,9 @@ interface SearchFiltersProps {
   handleBuscar?: (e?: React.FormEvent) => void;
 }
 
+const dayCheckboxLabelBase =
+  'relative flex cursor-pointer items-center rounded-lg border-2 px-3 py-2 text-xs font-bold transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#A3161A]';
+
 export default function SearchFilters({
   modo,
   setModo,
@@ -80,15 +83,18 @@ export default function SearchFilters({
         handleBuscar?.(e);
       }}
     >
-      <label>
+      <label className="mb-1 mt-3 block text-xs font-bold text-[#262626]">
         Promoción{' '}
-        <small>(selecciona una o varias, o &quot;Todas&quot;)</small>
+        <span className="font-normal text-[#595959]">
+          (selecciona una o varias, o &quot;Todas&quot;)
+        </span>
       </label>
-      <div className="days-selector">
-        <div className="day-checkbox promo-todas">
+      <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
+        <div className="relative">
           <input
             type="checkbox"
             id="promo-all"
+            className="peer sr-only"
             checked={isTodasPromo}
             onChange={(e) =>
               setSelPromociones(e.target.checked ? ['TODAS'] : [])
@@ -96,26 +102,23 @@ export default function SearchFilters({
           />
           <label
             htmlFor="promo-all"
-            style={
+            className={`${dayCheckboxLabelBase} ${
               isTodasPromo
-                ? {
-                    background: 'linear-gradient(145deg,#A3161A,#7B1113)',
-                    color: 'white',
-                    borderColor: '#A3161A',
-                  }
-                : {}
-            }
+                ? 'border-[#A3161A] bg-[#A3161A] text-white shadow-sm'
+                : 'border-[#CCCCCC]/70 bg-white text-[#595959] hover:border-[#A3161A]'
+            }`}
           >
-            &#9733; Todas
+            ★ Todas
           </label>
         </div>
         {initPromociones.map((p, idx) => {
           const checked = selPromociones.includes(p);
           return (
-            <div className="day-checkbox" key={p}>
+            <div className="relative" key={p}>
               <input
                 type="checkbox"
                 id={`promo-${idx}`}
+                className="peer sr-only"
                 checked={checked}
                 onChange={(e) => {
                   let next = selPromociones.filter((x) => x !== 'TODAS');
@@ -130,48 +133,71 @@ export default function SearchFilters({
               />
               <label
                 htmlFor={`promo-${idx}`}
-                data-order={checked ? selPromociones.indexOf(p) + 1 : ''}
+                className={`${dayCheckboxLabelBase} ${
+                  checked
+                    ? 'border-[#A3161A] bg-[#A3161A] text-white shadow-sm'
+                    : 'border-[#CCCCCC]/70 bg-white text-[#595959] hover:border-[#A3161A]'
+                }`}
               >
                 {p}
+                {checked && (
+                  <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#595959] text-[11px] font-bold text-white">
+                    {selPromociones.indexOf(p) + 1}
+                  </span>
+                )}
               </label>
             </div>
           );
         })}
       </div>
 
-      <label>
+      <label className="mb-1 mt-3 block text-xs font-bold text-[#262626]">
         Estudiante{' '}
-        <small>(selecciona uno o varios, o &quot;Todos&quot;)</small>
+        <span className="font-normal text-[#595959]">
+          (selecciona uno o varios, o &quot;Todos&quot;)
+        </span>
       </label>
-      <div
-        className={`multiselect-dropdown ${isDropdownOpen ? 'open' : ''}`}
-        ref={dropdownRef}
-      >
+      <div className="relative mb-3 w-full" ref={dropdownRef}>
         <div
-          className="dropdown-toggle"
+          className="flex w-full cursor-pointer select-none items-center justify-between rounded-lg border border-[#A3161A]/20 bg-white px-3 py-2.5 text-sm"
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
         >
-          {selEstudiantes.length === 0 || selEstudiantes.includes('TODOS')
-            ? '-- Todos --'
-            : selEstudiantes.length === 1
-              ? selEstudiantes[0]
-              : `${selEstudiantes.length} estudiantes seleccionados`}
+          <span className="truncate">
+            {selEstudiantes.length === 0 || selEstudiantes.includes('TODOS')
+              ? '-- Todos --'
+              : selEstudiantes.length === 1
+                ? selEstudiantes[0]
+                : `${selEstudiantes.length} estudiantes seleccionados`}
+          </span>
+          <span
+            className={`text-[10px] text-[#595959] transition-transform ${
+              isDropdownOpen ? 'rotate-180' : ''
+            }`}
+          >
+            ▼
+          </span>
         </div>
-        <div className="dropdown-menu">
+        <div
+          className={`absolute left-0 right-0 top-full z-[100] mt-1 max-h-[250px] overflow-y-auto rounded-lg border border-[#A3161A]/20 bg-white p-1.5 shadow-md ${
+            isDropdownOpen ? 'block' : 'hidden'
+          }`}
+        >
           <label
-            className="est-label est-todos-label"
+            className="mb-1 flex cursor-pointer select-none items-center border-b-2 border-[#DDDDDD] px-2 py-2 text-sm font-semibold text-[#1A1A2E]"
             onClick={() => {
               setSelEstudiantes([]);
             }}
-            style={{ cursor: 'pointer', userSelect: 'none', fontWeight: 600 }}
           >
             ☐ -- Todos --
           </label>
           {estudiantes.map((est) => (
-            <label className="est-label" key={est.nombre_completo}>
+            <label
+              className="flex cursor-pointer items-center gap-2 px-2 py-2 text-sm font-medium hover:bg-[#FDF1F2]"
+              key={est.nombre_completo}
+            >
               <input
                 type="checkbox"
-                className="est-checkbox"
+                className="cursor-pointer"
                 checked={selEstudiantes.includes(est.nombre_completo)}
                 onChange={(e) => {
                   let next = selEstudiantes.filter((x) => x !== 'TODOS');
@@ -187,17 +213,20 @@ export default function SearchFilters({
         </div>
       </div>
 
-      <div className="form-row">
-        <div>
-          <label>Días</label>
-          <div className="days-selector">
+      <div className="flex flex-wrap gap-4">
+        <div className="min-w-[200px] flex-1">
+          <label className="mb-1 block text-xs font-bold text-[#262626]">
+            Días
+          </label>
+          <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
             {DIAS.map((d, idx) => {
               const checked = selDias.includes(d);
               return (
-                <div className="day-checkbox" key={d}>
+                <div className="relative" key={d}>
                   <input
                     type="checkbox"
                     id={`day-${idx}`}
+                    className="peer sr-only"
                     checked={checked}
                     onChange={(e) => {
                       if (e.target.checked) {
@@ -209,9 +238,18 @@ export default function SearchFilters({
                   />
                   <label
                     htmlFor={`day-${idx}`}
-                    data-order={checked ? selDias.indexOf(d) + 1 : ''}
+                    className={`${dayCheckboxLabelBase} ${
+                      checked
+                        ? 'border-[#A3161A] bg-[#A3161A] text-white shadow-sm'
+                        : 'border-[#CCCCCC]/70 bg-white text-[#595959] hover:border-[#A3161A]'
+                    }`}
                   >
                     {d}
+                    {checked && (
+                      <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#595959] text-[11px] font-bold text-white">
+                        {selDias.indexOf(d) + 1}
+                      </span>
+                    )}
                   </label>
                 </div>
               );
@@ -221,13 +259,11 @@ export default function SearchFilters({
       </div>
 
       {selDias.length === 0 && (
-        <div
-          className="form-row"
-          id="forma-horarios-defecto"
-          style={{ display: 'flex' }}
-        >
-          <div>
-            <label>Hora inicio</label>
+        <div className="flex flex-wrap gap-4" id="forma-horarios-defecto">
+          <div className="min-w-[180px] flex-1">
+            <label className="mb-1 block text-xs font-bold text-[#262626]">
+              Hora inicio
+            </label>
             <SelectorSimple
               ariaLabel="Hora inicio por defecto"
               value={intervalosGlobal.inicio}
@@ -243,8 +279,10 @@ export default function SearchFilters({
               ]}
             />
           </div>
-          <div>
-            <label>Hora fin</label>
+          <div className="min-w-[180px] flex-1">
+            <label className="mb-1 block text-xs font-bold text-[#262626]">
+              Hora fin
+            </label>
             <SelectorSimple
               ariaLabel="Hora fin por defecto"
               value={intervalosGlobal.fin}
@@ -267,7 +305,7 @@ export default function SearchFilters({
         </div>
       )}
 
-      <div className="jornadas-container">
+      <div className="my-4">
         {selDias.map((d) => {
           const bloques = intervalosDia[d] || [{ inicio: '', fin: '' }];
           return bloques
@@ -304,34 +342,26 @@ export default function SearchFilters({
 
               return (
                 <div
-                  className="jornada-row"
-                  style={{ position: 'relative' }}
+                  className="relative mb-3 grid grid-cols-[150px_1fr_1fr] items-end gap-3 rounded-xl border border-[#A3161A]/15 border-l-4 border-l-[#A3161A] bg-white p-3 max-sm:grid-cols-1 max-sm:gap-2.5"
                   key={`${d}-${bIdx}`}
                 >
-                  <div className="jornada-dia">
+                  <div className="text-sm font-bold text-[#1A1A2E]">
                     {bIdx === 0 ? (
                       <>
-                        <span className="numero">{selDias.indexOf(d) + 1}</span>
+                        <span className="mr-1.5 inline-block h-6 w-6 rounded-full bg-[#595959] text-center text-xs leading-6 text-white">
+                          {selDias.indexOf(d) + 1}
+                        </span>
                         {d}
                       </>
                     ) : (
                       <>
-                        <span
-                          className="numero"
-                          style={{ visibility: 'hidden' }}
-                        />
+                        <span className="invisible mr-1.5 inline-block h-6 w-6 rounded-full bg-[#595959] text-center text-xs leading-6 text-white" />
                         {d} (bloque {bIdx + 1})
                       </>
                     )}
                   </div>
                   <div>
-                    <label
-                      style={{
-                        marginTop: 0,
-                        marginBottom: '4px',
-                        fontSize: '12px',
-                      }}
-                    >
+                    <label className="mb-1 block text-xs font-bold text-[#262626]">
                       Hora inicio
                     </label>
                     <SelectorSimple
@@ -356,13 +386,7 @@ export default function SearchFilters({
                     />
                   </div>
                   <div>
-                    <label
-                      style={{
-                        marginTop: 0,
-                        marginBottom: '4px',
-                        fontSize: '12px',
-                      }}
-                    >
+                    <label className="mb-1 block text-xs font-bold text-[#262626]">
                       Hora fin
                     </label>
                     <SelectorSimple
@@ -389,17 +413,7 @@ export default function SearchFilters({
                   {bIdx > 0 && (
                     <button
                       type="button"
-                      className="horario-btn"
-                      style={{
-                        position: 'absolute',
-                        right: '10px',
-                        top: '10px',
-                        width: 'auto',
-                        padding: '4px 8px',
-                        fontSize: '11px',
-                        background: '#e85d75',
-                        color: 'white',
-                      }}
+                      className="absolute right-2.5 top-2.5 cursor-pointer rounded-md bg-[#A3161A] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#7A1013]"
                       onClick={() => {
                         setIntervalosDia((prev) => {
                           const next = { ...prev };
@@ -419,15 +433,7 @@ export default function SearchFilters({
               <button
                 type="button"
                 key={`add-${d}`}
-                className="horario-btn"
-                style={{
-                  width: 'auto',
-                  padding: '6px 12px',
-                  marginBottom: '12px',
-                  background: 'var(--cuc-auburn)',
-                  fontSize: '12px',
-                  color: 'white',
-                }}
+                className="mb-3 cursor-pointer rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013]"
                 onClick={() => {
                   setIntervalosDia((prev) => {
                     const next = { ...prev };
@@ -443,25 +449,47 @@ export default function SearchFilters({
         })}
       </div>
 
-      <div className="modo-toggle-wrapper">
-        <span className="modo-toggle-label">Modo de búsqueda</span>
-        <div className="modo-toggle">
+      <div className="my-4 flex flex-col items-center">
+        <span className="mb-2.5 text-sm font-bold text-[#262626]">
+          Modo de búsqueda
+        </span>
+        <div className="relative flex gap-1 rounded-full bg-[#F1EFEF] p-1 shadow-[inset_0_2px_6px_rgba(89,89,89,0.12)]">
           <input
             type="radio"
             id="modo-disp"
             value="disponibilidad"
+            className="peer sr-only"
             checked={modo === 'disponibilidad'}
             onChange={() => setModo('disponibilidad')}
           />
-          <label htmlFor="modo-disp">Disponibilidad</label>
+          <label
+            htmlFor="modo-disp"
+            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2 text-sm font-bold transition-colors max-sm:px-3 max-sm:py-2 max-sm:text-xs peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#A3161A] ${
+              modo === 'disponibilidad'
+                ? 'bg-[#A3161A] text-white shadow-md'
+                : 'text-[#595959]'
+            }`}
+          >
+            Disponibilidad
+          </label>
           <input
             type="radio"
             id="modo-anti"
             value="antidisponibilidad"
+            className="peer sr-only"
             checked={modo === 'antidisponibilidad'}
             onChange={() => setModo('antidisponibilidad')}
           />
-          <label htmlFor="modo-anti">Antidisponibilidad</label>
+          <label
+            htmlFor="modo-anti"
+            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2 text-sm font-bold transition-colors max-sm:px-3 max-sm:py-2 max-sm:text-xs peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#A3161A] ${
+              modo === 'antidisponibilidad'
+                ? 'bg-[#595959] text-white shadow-md'
+                : 'text-[#595959]'
+            }`}
+          >
+            Antidisponibilidad
+          </label>
         </div>
       </div>
     </form>

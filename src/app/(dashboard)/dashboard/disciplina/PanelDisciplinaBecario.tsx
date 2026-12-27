@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ExternalLink, FileUp, X } from 'lucide-react';
+import { Download, ExternalLink, FileUp, X } from 'lucide-react';
 import { FormExcusa } from './FormExcusa';
 
 type ExcusaItem = {
@@ -25,6 +25,7 @@ type ActaItem = {
   estado: 'PENDIENTE' | 'FIRMADA' | 'ANULADA';
   observaciones: string | null;
   motivoAnulacion: string | null;
+  emisionDisponible: boolean;
 };
 
 type Seccion = 'llamados' | 'excusas' | 'actas';
@@ -63,13 +64,12 @@ export function PanelDisciplinaBecario({
       <div className="grid gap-3 sm:grid-cols-3">
         <button
           type="button"
-          disabled={llamados.length === 0 && vigentes === 0}
           onClick={() => seleccionarSeccion('llamados')}
           aria-pressed={seccion === 'llamados'}
-          className={`rounded-xl bg-white p-4 border text-left shadow-sm transition-all cursor-pointer disabled:cursor-default disabled:opacity-75 ${
+          className={`rounded-xl bg-white p-4 border text-left shadow-sm transition-all cursor-pointer ${
             seccion === 'llamados'
               ? 'border-[#A3161A] ring-2 ring-[#A3161A]/15'
-              : 'border-[#CCCCCC]/70 hover:enabled:border-[#A3161A]/50'
+              : 'border-[#CCCCCC]/70 hover:border-[#A3161A]/50'
           }`}
         >
           <p className="text-xs font-bold text-[#595959]">
@@ -87,13 +87,12 @@ export function PanelDisciplinaBecario({
 
         <button
           type="button"
-          disabled={excusas.length === 0}
           onClick={() => seleccionarSeccion('excusas')}
           aria-pressed={seccion === 'excusas'}
-          className={`rounded-xl bg-white p-4 border text-left shadow-sm transition-all cursor-pointer disabled:cursor-default disabled:opacity-75 ${
+          className={`rounded-xl bg-white p-4 border text-left shadow-sm transition-all cursor-pointer ${
             seccion === 'excusas'
               ? 'border-[#A3161A] ring-2 ring-[#A3161A]/15'
-              : 'border-[#CCCCCC]/70 hover:enabled:border-[#A3161A]/50'
+              : 'border-[#CCCCCC]/70 hover:border-[#A3161A]/50'
           }`}
         >
           <p className="text-xs font-bold text-[#595959]">Excusas radicadas</p>
@@ -109,13 +108,12 @@ export function PanelDisciplinaBecario({
 
         <button
           type="button"
-          disabled={actas.length === 0}
           onClick={() => seleccionarSeccion('actas')}
           aria-pressed={seccion === 'actas'}
-          className={`rounded-xl bg-white p-4 border text-left shadow-sm transition-all cursor-pointer disabled:cursor-default disabled:opacity-75 ${
+          className={`rounded-xl bg-white p-4 border text-left shadow-sm transition-all cursor-pointer ${
             seccion === 'actas'
               ? 'border-[#A3161A] ring-2 ring-[#A3161A]/15'
-              : 'border-[#CCCCCC]/70 hover:enabled:border-[#A3161A]/50'
+              : 'border-[#CCCCCC]/70 hover:border-[#A3161A]/50'
           }`}
         >
           <p className="text-xs font-bold text-[#595959]">Actas de compromiso</p>
@@ -280,21 +278,32 @@ export function PanelDisciplinaBecario({
                     <span className="font-bold text-[#262626]">
                       Acta · Ciclo #{a.numeroCiclo}
                     </span>
-                    <span
-                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                        a.estado === 'FIRMADA'
-                          ? 'border-emerald-200 bg-emerald-50 text-[#078930]'
+                    <div className="flex items-center gap-2">
+                      {a.emisionDisponible && (
+                        <a
+                          href={`/api/disciplina/actas/${a.id}/pdf`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#CCCCCC] px-2 py-1 font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A]"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Descargar PDF</span>
+                        </a>
+                      )}
+                      <span
+                        className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                          a.estado === 'FIRMADA'
+                            ? 'border-emerald-200 bg-emerald-50 text-[#078930]'
+                            : a.estado === 'PENDIENTE'
+                              ? 'border-amber-200 bg-amber-50 text-amber-800'
+                              : 'border-neutral-200 bg-neutral-100 text-[#595959]'
+                        }`}
+                      >
+                        {a.estado === 'FIRMADA'
+                          ? 'Firmada'
                           : a.estado === 'PENDIENTE'
-                            ? 'border-amber-200 bg-amber-50 text-amber-800'
-                            : 'border-neutral-200 bg-neutral-100 text-[#595959]'
-                      }`}
-                    >
-                      {a.estado === 'FIRMADA'
-                        ? 'Firmada'
-                        : a.estado === 'PENDIENTE'
-                          ? 'Pendiente'
-                          : 'Anulada'}
-                    </span>
+                            ? 'Pendiente'
+                            : 'Anulada'}
+                      </span>
+                    </div>
                   </div>
                   {a.motivoAnulacion && (
                     <p className="text-[#078930] italic">{a.motivoAnulacion}</p>

@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 
 const mocks = vi.hoisted(() => {
   const db = {
+    $executeRaw: vi.fn(),
+    actaLlamado: { findFirst: vi.fn() },
     becario: { findMany: vi.fn(), findUnique: vi.fn() },
     usuario: { create: vi.fn(), update: vi.fn() },
     dependencia: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -14,7 +16,7 @@ const mocks = vi.hoisted(() => {
     registroHoras: { aggregate: vi.fn() },
     excusa: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     llamadoAtencion: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
-    actaCompromiso: { findUnique: vi.fn(), create: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
+    actaCompromiso: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
     seguimiento: { create: vi.fn() },
     asignacionStaff: { findMany: vi.fn() },
     $transaction: vi.fn(),
@@ -122,7 +124,7 @@ describe('Disciplina y permisos', () => {
   });
   it('emite llamado manual y crea acta al tercer llamado vigente', async () => {
     mocks.db.llamadoAtencion.count.mockResolvedValue(3);
-    mocks.db.actaCompromiso.findUnique.mockResolvedValue(null);
+    mocks.db.actaCompromiso.findMany.mockResolvedValue([]);
     const form = new FormData();
     form.set('becarioId', 'b1');
     form.set('motivo', 'Inasistencia justificada para revisión');
@@ -134,18 +136,19 @@ describe('Disciplina y permisos', () => {
     mocks.db.llamadoAtencion.findUnique.mockResolvedValue({ id: 'l1', becarioId: 'b1', periodoId: 'p1' });
     mocks.db.llamadoAtencion.updateMany.mockResolvedValue({ count: 1 });
     mocks.db.llamadoAtencion.count.mockResolvedValue(2);
+    mocks.db.actaCompromiso.findMany.mockResolvedValue([{ id: 'a1', numeroCiclo: 1, estado: 'PENDIENTE', fechaGeneracion: null, revocadaEn: null }]);
     expect((await levantarLlamado('l1', 'Corrección de registro')).ok).toBe(true);
     expect(mocks.db.llamadoAtencion.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: 'l1', estado: 'VIGENTE' },
       data: expect.objectContaining({ estado: 'ANULADO', anuladoPorId: 'admin' }),
     }));
-    expect(mocks.db.actaCompromiso.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ estado: 'ANULADA' }) }));
+    expect(mocks.db.actaCompromiso.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ estado: 'ANULADA' }) }));
   });
   it('marca acta firmada solo desde PENDIENTE', async () => {
     mocks.db.actaCompromiso.updateMany.mockResolvedValue({ count: 1 });
     expect((await marcarActaFirmada('a1', 'Firmada en sede')).ok).toBe(true);
     expect(mocks.db.actaCompromiso.updateMany).toHaveBeenCalledWith({
-      where: { id: 'a1', estado: 'PENDIENTE' },
+      where: { id: 'a1', estado: 'PENDIENTE', fechaGeneracion: { not: null }, revocadaEn: null },
       data: { estado: 'FIRMADA', observaciones: 'Firmada en sede' },
     });
   });

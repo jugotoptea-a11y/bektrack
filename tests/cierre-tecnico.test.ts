@@ -149,9 +149,10 @@ describe('Bloque B', () => {
       becarios: [{ becarioId: 'b1' }, { becarioId: 'b2' }],
     });
     const tx = {
+      $executeRaw: vi.fn(),
       excusa: { findMany: vi.fn().mockResolvedValue([{ becarioId: 'b2' }]) },
       llamadoAtencion: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), count: vi.fn().mockResolvedValue(1) },
-      actaCompromiso: { updateMany: vi.fn() },
+      actaCompromiso: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
     };
     mocks.db.$transaction.mockImplementation(async fn => fn(tx));
     const form = new FormData();
@@ -165,13 +166,18 @@ describe('Bloque B', () => {
   it('anula llamados y actas al aprobar una excusa retroactiva', async () => {
     mocks.db.excusa.findUnique.mockResolvedValue({ id: 'ex1', becarioId: 'b1', periodoId: 'p1', eventoId: 'e1' });
     const tx = {
+      $executeRaw: vi.fn(),
+      actaLlamado: { findFirst: vi.fn().mockResolvedValue(null) },
       excusa: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       llamadoAtencion: { updateMany: vi.fn(), count: vi.fn().mockResolvedValue(2) },
-      actaCompromiso: { updateMany: vi.fn() },
+      actaCompromiso: {
+        findMany: vi.fn().mockResolvedValue([{ id: 'a', numeroCiclo: 1, estado: 'PENDIENTE', fechaGeneracion: null, revocadaEn: null }]),
+        update: vi.fn(),
+      },
     };
     mocks.db.$transaction.mockImplementation(async fn => fn(tx));
     expect((await revisarExcusa('ex1', 'APROBADA')).ok).toBe(true);
     expect(tx.llamadoAtencion.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ estado: 'ANULADO' }) }));
-    expect(tx.actaCompromiso.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ estado: 'ANULADA' }) }));
+    expect(tx.actaCompromiso.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ estado: 'ANULADA' }) }));
   });
 });

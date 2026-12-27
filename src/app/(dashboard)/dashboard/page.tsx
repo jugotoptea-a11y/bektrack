@@ -126,9 +126,6 @@ export default async function InicioPage() {
           <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-[#262626]">
             Hola, {usuario.name}
           </h1>
-          <p className="text-sm text-[#595959]">
-            Bienvenido a BECATRACK · Sistema de Gestión de Becarios de la Universidad de la Costa
-          </p>
         </div>
         <div className="bg-white px-4 py-2 rounded-xl border border-[#CCCCCC]/50">
           <CucLogo variant="auburn" className="h-10" />
@@ -160,18 +157,21 @@ export default async function InicioPage() {
       )}
 
       {resumenBecario && (
-        <div className="grid gap-4 lg:grid-cols-5">
-          <div className="lg:col-span-3 rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 flex flex-col justify-between gap-4">
-            <div className="space-y-3">
+        <div className="grid gap-4 lg:grid-cols-2 items-start">
+          <div className="space-y-4">
+            {resumenBecario[1] ? (
+              <MiQr documento={resumenBecario[1].documento} />
+            ) : (
+              <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959] h-full flex items-center justify-center">
+                Tu cuenta aún no tiene una ficha de becario asociada.
+              </div>
+            )}
+
+            <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#595959]">
-                    Mi avance de Servicio Social
-                  </p>
-                  <p className="text-xl font-extrabold text-[#262626] tabular-nums">
-                    {resumenBecario[0]?.total ?? 0} / {resumenBecario[0]?.requeridas ?? 0} h ({resumenBecario[0]?.porcentaje ?? 0}%)
-                  </p>
-                </div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#595959]">
+                  Mi avance de Servicio Social
+                </p>
                 {resumenBecario[0] && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-extrabold text-[#A3161A]">
                     <CalendarCheck2 className="h-3.5 w-3.5" />
@@ -179,11 +179,19 @@ export default async function InicioPage() {
                   </span>
                 )}
               </div>
+              <p className="text-xl font-extrabold text-[#262626] tabular-nums">
+                {resumenBecario[0]?.total ?? 0} / {resumenBecario[0]?.requeridas ?? 0} h (
+                {resumenBecario[0]?.porcentaje ?? 0}%)
+              </p>
               {resumenBecario[0] && (
                 <BarraProgreso porcentaje={resumenBecario[0].porcentaje} />
               )}
             </div>
-            <div className="flex flex-wrap gap-2 border-t border-[#CCCCCC]/50 pt-3">
+          </div>
+
+          <div className="rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-4">
+            <h2 className="text-base font-bold text-[#262626]">Accesos rápidos</h2>
+            <div className="flex flex-wrap gap-2">
               <Link
                 href="/dashboard/conteo-horas"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013] transition-colors"
@@ -199,16 +207,6 @@ export default async function InicioPage() {
                 Ver calendario e historial
               </Link>
             </div>
-          </div>
-
-          <div className="lg:col-span-2">
-            {resumenBecario[1] ? (
-              <MiQr documento={resumenBecario[1].documento} />
-            ) : (
-              <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959] h-full flex items-center justify-center">
-                Tu cuenta aún no tiene una ficha de becario asociada.
-              </div>
-            )}
           </div>
         </div>
       )}

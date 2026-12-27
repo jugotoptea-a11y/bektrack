@@ -31,11 +31,6 @@ export default async function CrmPage({
           take: 1,
           select: { dependencia: { select: { nombre: true } } },
         },
-        promedios: {
-          orderBy: [{ periodo: 'desc' }, { actualizadoEn: 'desc' }],
-          take: 1,
-          select: { periodo: true, corte: true, promedio: true },
-        },
         usuario: {
           select: {
             nombre: true,
@@ -65,7 +60,6 @@ export default async function CrmPage({
 
   const filas: FilaBecarioCrm[] = becarios.map((b) => {
     const est = mapaEstudiante.get(b.documento);
-    const ultimo = b.promedios[0];
     return {
       id: b.id,
       documento: b.documento,
@@ -77,9 +71,6 @@ export default async function CrmPage({
       municipioRaw: b.municipio ?? est?.municipio ?? null,
       nivelIngles: b.nivelIngles ?? '—',
       nivelInglesRaw: b.nivelIngles,
-      ultimoPromedio: ultimo
-        ? `${Number(ultimo.promedio).toFixed(2)} (${ultimo.periodo} ${ultimo.corte})`
-        : null,
       telefono: b.telefono,
       horasLlevadas: mapaRegistro.get(b.id) ?? 0,
       horasRequeridas: b.horasRequeridas,
@@ -102,8 +93,8 @@ export default async function CrmPage({
           <span>CRM</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
-          Ficha académica, municipio, nivel de inglés, promedios e historial de
-          seguimiento. Filtra por columna y ordena haciendo clic en cualquier encabezado.
+          Ficha académica, municipio, nivel de inglés e historial de seguimiento. Filtra por
+          columna y ordena haciendo clic en cualquier encabezado.
         </p>
       </div>
 

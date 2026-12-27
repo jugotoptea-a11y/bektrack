@@ -4,7 +4,9 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
-import { fechaYmdBogota } from '@/lib/fechas';
+import { fechaYmdBogota, parseFechaBogota } from '@/lib/fechas';
+import { obtenerDatosActa, PlantillaActaSchema, SolicitudActaSchema } from './plantillas';
+import { verificarCabeEnUnaPagina } from './acta-pdf';
 import { requireModule } from '@/lib/guards';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
 import {
@@ -32,65 +34,60 @@ async function soloAdminDisciplina() {
   return usuario;
 }
 
-/**
- * Reconcilia las Actas de Compromiso de un becario en un periodo según el conteo de llamados VIGENTES.
- * - Cada 3 llamados vigentes activa/crea el ActaCompromiso del ciclo (idempotente por unique).
- * - Si el conteo baja de 3 * numeroCiclo (por excusa aprobada o levantamiento), anula el acta conservando historial.
- */
+async function bloquearActas(tx: Prisma.TransactionClient, becarioId: string, periodoId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`acta:${becarioId}:${periodoId}`}))`;
+}
+
+class LlamadoVinculadoError extends Error {
+  constructor() {
+    super('Revoca primero el acta emitida vinculada a este llamado.');
+  }
+}
+
+async function comprobarLlamadosLibres(tx: Prisma.TransactionClient, where: Prisma.LlamadoAtencionWhereInput) {
+  const vinculo = await tx.actaLlamado.findFirst({
+    where: { llamado: where, acta: { fechaGeneracion: { not: null }, revocadaEn: null } },
+    select: { id: true },
+  });
+  if (vinculo) throw new LlamadoVinculadoError();
+}
+
 async function reconciliarActasEnTx(
-  tx: Prisma.TransactionClient,
-  becarioId: string,
-  periodoId: string,
-  motivoAnulacion = 'Conteo de llamados vigente redujo por debajo de 3',
+  tx: Prisma.TransactionClient, becarioId: string, periodoId: string,
+  motivoAnulacion = 'Disminuyó el número de llamados vigentes libres.',
 ) {
-  if (typeof tx.$executeRaw === 'function') {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`acta:${becarioId}:${periodoId}`}))`;
-  }
-  const vigentes = await tx.llamadoAtencion.count({
-    where: { becarioId, periodoId, estado: 'VIGENTE' },
-  });
-  const ciclosRequeridos = Math.floor(vigentes / 3);
-
-  for (let ciclo = 1; ciclo <= ciclosRequeridos; ciclo += 1) {
-    const existente = await tx.actaCompromiso.findUnique({
-      where: {
-        becarioId_periodoId_numeroCiclo: {
-          becarioId,
-          periodoId,
-          numeroCiclo: ciclo,
-        },
-      },
-    });
-    if (!existente) {
-      await tx.actaCompromiso.create({
-        data: {
-          becarioId,
-          periodoId,
-          numeroCiclo: ciclo,
-          estado: 'PENDIENTE',
-        },
-      });
-    } else if (existente.estado === 'ANULADA') {
-      await tx.actaCompromiso.update({
-        where: { id: existente.id },
-        data: { estado: 'PENDIENTE', motivoAnulacion: null, anuladaEn: null },
-      });
-    }
-  }
-
-  await tx.actaCompromiso.updateMany({
+  await bloquearActas(tx, becarioId, periodoId);
+  const libres = await tx.llamadoAtencion.count({
     where: {
-      becarioId,
-      periodoId,
-      numeroCiclo: { gt: ciclosRequeridos },
-      estado: { not: 'ANULADA' },
-    },
-    data: {
-      estado: 'ANULADA',
-      motivoAnulacion,
-      anuladaEn: new Date(),
+      becarioId, periodoId, estado: 'VIGENTE',
+      actasVinculadas: { none: { acta: { fechaGeneracion: { not: null }, revocadaEn: null } } },
     },
   });
+  const requeridos = Math.floor(libres / 3);
+  const actas = await tx.actaCompromiso.findMany({
+    where: { becarioId, periodoId }, orderBy: { numeroCiclo: 'asc' },
+  });
+  const borradores = actas.filter(a => !a.fechaGeneracion && !a.revocadaEn);
+  const pendientes = borradores.filter(a => a.estado === 'PENDIENTE');
+  const anulados = borradores.filter(a => a.estado === 'ANULADA');
+  for (const a of pendientes.slice().reverse().slice(0, Math.max(0, pendientes.length - requeridos))) {
+    await tx.actaCompromiso.update({
+      where: { id: a.id },
+      data: { estado: 'ANULADA', motivoAnulacion, anuladaEn: new Date() },
+    });
+  }
+  let faltan = requeridos - pendientes.length;
+  for (const a of anulados) {
+    if (faltan <= 0) break;
+    await tx.actaCompromiso.update({
+      where: { id: a.id }, data: { estado: 'PENDIENTE', motivoAnulacion: null, anuladaEn: null },
+    });
+    faltan--;
+  }
+  let ciclo = Math.max(0, ...actas.map(a => a.numeroCiclo));
+  while (faltan-- > 0) {
+    await tx.actaCompromiso.create({ data: { becarioId, periodoId, numeroCiclo: ++ciclo, estado: 'PENDIENTE' } });
+  }
 }
 
 function extensionPorMime(mime: string): string {
@@ -234,6 +231,15 @@ export async function revisarExcusa(
   if (!excusa) return { ok: false, mensaje: 'Excusa no encontrada.' };
 
   const resuelta = await db.$transaction(async (tx) => {
+    if (decision === 'APROBADA') {
+      await bloquearActas(tx, excusa.becarioId, excusa.periodoId);
+      if (excusa.eventoId || excusa.jornadaStaffId) {
+        await comprobarLlamadosLibres(tx, {
+          becarioId: excusa.becarioId, periodoId: excusa.periodoId, estado: 'VIGENTE',
+          ...(excusa.eventoId ? { eventoId: excusa.eventoId } : { jornadaStaffId: excusa.jornadaStaffId }),
+        });
+      }
+    }
     const updated = await tx.excusa.updateMany({
       where: { id: excusaId, estado: 'PENDIENTE' },
       data: {
@@ -249,6 +255,7 @@ export async function revisarExcusa(
       await tx.llamadoAtencion.updateMany({
         where: {
           becarioId: excusa.becarioId,
+          periodoId: excusa.periodoId,
           estado: 'VIGENTE',
           ...(excusa.eventoId
             ? { eventoId: excusa.eventoId }
@@ -270,8 +277,12 @@ export async function revisarExcusa(
       );
     }
     return true;
+  }).catch((error: unknown) => {
+    if (error instanceof LlamadoVinculadoError) return error;
+    throw error;
   });
 
+  if (resuelta instanceof LlamadoVinculadoError) return { ok: false, mensaje: resuelta.message };
   if (!resuelta) {
     return { ok: false, mensaje: 'Esta excusa ya fue revisada anteriormente.' };
   }
@@ -468,6 +479,8 @@ export async function levantarLlamado(
   if (!llamado) return { ok: false, mensaje: 'Llamado no encontrado.' };
 
   const levantado = await db.$transaction(async (tx) => {
+    await bloquearActas(tx, llamado.becarioId, llamado.periodoId);
+    await comprobarLlamadosLibres(tx, { id: llamadoId, estado: 'VIGENTE' });
     const updated = await tx.llamadoAtencion.updateMany({
       where: { id: llamadoId, estado: 'VIGENTE' },
       data: {
@@ -485,8 +498,12 @@ export async function levantarLlamado(
       `Llamado levantado por Directiva OP-A: ${motivo}`,
     );
     return true;
+  }).catch((error: unknown) => {
+    if (error instanceof LlamadoVinculadoError) return error;
+    throw error;
   });
 
+  if (levantado instanceof LlamadoVinculadoError) return { ok: false, mensaje: levantado.message };
   if (!levantado) {
     return { ok: false, mensaje: 'Este llamado ya fue anulado anteriormente.' };
   }
@@ -501,7 +518,7 @@ export async function marcarActaFirmada(
 ): Promise<{ ok: boolean; mensaje: string }> {
   await soloAdminDisciplina();
   const updated = await db.actaCompromiso.updateMany({
-    where: { id: actaId, estado: 'PENDIENTE' },
+    where: { id: actaId, estado: 'PENDIENTE', fechaGeneracion: { not: null }, revocadaEn: null },
     data: {
       estado: 'FIRMADA',
       observaciones: observaciones?.trim() || null,
@@ -512,4 +529,91 @@ export async function marcarActaFirmada(
   }
   revalidatePath(RUTA);
   return { ok: true, mensaje: 'Acta marcada como firmada.' };
+}
+
+export async function guardarPlantillaActa(entrada: unknown, id?: string) {
+  const admin = await soloAdminDisciplina();
+  const parsed = PlantillaActaSchema.safeParse(entrada);
+  if (!parsed.success) return { ok: false, mensaje: parsed.error.issues[0]?.message ?? 'Plantilla inválida.' };
+  try {
+    if (id) {
+      await db.plantillaActa.update({ where: { id }, data: parsed.data });
+    } else {
+      await db.plantillaActa.create({ data: { ...parsed.data, creadoPorId: admin.id } });
+    }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return { ok: false, mensaje: 'Ya existe una plantilla con ese nombre.' };
+    }
+    throw error;
+  }
+  revalidatePath(RUTA);
+  return { ok: true, mensaje: 'Plantilla guardada.' };
+}
+
+export async function prepararActaCompromiso(entrada: unknown) {
+  await soloAdminDisciplina();
+  const parsed = SolicitudActaSchema.safeParse(entrada);
+  if (!parsed.success) return { ok: false as const, mensaje: 'Revisa los datos de emisión.' };
+  const fecha = parseFechaBogota(parsed.data.fechaGeneracion);
+  if (Number.isNaN(fecha.getTime())) return { ok: false as const, mensaje: 'La fecha de emisión es inválida.' };
+  try {
+    const { texto } = await obtenerDatosActa(db, parsed.data, fecha);
+    return { ok: true as const, texto };
+  } catch (error) {
+    return { ok: false as const, mensaje: error instanceof Error ? error.message : 'No se pudo preparar el acta.' };
+  }
+}
+
+export async function emitirActaCompromiso(entrada: unknown) {
+  const admin = await soloAdminDisciplina();
+  const parsed = SolicitudActaSchema.safeParse(entrada);
+  if (!parsed.success) return { ok: false, mensaje: 'Revisa los datos de emisión.' };
+  const datos = parsed.data;
+  const fecha = parseFechaBogota(datos.fechaGeneracion);
+  if (Number.isNaN(fecha.getTime())) return { ok: false, mensaje: 'La fecha de emisión es inválida.' };
+  try {
+    await db.$transaction(async tx => {
+      const referencia = await tx.actaCompromiso.findUnique({
+        where: { id: datos.actaId }, select: { becarioId: true, periodoId: true },
+      });
+      if (!referencia) throw new Error('Acta no encontrada.');
+      await bloquearActas(tx, referencia.becarioId, referencia.periodoId);
+      const { texto, nombre, snapshot } = await obtenerDatosActa(tx, datos, fecha);
+      await verificarCabeEnUnaPagina(texto, nombre);
+      await tx.actaCompromiso.update({
+        where: { id: datos.actaId },
+        data: {
+          plantillaId: datos.plantillaId, fechaGeneracion: fecha, emitidaEn: new Date(),
+          emitidaPorId: admin.id, textoResueltoSnapshot: texto, nombreSnapshot: nombre, llamadosSnapshot: snapshot,
+          llamadosVinculados: { create: snapshot.map(l => ({ llamadoId: l.id })) },
+        },
+      });
+      await reconciliarActasEnTx(tx, referencia.becarioId, referencia.periodoId);
+    }, { timeout: 20_000 });
+  } catch (error) {
+    return { ok: false, mensaje: error instanceof Error ? error.message : 'No se pudo emitir el acta.' };
+  }
+  revalidatePath(RUTA);
+  return { ok: true, mensaje: 'Acta emitida correctamente.' };
+}
+
+export async function revocarActaCompromiso(actaId: string, motivo: string) {
+  await soloAdminDisciplina();
+  const razon = motivo.trim();
+  if (razon.length < 3 || razon.length > 1000) return { ok: false, mensaje: 'Indica un motivo de 3 a 1000 caracteres.' };
+  const revocada = await db.$transaction(async tx => {
+    const acta = await tx.actaCompromiso.findUnique({ where: { id: actaId } });
+    if (!acta) return false;
+    await bloquearActas(tx, acta.becarioId, acta.periodoId);
+    const ahora = new Date();
+    const cambio = await tx.actaCompromiso.updateMany({
+      where: { id: actaId, estado: { in: ['PENDIENTE', 'FIRMADA'] }, fechaGeneracion: { not: null }, revocadaEn: null },
+      data: { estado: 'ANULADA', revocadaEn: ahora, anuladaEn: ahora, motivoRevocacion: razon, motivoAnulacion: razon },
+    });
+    return cambio.count === 1;
+  });
+  if (!revocada) return { ok: false, mensaje: 'Solo se pueden revocar actas emitidas vigentes.' };
+  revalidatePath(RUTA);
+  return { ok: true, mensaje: 'Acta revocada.' };
 }
