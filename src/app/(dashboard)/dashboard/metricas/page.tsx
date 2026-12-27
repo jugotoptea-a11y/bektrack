@@ -113,7 +113,7 @@ export default async function DashboardMetricasPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
           <BarChart3 className="h-7 w-7 text-[#A3161A]" />
-          <span>Dashboard · Directiva OP-A</span>
+          <span>Métricas</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
           Resumen ejecutivo en tiempo real del programa de becarios CUC. Base lista para

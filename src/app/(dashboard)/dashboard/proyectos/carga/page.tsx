@@ -57,8 +57,8 @@ export default async function CargaProyectosPage() {
           <span>Volver a proyectos</span>
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-[#262626] flex items-center gap-2.5">
-            <FolderKanban className="h-6 w-6 text-[#A3161A]" aria-hidden="true" />
+          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+            <FolderKanban className="h-7 w-7 text-[#A3161A]" aria-hidden="true" />
             <span>Carga de proyectos por becario</span>
           </h1>
           <p className="mt-1 text-sm text-[#595959]">

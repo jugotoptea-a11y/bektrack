@@ -100,7 +100,7 @@ sequenceDiagram
     SA->>PG: SELECT Student WHERE NOT EXISTS Schedule solapado (índice B-Tree)
     Adm->>SA: Aprueba solicitud pegando becarios seleccionados por jornada
     SA->>PG: Transacción: UPDATE EstadoSolicitudStaff=APROBADA + INSERT SolicitudStaffBecario
-    Bec->>SA: Consulta /dashboard/staff y /dashboard/asistencia (QR HMAC-SHA256)
+    Bec->>SA: Consulta /dashboard/apoyos-staff y /dashboard/eventos (QR HMAC-SHA256)
 ```
 
 ![Solicitudes de Apoyo Staff por Dependencias](docs/img/06-solicitudes-staff.jpg)
@@ -219,8 +219,8 @@ bektrack/
 │  └─ CODEOWNERS
 ├─ docs/img/                        # capturas de pantalla de la plataforma
 ├─ prisma/
-│  ├─ schema.prisma                 # modelo relacional PostgreSQL 16 (15 modelos y 5 enums)
-│  ├─ migrations/                   # 6 migraciones SQL incrementales versionadas
+│  ├─ schema.prisma                 # modelo relacional PostgreSQL 16 (26 modelos y 12 enums)
+│  ├─ migrations/                   # 12 migraciones SQL incrementales versionadas
 │  └─ seed.ts                       # sincronización idempotente de padrón, horarios y dependencias
 ├─ public/                          # estáticos: logo institucional CUC / Opción Atlántico
 ├─ src/
@@ -229,45 +229,61 @@ bektrack/
 │  │  ├─ globals.css                # Tailwind v4 y tokens del Manual de Marca CUC (#A3161A)
 │  │  ├─ page.tsx                   # landing page pública
 │  │  ├─ login/                     # formulario de acceso + Server Action
-│  │  ├─ api/auth/[...nextauth]/route.ts
+│  │  ├─ api/                       # NextAuth, rutas móviles, soportes R2, archivos/exportación proyectos y Pusher
 │  │  └─ (dashboard)/
 │  │     ├─ layout.tsx              # Sidebar + verificación de sesión en servidor
 │  │     └─ dashboard/
 │  │        ├─ page.tsx             # panel principal filtrado según el rol
 │  │        ├─ cuenta/              # cambio seguro de contraseña personal
+│  │        ├─ metricas/            # métricas ejecutivas (ADMIN)
 │  │        ├─ crm/                 # directorio CRM + ficha individual [id]/page.tsx
 │  │        ├─ horario/             # motor de disponibilidad + carga CSV/PDF (/gestion)
-│  │        ├─ asistencia/          # reuniones, escáner QR en vivo y exportación Excel (.xlsx)
+│  │        ├─ eventos/             # calendario unificado, reuniones, escáner QR y exportación Excel (.xlsx)
+│  │        ├─ apoyos-staff/        # turnos Staff asignados al becario
 │  │        ├─ conteo-horas/        # progreso acumulado sin consultas N+1
-│  │        ├─ registro-horas/      # reporte de horas por dependencia y aprobación admin
-│  │        ├─ dependencias/        # administración de las 70 dependencias CUC
-│  │        ├─ staff/               # convocatorias de eventos y cupos Staff
-│  │        ├─ solicitudes-staff/   # solicitudes de apoyo multijornada y panel de aprobación
+│  │        ├─ registro-horas/      # registro directo de horas sociales (tope 500 h)
+│  │        ├─ dependencias/        # administración, importador CSV/Excel y asignación temporal
+│  │        ├─ solicitudes-staff/   # solicitudes multijornada, valoración 1–5 y cierre de jornadas
+│  │        ├─ disciplina/          # excusas con soporte R2, llamados de atención y actas
+│  │        ├─ periodos/            # periodos académicos y matriz de visibilidad por rol
+│  │        ├─ proyectos/           # proyectos MVP + v1.1, tareas y vista de carga (/carga)
+│  │        ├─ staff/               # redirección legacy a /dashboard/eventos
+│  │        ├─ asistencia/          # redirección legacy a /dashboard/eventos
 │  │        └─ tareas/              # tablero de compromisos con semáforo automático
 │  ├─ components/
-│  │  ├─ ui/                        # BarraProgreso.tsx y CucLogo.tsx
+│  │  ├─ calendario/                # tipos y utilidades compartidas de calendario
+│  │  ├─ proyectos/                 # controles y formularios de proyectos
+│  │  ├─ ui/                        # BarraProgreso, CucLogo, EstadoMensaje y selectores
 │  │  └─ layout/                    # Sidebar.tsx y SidebarShell.tsx
 │  ├─ modules/                      # lógica de negocio, consultas y Server Actions por módulo
 │  │  ├─ crm/actions.ts
 │  │  ├─ cuenta/actions.ts
-│  │  ├─ dependencias/actions.ts
+│  │  ├─ dependencias/              # actions.ts + importar.ts
+│  │  ├─ disciplina/actions.ts
 │  │  ├─ horario/                   # actions.ts, constants.ts, horario.css y 7 componentes
 │  │  ├─ asistencia/                # token.ts (HMAC), resumen.ts, queries.ts, actions.ts y 5 componentes
 │  │  ├─ horas/                     # actions.ts + queries.ts (agregación groupBy)
-│  │  ├─ staff/actions.ts
-│  │  ├─ solicitudes-staff/         # actions.ts, queries.ts y becario.ts
+│  │  ├─ periodos/actions.ts
+│  │  ├─ proyectos/                 # actions.ts, auth.ts, queries.ts y tareas.ts
+│  │  ├─ solicitudes-staff/         # actions.ts, queries.ts, evaluacion.ts y becario.ts
 │  │  └─ tareas/                    # actions.ts + semaforo.ts
 │  ├─ lib/
 │  │  ├─ db.ts                      # singleton PrismaClient
-│  │  ├─ permissions.ts             # matriz única de verdad rol -> 9 módulos
+│  │  ├─ permissions.ts             # matriz única de verdad rol -> 13 módulos
 │  │  ├─ guards.ts                  # requireModule() con validación de estado
+│  │  ├─ api-guards.ts              # requireApiUser() y cabeceras privadas de descarga
 │  │  ├─ acceso.ts                  # verificación polimórfica de credenciales
-│  │  ├─ estado-usuario.ts          # caché TTL 60s con deduplicación en vuelo
-│  │  └─ limite-intentos.ts         # protección anti-fuerza bruta en memoria
+│  │  ├─ estado-usuario.ts          # caché TTL 60s fuera de Vercel con deduplicación en vuelo
+│  │  ├─ limite-intentos.ts         # protección anti-fuerza bruta en memoria
+│  │  ├─ fechas.ts                  # utilidades puras America/Bogota
+│  │  ├─ periodo.ts                 # helpers de periodos académicos
+│  │  ├─ r2.ts / r2-quota.ts        # cliente Cloudflare R2 y cuota atómica (2 GB / 7.5 GB)
+│  │  ├─ pusher.ts / expo-push.ts   # tiempo real (canales privados) y notificaciones push
+│  │  └─ proyectos-etiquetas.ts     # etiquetas y clases semánticas compartidas
 │  ├─ auth.config.ts                # configuración Auth.js compatible con Edge
 │  ├─ auth.ts                       # proveedor Credentials con Prisma y bcrypt
 │  └─ middleware.ts                 # protección Edge en /dashboard/:path*
-├─ tests/                           # 5 suites de pruebas unitarias Vitest
+├─ tests/                           # 14 suites de pruebas unitarias Vitest (113 tests)
 ├─ .env.example                     # plantilla de variables de entorno
 ├─ next.config.ts                   # cabeceras de seguridad HTTP y bodySizeLimit 10MB
 ├─ vitest.config.ts                 # configuración del runner de pruebas unitarias
@@ -298,7 +314,7 @@ bektrack/
 
 ### 6.1. Esquema Relacional (`prisma/schema.prisma`)
 
-El esquema relacional sobre PostgreSQL 16 + Prisma 6 cuenta con **12 enumeraciones**, **11 migraciones SQL versionadas** aplicadas en Neon y modelos organizados por dominio (`Usuario`, `Becario`, `Dependencia`, `AsignacionDependencia`, `Seguimiento`, `PromedioAcademico`, `PeriodoAcademico`, `RegistroHoras`, `SolicitudStaff`, `SolicitudStaffJornada`, `SolicitudStaffBecario`, `Evento`, `EventoConvocado`, `Escaneo`, `Excusa`, `LlamadoAtencion`, `ActaCompromiso`, `Tarea`, `Proyecto`, `ProyectoMiembro`, `ProyectoEtapa`, `ProyectoArchivo`, `ProyectoTarea`, `Student`, `Schedule`, y `AsignacionStaff` legacy).
+El esquema relacional sobre PostgreSQL 16 + Prisma 6 cuenta con **26 modelos**, **12 enumeraciones** y **12 migraciones SQL versionadas** (11 aplicadas en Neon; `20261226000100_asignacion_dependencia_temporal` en working tree) organizados por dominio (`Usuario`, `Becario`, `Dependencia`, `AsignacionDependencia`, `Seguimiento`, `PromedioAcademico`, `PeriodoAcademico`, `RegistroHoras`, `SolicitudStaff`, `SolicitudStaffJornada`, `SolicitudStaffBecario`, `Evento`, `EventoConvocado`, `Escaneo`, `Excusa`, `LlamadoAtencion`, `ActaCompromiso`, `Tarea`, `Proyecto`, `ProyectoMiembro`, `ProyectoEtapa`, `ProyectoArchivo`, `ProyectoTarea`, `Student`, `Schedule`, y `AsignacionStaff` legacy).
 
 ### 6.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
 
@@ -325,8 +341,8 @@ Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en tod
 
 | Integrante | Usuario GitHub | Rol en el Proyecto | Módulos y Subsistemas a Cargo |
 | :--- | :--- | :--- | :--- |
-| **Sebastián Barrios** | [@jugotoptea-a11y](https://github.com/jugotoptea-a11y) | **Arquitectura, Base de Datos (Prisma) & DevOps (CI/CD)** | Configuración raíz (`next.config.ts`, `package.json`, `vitest.config.ts`), modelo relacional PostgreSQL (`prisma/schema.prisma`, 6 migraciones SQL, `seed.ts`) y pipelines GitHub Actions (`ci.yml`, `deploy.yml`). |
+| **Sebastián Barrios** | [@jugotoptea-a11y](https://github.com/jugotoptea-a11y) | **Arquitectura, Base de Datos (Prisma) & DevOps (CI/CD)** | Configuración raíz (`next.config.ts`, `package.json`, `vitest.config.ts`), modelo relacional PostgreSQL (`prisma/schema.prisma`, 12 migraciones SQL, `seed.ts`) y pipelines GitHub Actions (`ci.yml`, `deploy.yml`). |
 | **Gabriel Arenas** | [@SearchGabx](https://github.com/SearchGabx) | **Seguridad, Autenticación (Auth.js v5) & Layout CUC** | Autenticación JWT (`src/auth*`, `src/middleware.ts`), guardas RBAC (`permissions.ts`, `guards.ts`, `acceso.ts`), rate limiting (`limite-intentos.ts`), `Sidebar`, `/login`, `/dashboard/cuenta` y pruebas de seguridad. |
 | **Leandro Mendoza** | [@maruchan38](https://github.com/maruchan38) | **Módulos de CRM de Becarios & Dependencias CUC** | Directorio y ficha individual del becario (`/dashboard/crm`, bitácora de seguimientos), administración de las 70 dependencias CUC (`/dashboard/dependencias`), asignación de becarios y pruebas unitarias de dependencias. |
-| **Jesús Estrada** | [@jestradam211](https://github.com/jestradam211) | **Módulos de Horas Sociales, Staff, Solicitudes & Tareas** | Consultas agregadas sin N+1 y flujo de aprobación de horas (`modules/horas`), convocatorias de eventos (`modules/staff`), solicitudes multijornada (`modules/solicitudes-staff`) y tablero en semáforo (`modules/tareas`). |
+| **Jesús Estrada** | [@jestradam211](https://github.com/jestradam211) | **Módulos de Horas Sociales, Staff, Solicitudes & Tareas** | Consultas agregadas sin N+1 y flujo de horas (`modules/horas`), solicitudes multijornada (`modules/solicitudes-staff`) y tablero en semáforo (`modules/tareas`). |
 | **Laura Truyol** | [@Laura-Truyol](https://github.com/Laura-Truyol) | **Módulos de Horario/Disponibilidad & Asistencia QR** | Motor de disponibilidad e ingesta CSV/PDF (`modules/horario`), tokens QR firmados con HMAC-SHA256 (`modules/asistencia`), escáner en vivo, exportación `.xlsx` con ExcelJS y pruebas unitarias de firma QR.

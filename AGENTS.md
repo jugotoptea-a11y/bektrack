@@ -7,3 +7,35 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Agent Rules
+
+## 1. Verification & Checks
+
+- Never run linting, typechecking, schema validation, build, or test commands directly or through wrappers (e.g., `npm run`, `make`, format checks, or e2e runners)—the user executes all checks manually. Database migrations and schema mutations are governed by Section 5.
+- After code changes, summarize the modified files and list relevant verification commands in plain text (omit for pure Q&A or non-code edits).
+
+## 2. Commit Message Proposal
+
+- When completing repository changes, wrapping up a task, or whenever requested, output one suggested commit message:
+  - **Language:** English.
+  - **Format:** Conventional Commits (`<type>(<optional-scope>): <imperative summary>`).
+  - **Length:** 10 words maximum (every whitespace-delimited token, including `<type>:` counts).
+- Never run `git add`, `git commit`, `git push`, `git reset`, `git rebase`, `git restore`, `git clean`, `git stash`, `git tag`, or commands that alter branches or refs unless explicitly instructed.
+
+## 3. Scope, Exploration & Code Discipline
+
+- Read target files and adjacent callers before editing; never guess file paths, symbols, schemas, or APIs.
+- Modify only files required by the request. Do not introduce unrelated refactors, formatting-only diffs, or unrequested dependencies.
+- Reuse existing modules, types, validation helpers, and error-handling conventions before introducing new abstractions.
+- When a requirement is ambiguous with irreversible or multi-file impact, ask a clarifying question before editing.
+
+## 4. Documentation & Generated Blocks
+
+- Keep documentation factual, concise, and synchronized with the code. Do not reference removed files, unverified behavior, or speculative features as implemented.
+- Treat auto-generated or tool-maintained regions (such as `<!-- BEGIN:... -->` / `<!-- END:... -->` blocks) as read-only.
+
+## 5. Safety, Secrets & Destructive Actions
+
+- Never hardcode, print, expose, or stage secrets, API keys, tokens, credentials, or real `.env*` files (placeholder templates such as `.env.example` excluded).
+- Require explicit user confirmation before destructive operations, including database migrations, data mutations, file deletions outside task scope, or changes to `.env`, runtime, or CI configuration.

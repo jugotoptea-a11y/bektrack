@@ -5,10 +5,11 @@ import {
   guardarDependencia,
   cambiarClave,
   eliminarPerfil,
-  asignarBecarioDependencia,
+  trasladarBecarioDependencia,
   quitarBecarioDependencia,
   alternarActiva,
 } from '@/modules/dependencias/actions';
+import { hoyBogotaYmd } from '@/lib/fechas';
 import { SelectorBecario } from '@/components/ui/SelectorBecario';
 import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 
@@ -153,7 +154,11 @@ export function GestorBecariosDependencia({
   asignados: BecarioResumen[];
   todosBecarios: BecarioResumen[];
 }) {
+  const hoyYmd = hoyBogotaYmd();
   const [seleccionado, setSeleccionado] = useState('');
+  const [fechaEfectiva, setFechaEfectiva] = useState(hoyYmd);
+  const [motivoCambio, setMotivoCambio] = useState('');
+  const [feedback, setFeedback] = useState<{ ok: boolean; mensaje: string } | null>(null);
   const [pendiente, startTransition] = useTransition();
 
   const idsAsignados = new Set(asignados.map((b) => b.id));
@@ -169,38 +174,87 @@ export function GestorBecariosDependencia({
   function agregar() {
     if (!seleccionado) return;
     const id = seleccionado;
-    setSeleccionado('');
+    const fecha = fechaEfectiva || hoyYmd;
+    const motivo = motivoCambio.trim() || undefined;
+    setFeedback(null);
     startTransition(async () => {
-      await asignarBecarioDependencia(dependenciaId, id);
+      const res = await trasladarBecarioDependencia({
+        becarioId: id,
+        dependenciaId,
+        fechaEfectiva: fecha,
+        motivoCambio: motivo,
+      });
+      if (res) {
+        setFeedback(res);
+        if (res.ok) {
+          setSeleccionado('');
+          setMotivoCambio('');
+        }
+      }
     });
   }
 
   function quitar(becarioId: string) {
+    setFeedback(null);
     startTransition(async () => {
       await quitarBecarioDependencia(dependenciaId, becarioId);
+      setFeedback({ ok: true, mensaje: 'Asignación cerrada conservando historial.' });
     });
   }
 
   return (
     <div className="space-y-4 text-left">
-      <div className="flex flex-wrap items-center gap-2">
-        <SelectorBecario
-          opciones={disponibles}
-          value={seleccionado}
-          onChange={setSeleccionado}
-          ariaLabel="Seleccionar becario para asignar"
-          placeholder={`Buscar y seleccionar becario (${disponibles.length} disponible(s))...`}
-        />
-        <button
-          type="button"
-          disabled={!seleccionado || pendiente}
-          onClick={agregar}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#A3161A] px-4 py-2 text-xs font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 cursor-pointer"
-        >
-          <UserPlus className="h-3.5 w-3.5" />
-          <span>{pendiente ? 'Asignando...' : 'Asignar'}</span>
-        </button>
+      <div className="space-y-2 rounded-lg border border-[#CCCCCC]/60 bg-[#F7F7F7]/50 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectorBecario
+            opciones={disponibles}
+            value={seleccionado}
+            onChange={setSeleccionado}
+            ariaLabel="Seleccionar becario para asignar"
+            placeholder={`Buscar y seleccionar becario (${disponibles.length} disponible(s))...`}
+          />
+          <button
+            type="button"
+            disabled={!seleccionado || pendiente}
+            onClick={agregar}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#A3161A] px-4 py-2 text-xs font-bold text-white hover:bg-[#7A1013] disabled:opacity-50 cursor-pointer"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            <span>{pendiente ? 'Asignando...' : 'Asignar / trasladar'}</span>
+          </button>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1 text-[11px] font-bold text-[#595959]">
+            <span>Fecha efectiva</span>
+            <input
+              type="date"
+              value={fechaEfectiva}
+              max={hoyYmd}
+              onChange={(e) => setFechaEfectiva(e.target.value)}
+              className="w-full rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1 text-[11px] font-bold text-[#595959]">
+            <span>Motivo del cambio (opcional)</span>
+            <input
+              type="text"
+              value={motivoCambio}
+              onChange={(e) => setMotivoCambio(e.target.value)}
+              placeholder="Ej. Reubicación semestral"
+              className="w-full rounded-lg border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+            />
+          </label>
+        </div>
       </div>
+
+      {feedback && (
+        <p
+          className={`text-xs font-semibold ${feedback.ok ? 'text-[#078930]' : 'text-[#A3161A]'}`}
+          role="status"
+        >
+          {feedback.mensaje}
+        </p>
+      )}
 
       <div>
         <h3 className="font-bold text-xs uppercase tracking-wider text-[#595959] mb-2">

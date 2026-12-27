@@ -5,7 +5,13 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
+import {
+    fechaYmdBogota,
+    hoyBogotaYmd,
+    parseFechaBogota,
+} from '@/lib/fechas';
 import { requireModule } from '@/lib/guards';
+import { obtenerPeriodoActivoOpcional } from '@/lib/periodo';
 
 const CLAVE_INICIAL_DEPENDENCIA = 'dependencia2026';
 
@@ -159,21 +165,155 @@ export async function eliminarPerfil(id: string) {
     revalidatePath(ruta);
 }
 
+export type ResultadoTrasladoDependencia = {
+    ok: boolean;
+    mensaje: string;
+};
+
+export async function trasladarBecarioDependencia(input: {
+    becarioId: string;
+    dependenciaId: string;
+    fechaEfectiva: string;
+    motivoCambio?: string;
+    periodoId?: string | null;
+}): Promise<ResultadoTrasladoDependencia> {
+    await requireModule('dependencias');
+    const becarioId = input.becarioId?.trim();
+    const dependenciaId = input.dependenciaId?.trim();
+    const fechaYmd = input.fechaEfectiva?.trim();
+    const motivoCambio = input.motivoCambio?.trim() || null;
+
+    if (!becarioId || !dependenciaId) {
+        return { ok: false, mensaje: 'Selecciona un becario y una dependencia válidos.' };
+    }
+    if (!fechaYmd || !/^\d{4}-\d{2}-\d{2}$/.test(fechaYmd)) {
+        return { ok: false, mensaje: 'La fecha efectiva no es válida (usa YYYY-MM-DD).' };
+    }
+    const hoyYmd = hoyBogotaYmd();
+    if (fechaYmd > hoyYmd) {
+        return {
+            ok: false,
+            mensaje: 'No se permiten traslados con fecha futura; usa una fecha pasada o de hoy.',
+        };
+    }
+
+    const fechaEfectiva = parseFechaBogota(fechaYmd);
+    if (Number.isNaN(fechaEfectiva.getTime())) {
+        return { ok: false, mensaje: 'La fecha efectiva no corresponde a una fecha calendario real.' };
+    }
+
+    const periodoIdFinal =
+        input.periodoId !== undefined
+            ? input.periodoId
+            : (await obtenerPeriodoActivoOpcional())?.id ?? null;
+
+    try {
+        const resultado = await db.$transaction(async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`asignacion_dep\0${becarioId}`}, 0))`;
+
+            const activa = await tx.asignacionDependencia.findFirst({
+                where: { becarioId, fechaFin: null },
+                orderBy: { creadoEn: 'desc' },
+            });
+
+            if (activa) {
+                if (activa.dependenciaId === dependenciaId) {
+                    return {
+                        ok: false,
+                        mensaje: 'El becario ya está asignado a esa dependencia de Servicio Social.',
+                    } as const;
+                }
+                const inicioActivaYmd = fechaYmdBogota(activa.fechaInicio);
+                if (fechaYmd < inicioActivaYmd) {
+                    return {
+                        ok: false,
+                        mensaje: `La fecha efectiva (${fechaYmd}) no puede ser anterior al inicio actual (${inicioActivaYmd}).`,
+                    } as const;
+                }
+            }
+
+            const hitoPosterior = await tx.asignacionDependencia.findFirst({
+                where: {
+                    becarioId,
+                    fechaFin: { not: null, gt: fechaEfectiva },
+                },
+                select: { id: true, fechaFin: true },
+            });
+            if (hitoPosterior) {
+                return {
+                    ok: false,
+                    mensaje: 'La fecha efectiva se solapa con un historial cerrado posterior.',
+                } as const;
+            }
+
+            if (activa) {
+                const fechaFinCierre =
+                    fechaEfectiva < activa.fechaInicio ? activa.fechaInicio : fechaEfectiva;
+                const cerrado = await tx.asignacionDependencia.updateMany({
+                    where: { id: activa.id, fechaFin: null },
+                    data: {
+                        fechaFin: fechaFinCierre,
+                        motivoCambio: motivoCambio ?? activa.motivoCambio ?? 'Traslado de dependencia',
+                    },
+                });
+                if (cerrado.count !== 1) {
+                    return {
+                        ok: false,
+                        mensaje: 'La asignación activa cambió concurrentemente. Intenta de nuevo.',
+                    } as const;
+                }
+            }
+
+            const fechaInicioNueva =
+                activa && fechaEfectiva < activa.fechaInicio ? activa.fechaInicio : fechaEfectiva;
+
+            await tx.asignacionDependencia.create({
+                data: {
+                    dependenciaId,
+                    becarioId,
+                    periodoId: periodoIdFinal,
+                    fechaInicio: fechaInicioNueva,
+                    fechaFin: null,
+                    motivoCambio,
+                },
+            });
+
+            return {
+                ok: true,
+                mensaje: activa
+                    ? 'Becario trasladado correctamente. El hito anterior quedó cerrado.'
+                    : 'Becario asignado correctamente a la dependencia.',
+            } as const;
+        });
+
+        if (resultado.ok) {
+            revalidatePath(ruta);
+            revalidatePath('/dashboard/registro-horas');
+            revalidatePath('/dashboard/crm');
+            revalidatePath(`/dashboard/crm/${becarioId}`);
+            revalidatePath('/dashboard');
+        }
+        return resultado;
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            return {
+                ok: false,
+                mensaje: 'Conflicto concurrente: el becario ya posee una dependencia activa.',
+            };
+        }
+        throw error;
+    }
+}
+
 export async function asignarBecarioDependencia(
     dependenciaId: string,
     becarioId: string,
-) {
-    await requireModule('dependencias');
-    if (!dependenciaId || !becarioId) return;
-    await db.asignacionDependencia.upsert({
-        where: {
-            dependenciaId_becarioId: { dependenciaId, becarioId },
-        },
-        update: {},
-        create: { dependenciaId, becarioId },
+): Promise<ResultadoTrasladoDependencia> {
+    return trasladarBecarioDependencia({
+        becarioId,
+        dependenciaId,
+        fechaEfectiva: hoyBogotaYmd(),
     });
-    revalidatePath(ruta);
-    revalidatePath('/dashboard/registro-horas');
 }
 
 export async function quitarBecarioDependencia(
@@ -182,9 +322,24 @@ export async function quitarBecarioDependencia(
 ) {
     await requireModule('dependencias');
     if (!dependenciaId || !becarioId) return;
-    await db.asignacionDependencia.deleteMany({
-        where: { dependenciaId, becarioId },
+    const hoyNorm = parseFechaBogota(hoyBogotaYmd()) ?? new Date();
+    await db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`asignacion_dep\0${becarioId}`}, 0))`;
+        const activas = await tx.asignacionDependencia.findMany({
+            where: { dependenciaId, becarioId, fechaFin: null },
+            select: { id: true, fechaInicio: true },
+        });
+        for (const a of activas) {
+            const fechaFinCierre = hoyNorm < a.fechaInicio ? a.fechaInicio : hoyNorm;
+            await tx.asignacionDependencia.updateMany({
+                where: { id: a.id, fechaFin: null },
+                data: { fechaFin: fechaFinCierre },
+            });
+        }
     });
     revalidatePath(ruta);
     revalidatePath('/dashboard/registro-horas');
+    revalidatePath('/dashboard/crm');
+    revalidatePath(`/dashboard/crm/${becarioId}`);
+    revalidatePath('/dashboard');
 }

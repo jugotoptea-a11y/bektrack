@@ -84,7 +84,7 @@ Un **solo calendario compartido** para los 3 roles, con filtros estrictos en ser
 ### 2.4. CRM de Becarios *(Bloque A)*
 - **Tabla estilo Excel existente:** autofiltros desplegables y ordenamiento por columna (`FiltroColumnaExcel.tsx`).
 - **Lenguaje unificado:** **Becario** es la entidad principal del dominio.
-- **Columna `Estado` y becarios desvinculados:** la columna `Periodo Lectivo` se renombra a **`Estado`** (`En curso`, `Cumplido`, `Pendiente`, `Exonerado`); cuando un becario está desactivado (`!b.activo`) se muestra diferenciado visualmente con insignia **`Desvinculado`** y selector bloqueado.
+- **Columna `Dependencia` y becarios desvinculados:** en la tabla principal (`TablaCrmBecarios.tsx`), la antigua columna `Estado` (`Periodo Lectivo`) fue reemplazada por **`Dependencia`** (dependencia activa de Servicio Social con `fechaFin: null`). El selector de estado (`En curso`, `Cumplido`, `Pendiente`, `Exonerado`) se mantiene en la ficha individual (`crm/[id]/page.tsx`) y se bloquea cuando el becario está desvinculado (`!b.activo`).
   - `municipio`: municipio de residencia en `Becario` como fuente principal de verdad (sincronizado hacia el módulo de Horario).
   - `nivelIngles`: nivel de inglés reportado/certificado.
   - **Promedios académicos por semestre y cortes:** registro estructurado de notas/promedios por periodo académico y corte (carga manual en Bloque A).
@@ -102,7 +102,7 @@ Basado en las hojas `LLAMADOS DE ATENCIÓN` y `ASISTENCIA OPCIÓN ATLANTICO`:
 - Ante duplicados, `Directiva OP-A` decide **caso por caso** si omitir o actualizar cada fila antes de confirmar. *(La importación del archivo definitivo de ~70 dependencias se realizará posteriormente.)*
 - **Unicidad de correo (`Dependencia.email`):** dos dependencias no pueden compartir correo electrónico (normalizado en minúsculas) para evitar fallos silenciosos de autenticación. Si el correo pertenece a una dependencia inactiva, el sistema lo informa explícitamente. *(Implementado en `a96d4a9`.)*
 
-### 2.7. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Implementado en local, pendiente commit)*
+### 2.7. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Mergeado en `main` en `b004e16`)*
 Requerimientos funcionales y decisiones cerradas para la planificación, seguimiento y control documental de proyectos de Opción Atlántico (reutiliza `PeriodoAcademico`, `Becario`, `Usuario`, Cloudflare R2 y el calendario de `/dashboard/eventos`):
 - **Entrega por tandas:**
   - **MVP (implementado):** CRUD + archivado lógico de `Proyecto`, equipo por proyecto (`LIDER`, `COLIDER`, `EQUIPO_TRABAJO`), 4 etapas plantilla editables y reordenables (`reordenarEtapa`), carga de archivos (≤ 3 MB) o enlaces `https:`, revisión de Dirección, % oficial por etapas aprobadas, indicadores de salud separados, descarga privada autenticada y exportación Excel + vista imprimible.
@@ -144,6 +144,11 @@ Requerimientos funcionales y decisiones cerradas para la planificación, seguimi
 4. Un `Becario` no tiene acceso a registrar horas ni a modificar `calificacion`/`comentario` en Servicio Social; el límite aceptado por registro es `0 < horas <= 500`.
 5. `Directiva OP-A` no puede editar valoraciones de Staff ni Servicio Social pertenecientes a otras dependencias (solo lectura en UI y rechazo en servidor), pero sí puede valorar asignaciones propias de OP-A (dependencias marcadas como institucionales en `/dashboard/dependencias`).
 6. Al editar `municipio` en el CRM de `Becario`, el valor prevalece y se sincroniza con el registro del módulo de Horario; se pueden consultar y registrar `nivelIngles` y promedios por semestre/corte.
+7. **Servicio Social vs. Apoyos Staff (Fase 4 — implementado en working tree):** cada becario puede tener **máximo una dependencia activa de Servicio Social** (`AsignacionDependencia`) con historial temporal de traslados en el mismo periodo (solo fechas pasadas/presentes en `America/Bogota`), mientras que puede prestar **Apoyos Staff** (`SolicitudStaffBecario`) en cualquier otra dependencia sin crear ni alterar su vínculo de Servicio Social. *(Pendiente exponer `fechaEfectiva`/`motivoCambio` en UI de `FormDependencia.tsx` si se requieren traslados retroactivos.)*
+8. **Ajustes UX por rol (Fase 4 — implementado en working tree, con pulidos menores pendientes):**
+   - *Becarios:* QR visible en Inicio (`✓`); estadísticas de Staff fuera de *Conteo de horas* (`✓`); *Mis Excusas y Disciplina* con tarjetas superiores clicables y desmontaje condicional de `FormExcusa` (`✓`; pendiente deshabilitar clic cuando conteo `= 0` y evaluar selector guiado de 2 pasos `tipo → evento/jornada`); historial de asistencia junto al calendario en pestañas en `/dashboard/eventos` (`✓`).
+   - *Dependencias:* atajo `"Hoy"` al registrar servicio social (`✓`); etiqueta `"Cantidad de horas realizadas"` (`✓`; pendiente quitar `"(máx. 500)"` visible en placeholder/subtítulo); *Solicitudes Staff* en layout asimétrico con detección automática `valoracionPendiente` y `<dialog>` ancho `1–5` (`✓`; badge actual `"Por valorar (X/Y)"`).
+   - *Directiva OP-A:* prevención de doble envío en *Registrar seguimiento* (`✓`); columna `Dependencia` reemplazando `Estado` en CRM (`✓`); filtros tipo Excel en *Perfiles de dependencias* (`✓`); orden `Crear → Calendario → Reuniones activas` en `/dashboard/eventos` (`✓`); armonización visual de *Proyectos* y *Horario y Disponibilidad* (sin encabezado `"Becarios CUC"`) (`✓`); títulos alineados con `src/lib/permissions.ts` *(parcial: faltan `crm`, `metricas`, `periodos` y `registro-horas`)*.
 
 ---
 

@@ -90,12 +90,11 @@ export async function registrarHoras(
   if (!becario) return 'No existe un becario con ese documento.';
 
   if (usuario.rol === 'DEPENDENCIA') {
-    const asignado = await db.asignacionDependencia.findUnique({
+    const asignado = await db.asignacionDependencia.findFirst({
       where: {
-        dependenciaId_becarioId: {
-          dependenciaId: dependencia.id,
-          becarioId: becario.id,
-        },
+        dependenciaId: dependencia.id,
+        becarioId: becario.id,
+        fechaFin: null,
       },
       select: { id: true },
     });

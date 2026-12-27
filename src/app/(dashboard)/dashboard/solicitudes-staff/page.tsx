@@ -35,9 +35,7 @@ export default async function SolicitudesStaffPage({
           <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
             <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
             <span>
-              {esAdmin
-                ? 'Bandeja de Solicitudes Staff · Directiva OP-A'
-                : 'Solicitar Apoyo Staff'}
+              Solicitudes Staff
             </span>
           </h1>
           <p className="mt-1 text-sm text-[#595959]">

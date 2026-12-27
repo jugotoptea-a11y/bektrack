@@ -1,5 +1,5 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { radicarExcusa } from '@/modules/disciplina/actions';
 
@@ -13,6 +13,15 @@ export function FormExcusa({
   r2Listo: boolean;
 }) {
   const [mensaje, accion, cargando] = useActionState(radicarExcusa, undefined);
+  const [tipoActividad, setTipoActividad] = useState<'GENERAL' | 'EVENTO' | 'STAFF'>('GENERAL');
+  const [eventoId, setEventoId] = useState('');
+  const [jornadaStaffId, setJornadaStaffId] = useState('');
+
+  function cambiarTipo(nuevo: 'GENERAL' | 'EVENTO' | 'STAFF') {
+    setTipoActividad(nuevo);
+    if (nuevo !== 'EVENTO') setEventoId('');
+    if (nuevo !== 'STAFF') setJornadaStaffId('');
+  }
 
   return (
     <form
@@ -32,28 +41,53 @@ export function FormExcusa({
       </div>
 
       <label className="space-y-1 text-xs font-bold text-[#595959]">
-        <span>Reunión / evento asociado (opcional)</span>
+        <span>1. Tipo de excusa</span>
         <select
-          name="eventoId"
+          value={tipoActividad}
+          onChange={(e) =>
+            cambiarTipo(e.target.value as 'GENERAL' | 'EVENTO' | 'STAFF')
+          }
           className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
         >
-          <option value="">General / Sin reunión específica</option>
-          {eventos.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.nombre} ({e.fechaTexto})
-            </option>
-          ))}
+          <option value="GENERAL">General / Sin actividad específica</option>
+          <option value="EVENTO">Reunión / evento convocado</option>
+          {jornadasStaff.length > 0 && (
+            <option value="STAFF">Jornada de Apoyo Staff</option>
+          )}
         </select>
       </label>
 
-      {jornadasStaff.length > 0 && (
+      {tipoActividad === 'EVENTO' && (
         <label className="space-y-1 text-xs font-bold text-[#595959]">
-          <span>Jornada de Apoyo Staff asociada (opcional)</span>
+          <span>2. Selecciona la reunión / evento</span>
           <select
-            name="jornadaStaffId"
+            name="eventoId"
+            value={eventoId}
+            onChange={(e) => setEventoId(e.target.value)}
+            required
             className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
           >
-            <option value="">Sin jornada Staff específica</option>
+            <option value="">Selecciona una reunión...</option>
+            {eventos.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nombre} ({e.fechaTexto})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {tipoActividad === 'STAFF' && jornadasStaff.length > 0 && (
+        <label className="space-y-1 text-xs font-bold text-[#595959]">
+          <span>2. Selecciona la jornada de Apoyo Staff</span>
+          <select
+            name="jornadaStaffId"
+            value={jornadaStaffId}
+            onChange={(e) => setJornadaStaffId(e.target.value)}
+            required
+            className="w-full rounded-lg border border-[#CCCCCC] bg-white p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none"
+          >
+            <option value="">Selecciona una jornada...</option>
             {jornadasStaff.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.titulo} ({j.fechaTexto})

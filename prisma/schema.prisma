@@ -83,22 +83,23 @@ enum EstadoEtapa {
 }
 
 model PeriodoAcademico {
-  id                 String            @id @default(cuid())
-  codigo             String            @unique // ej. "2026-1", "2026-2", "2027-2"
-  nombre             String
-  activo             Boolean           @default(false)
-  visibleAdmin       Boolean           @default(true)
-  visibleBecario     Boolean           @default(true)
-  visibleDependencia Boolean           @default(true)
-  creadoEn           DateTime          @default(now())
-  actualizadoEn      DateTime          @updatedAt
-  eventos            Evento[]
-  registrosHoras     RegistroHoras[]
-  solicitudesStaff   SolicitudStaff[]
-  excusas            Excusa[]
-  llamados           LlamadoAtencion[]
-  actas              ActaCompromiso[]
-  proyectos          Proyecto[]
+  id                      String                  @id @default(cuid())
+  codigo                  String                  @unique // ej. "2026-1", "2026-2", "2027-2"
+  nombre                  String
+  activo                  Boolean                 @default(false)
+  visibleAdmin            Boolean                 @default(true)
+  visibleBecario          Boolean                 @default(true)
+  visibleDependencia      Boolean                 @default(true)
+  creadoEn                DateTime                @default(now())
+  actualizadoEn           DateTime                @updatedAt
+  eventos                 Evento[]
+  registrosHoras          RegistroHoras[]
+  solicitudesStaff        SolicitudStaff[]
+  excusas                 Excusa[]
+  llamados                LlamadoAtencion[]
+  actas                   ActaCompromiso[]
+  proyectos               Proyecto[]
+  asignacionesDependencia AsignacionDependencia[]
 
   @@index([activo])
 }
@@ -198,16 +199,23 @@ model Dependencia {
 }
 
 model AsignacionDependencia {
-  id            String      @id @default(cuid())
+  id            String            @id @default(cuid())
   dependenciaId String
-  dependencia   Dependencia @relation(fields: [dependenciaId], references: [id], onDelete: Cascade)
+  dependencia   Dependencia       @relation(fields: [dependenciaId], references: [id], onDelete: Cascade)
   becarioId     String
-  becario       Becario     @relation(fields: [becarioId], references: [id], onDelete: Cascade)
-  creadoEn      DateTime    @default(now())
+  becario       Becario           @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  periodoId     String?
+  periodo       PeriodoAcademico? @relation(fields: [periodoId], references: [id], onDelete: SetNull)
+  fechaInicio   DateTime          @default(now())
+  fechaFin      DateTime?
+  motivoCambio  String?
+  creadoEn      DateTime          @default(now())
 
-  @@unique([dependenciaId, becarioId])
-  @@index([dependenciaId])
-  @@index([becarioId])
+  // NOTA: La unicidad de 1 sola dependencia activa por becario (fechaFin IS NULL)
+  // y el CHECK ("fechaFin" IS NULL OR "fechaFin" >= "fechaInicio") se aplican
+  // mediante SQL manual en la migración 20261226000100_asignacion_dependencia_temporal.
+  @@index([dependenciaId, fechaFin])
+  @@index([becarioId, fechaFin])
 }
 
 model SolicitudStaff {

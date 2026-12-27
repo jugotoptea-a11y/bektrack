@@ -51,8 +51,8 @@ export default async function ProyectosPage({
     <section className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2.5 text-2xl font-semibold text-[#262626]">
-            <FolderKanban className="h-6 w-6 shrink-0 text-[#A3161A]" />
+          <h1 className="flex items-center gap-2.5 text-2xl font-extrabold text-[#262626]">
+            <FolderKanban className="h-7 w-7 shrink-0 text-[#A3161A]" />
             <span>Proyectos</span>
           </h1>
           <p className="mt-1 text-sm text-[#595959]">
@@ -80,7 +80,7 @@ export default async function ProyectosPage({
         </div>
       </header>
 
-      <form className="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 print:hidden">
+      <form className="flex flex-wrap items-center gap-3 rounded-xl border border-[#CCCCCC]/70 bg-white p-4 shadow-sm print:hidden">
         <select
           name="estado"
           defaultValue={filtros.estado ?? ''}
@@ -113,7 +113,7 @@ export default async function ProyectosPage({
       </form>
 
       {usuario.rol === 'ADMIN' && (
-        <details className="rounded-xl border border-neutral-200 bg-white p-4 print:hidden">
+        <details className="rounded-xl border border-[#CCCCCC]/70 bg-white p-4 shadow-sm print:hidden">
           <summary className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#A3161A]">
             <Plus className="h-4 w-4" />
             <span>Nuevo proyecto</span>
@@ -141,7 +141,7 @@ export default async function ProyectosPage({
             return (
               <article
                 key={p.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-5 transition-colors hover:border-neutral-300"
+                className="flex flex-col justify-between gap-4 rounded-xl border border-[#CCCCCC]/70 bg-white p-5 shadow-sm transition-colors hover:border-[#A3161A]/40"
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">

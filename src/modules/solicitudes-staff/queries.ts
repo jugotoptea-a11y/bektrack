@@ -1,4 +1,22 @@
 import { db } from '@/lib/db';
+import { fechaYmdBogota, parseFechaBogota } from '@/lib/fechas';
+
+const HORA_FIN_RE = /^\d{2}:\d{2}(?::\d{2})?$/;
+
+export function calcularValoracionPendiente(
+  estadoSolicitud: 'PENDIENTE' | 'APROBADA' | 'RECHAZADA',
+  fecha: Date,
+  horaFin: string,
+  asignados: { calificacion?: number | null }[],
+  ahoraMs: number = Date.now(),
+): boolean {
+  if (estadoSolicitud !== 'APROBADA' || asignados.length === 0) return false;
+  if (asignados.every((b) => b.calificacion != null)) return false;
+  const horaNorm = HORA_FIN_RE.test(horaFin.trim()) ? horaFin.trim() : '23:59:59';
+  const fin = parseFechaBogota(`${fechaYmdBogota(fecha)}T${horaNorm}`);
+  if (Number.isNaN(fin.getTime())) return false;
+  return fin.getTime() <= ahoraMs;
+}
 
 const DIAS_SEMANA: Record<number, string> = {
   1: 'LUNES',
@@ -39,6 +57,7 @@ export interface JornadaSolicitudDTO {
   horaFin: string;
   cantidadRequerida: number;
   asignados: BecarioDisponibleDTO[];
+  valoracionPendiente: boolean;
 }
 
 export async function obtenerDatosSolicitudesStaff(
@@ -200,6 +219,7 @@ export async function obtenerDatosSolicitudesStaff(
             for (const a of [...asignadosDirectos, ...asignadosLegacy]) {
               mapaUnicos.set(a.id, a);
             }
+            const asignadosFinal = Array.from(mapaUnicos.values());
             return {
               id: j.id,
               orden: j.orden,
@@ -211,28 +231,43 @@ export async function obtenerDatosSolicitudesStaff(
               horaInicio: j.horaInicio,
               horaFin: j.horaFin,
               cantidadRequerida: j.cantidadRequerida,
-              asignados: Array.from(mapaUnicos.values()),
+              asignados: asignadosFinal,
+              valoracionPendiente: calcularValoracionPendiente(
+                sol.estado,
+                j.fecha,
+                j.horaFin,
+                asignadosFinal,
+              ),
             };
           })
         : [
-            {
-              id: sol.id,
-              orden: 1,
-              fecha: sol.fecha,
-              fechaTexto: sol.fecha.toLocaleDateString('es-CO', {
-                timeZone: 'America/Bogota',
-              }),
-              diaSemana: diaSemanaDeFecha(sol.fecha) ?? 'DOMINGO',
-              horaInicio: sol.horaInicio,
-              horaFin: sol.horaFin,
-              cantidadRequerida: sol.cantidadRequerida,
-              asignados: sol.becarios.map((x) => ({
+            (() => {
+              const asignadosLegacy = sol.becarios.map((x) => ({
                 ...mapearBecario(x.becario),
                 calificacion: x.calificacion,
                 observacion: x.observacion,
                 evaluadoEn: x.evaluadoEn ? x.evaluadoEn.toISOString() : null,
-              })),
-            },
+              }));
+              return {
+                id: sol.id,
+                orden: 1,
+                fecha: sol.fecha,
+                fechaTexto: sol.fecha.toLocaleDateString('es-CO', {
+                  timeZone: 'America/Bogota',
+                }),
+                diaSemana: diaSemanaDeFecha(sol.fecha) ?? 'DOMINGO',
+                horaInicio: sol.horaInicio,
+                horaFin: sol.horaFin,
+                cantidadRequerida: sol.cantidadRequerida,
+                asignados: asignadosLegacy,
+                valoracionPendiente: calcularValoracionPendiente(
+                  sol.estado,
+                  sol.fecha,
+                  sol.horaFin,
+                  asignadosLegacy,
+                ),
+              };
+            })(),
           ];
 
     return {

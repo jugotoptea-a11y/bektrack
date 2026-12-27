@@ -31,7 +31,7 @@ export default async function PeriodosPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
           <CalendarRange className="h-7 w-7 text-[#A3161A]" />
-          <span>Periodos académicos · Configuración global</span>
+          <span>Periodos académicos</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
           Define el periodo académico activo del sistema (ej. 2026-2, 2027-1) y controla

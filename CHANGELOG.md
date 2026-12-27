@@ -6,7 +6,17 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
-### Working tree (posterior a `4586493`, pendiente de commit) — Proyectos MVP + v1.1, pulido UI/UX y Pusher privado
+### Fase 4 (2026-12-26, rama `desing`, working tree) — Ajustes UX, operativos y `AsignacionDependencia` temporal
+- Implementadas **Etapas 1–4** en el working tree local (**14/14 suites, 113/113 pruebas en verde**):
+  - **Etapa 1:** migración `20261226000100_asignacion_dependencia_temporal` (`periodoId`, `fechaInicio`, `fechaFin`, `motivoCambio`, índice único parcial + `CHECK`), `CURRENT_SCHEMA_VERSION = 'v11-asignacion-dependencia-temporal'`, `trasladarBecarioDependencia`, filtros `fechaFin: null`, `FormSeguimiento.tsx` + `agregarSeguimiento` con lock `pg_advisory_xact_lock`, y columna `Dependencia` reemplazando `Estado` en `TablaCrmBecarios.tsx`.
+  - **Etapa 2:** `MiQr` en Inicio (`/dashboard`), retiro de métricas Staff en `/dashboard/conteo-horas`, `PanelDisciplinaBecario.tsx` con desmontaje condicional de `FormExcusa.tsx`, y `VistaEventosBecario.tsx` en `/dashboard/eventos`.
+  - **Etapa 3:** botón `"Hoy"` y label `"Cantidad de horas realizadas"` en `FormRegistro.tsx`; `calcularValoracionPendiente` y layout asimétrico con `<dialog>` ancho `1–5` en `BandejaSolicitudesStaff.tsx`.
+  - **Etapa 4:** orden `Crear → Calendario → Reuniones activas` en `eventos/page.tsx`, `TablaDependencias.tsx` con `FiltroColumnaExcel.tsx`, armonización visual de `proyectos/*` y `HorarioWorkspace.tsx`, y nuevas pruebas en `tests/dependencias.test.ts` + `tests/crm-crud.test.ts`.
+- Aplicada en Neon la migración `20261226000100_asignacion_dependencia_temporal` (**12/12 migraciones al día**) y regenerado Prisma Client.
+- Completados los pulidos menores de Fase 4 (`FormDependencia.tsx`, títulos `<h1>` en `crm`, `metricas`, `periodos` y `registro-horas`, `PanelDisciplinaBecario.tsx`, selector 2 pasos en `FormExcusa.tsx`, limpieza de `"(máx. 500)"` en `FormRegistro.tsx` y badge `"Valoración pendiente"` en `BandejaSolicitudesStaff.tsx`).
+- Revisión `/egm-drift-report` registrada en `2026-12-26_DRIFT_REPORT.md`.
+
+### `b004e16` (`f525591` → `141fc47`) — Proyectos MVP + v1.1, pulido UI/UX, Pusher privado y hardening `R1/R2` + `H1/H2`
 - Implementados Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`), Pusher canales privados (`P2.7`), métricas ampliadas/`README.md` (`P2.8`), `src/lib/proyectos-etiquetas.ts`, `reordenarEtapa` (Subir/Bajar) y correcciones de auditoría de Proyectos (`vincularMiembro` historial real, `validarUrlExterna` IPv6, pre-chequeo de cuota en `subirEvidencia`, pertenencia en `crearProyectoTarea`).
 - Aplicadas en Neon las migraciones `20261224000400_proyectos_mvp` y `20261224000500_proyecto_tareas` (**11/11 migraciones al día**, **106/106 pruebas pasando**).
 - **Pulido UI/UX (2026-12-24):** 4.ª pestaña `Gestión` (solo `ADMIN`) en `/dashboard/proyectos/[id]`, `Sidebar.tsx` (`Cerrar sesión` en una línea con rol en `title`, `proyectos` encima de `tareas`), CRM (`Periodo Lectivo` → `Estado`, visual `Desvinculado` y selector bloqueado cuando `!b.activo`, `GestionBecario` panel fijo centrado y feedback corregido), etiquetas y badges semánticos en `Disciplina` y `Tareas`, y contraste WCAG + responsividad en `Horario`.

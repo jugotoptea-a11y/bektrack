@@ -32,6 +32,7 @@ import { BotonEliminar } from '@/modules/asistencia/components/BotonEliminar';
 import { CalendarioEventos } from './CalendarioEventos';
 import { FormEvento } from './FormEvento';
 import { BotonEditarEvento } from './BotonEditarEvento';
+import { VistaEventosBecario } from './VistaEventosBecario';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,11 +88,11 @@ export default async function EventosPage({
           <div>
             <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
               <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
-              <span>Reuniones, Calendario y QR</span>
+              <span>Reuniones, Eventos y QR</span>
             </h1>
             <p className="mt-1 text-sm text-[#595959]">
-              Consulta tus reuniones convocadas y tus apoyos Staff aprobados (con su
-              dependencia) y muestra tu código QR para registrar asistencia.
+              Consulta tu calendario de reuniones y apoyos Staff aprobados, o revisa tu
+              código QR e historial de asistencia.
             </p>
           </div>
           <Link
@@ -103,87 +104,93 @@ export default async function EventosPage({
           </Link>
         </div>
 
-        {/* Calendario del Becario (solo lectura: reuniones convocadas + Staff con dependencia) */}
-        {avisoProyecto}
-        <CalendarioEventos items={filtrarProyecto(itemsCalendario)} esAdmin={false} />
-
-        {/* Mi QR de Asistencia e Historial de Eventos */}
-        <div className="grid gap-6 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            {becario ? (
-              <MiQr documento={becario.documento} />
-            ) : (
-              <div className="rounded-xl bg-white p-6 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959]">
-                Tu cuenta aún no tiene una ficha de becario asociada.
-              </div>
-            )}
-          </div>
-
-          <div className="lg:col-span-3 space-y-3">
-            <h2 className="text-lg font-bold text-[#262626] flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-[#A3161A]" />
-              <span>Historial de asistencia a reuniones ({historial.length})</span>
-            </h2>
-            <div className="overflow-x-auto rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F7F7F7] text-xs font-bold uppercase text-[#595959]">
-                  <tr>
-                    <th className="p-3">Evento</th>
-                    <th className="p-3">Fecha</th>
-                    <th className="p-3">Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {historial.map((e) => (
-                    <tr key={e.id} className="border-t border-[#CCCCCC]/50">
-                      <td className="p-3">
-                        <p
-                          className={`font-bold ${
-                            e.estadoEvento === 'CANCELADA'
-                              ? 'line-through text-[#595959]'
-                              : 'text-[#262626]'
-                          }`}
-                        >
-                          {e.nombre}
-                        </p>
-                        {e.lugar && (
-                          <p className="text-xs text-[#595959]">
-                            {e.lugar}
-                            {e.horaInicio ? ` · ${e.horaInicio}` : ''}
-                            {e.horaFin ? ` - ${e.horaFin}` : ''}
-                          </p>
-                        )}
-                      </td>
-                      <td className="p-3 text-xs text-[#595959]">
-                        {formatoFecha(e.fecha)}
-                      </td>
-                      <td className="p-3">
-                        {e.estadoEvento === 'CANCELADA' ? (
-                          <span className="inline-block rounded-full bg-[#EAEAEA] px-2.5 py-0.5 text-xs font-bold text-[#595959]">
-                            Cancelada
-                          </span>
-                        ) : (
-                          <span
-                            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${CLASE_ESTADO[e.estado]}`}
-                          >
-                            {ETIQUETA_ESTADO[e.estado]}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {historial.length === 0 && (
-                    <tr>
-                      <td colSpan={3} className="p-4 text-[#595959]">
-                        Aún no hay reuniones registradas para ti.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+        <VistaEventosBecario
+          cantidadHistorial={historial.length}
+          calendario={
+            <div className="space-y-3">
+              {avisoProyecto}
+              <CalendarioEventos items={filtrarProyecto(itemsCalendario)} esAdmin={false} />
             </div>
-          </div>
-        </div>
+          }
+          historial={
+            <div className="grid gap-6 lg:grid-cols-5">
+              <div className="lg:col-span-2">
+                {becario ? (
+                  <MiQr documento={becario.documento} />
+                ) : (
+                  <div className="rounded-xl bg-white p-6 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959]">
+                    Tu cuenta aún no tiene una ficha de becario asociada.
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-3 space-y-3">
+                <h2 className="text-lg font-bold text-[#262626] flex items-center gap-2">
+                  <QrCode className="h-5 w-5 text-[#A3161A]" />
+                  <span>Historial de asistencia a reuniones ({historial.length})</span>
+                </h2>
+                <div className="overflow-x-auto rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-[#F7F7F7] text-xs font-bold uppercase text-[#595959]">
+                      <tr>
+                        <th className="p-3">Evento</th>
+                        <th className="p-3">Fecha</th>
+                        <th className="p-3">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {historial.map((e) => (
+                        <tr key={e.id} className="border-t border-[#CCCCCC]/50">
+                          <td className="p-3">
+                            <p
+                              className={`font-bold ${
+                                e.estadoEvento === 'CANCELADA'
+                                  ? 'line-through text-[#595959]'
+                                  : 'text-[#262626]'
+                              }`}
+                            >
+                              {e.nombre}
+                            </p>
+                            {e.lugar && (
+                              <p className="text-xs text-[#595959]">
+                                {e.lugar}
+                                {e.horaInicio ? ` · ${e.horaInicio}` : ''}
+                                {e.horaFin ? ` - ${e.horaFin}` : ''}
+                              </p>
+                            )}
+                          </td>
+                          <td className="p-3 text-xs text-[#595959]">
+                            {formatoFecha(e.fecha)}
+                          </td>
+                          <td className="p-3">
+                            {e.estadoEvento === 'CANCELADA' ? (
+                              <span className="inline-block rounded-full bg-[#EAEAEA] px-2.5 py-0.5 text-xs font-bold text-[#595959]">
+                                Cancelada
+                              </span>
+                            ) : (
+                              <span
+                                className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${CLASE_ESTADO[e.estado]}`}
+                              >
+                                {ETIQUETA_ESTADO[e.estado]}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                      {historial.length === 0 && (
+                        <tr>
+                          <td colSpan={3} className="p-4 text-[#595959]">
+                            Aún no hay reuniones registradas para ti.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          }
+        />
       </section>
     );
   }
@@ -236,7 +243,7 @@ export default async function EventosPage({
         <div>
           <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
             <CalendarCheck2 className="h-7 w-7 text-[#A3161A]" />
-            <span>Reuniones, Calendario y QR</span>
+            <span>Reuniones, Eventos y QR</span>
           </h1>
           <p className="mt-1 text-sm text-[#595959]">
             Gestiona reuniones con convocatoria congelada, visualiza el calendario junto
@@ -250,7 +257,9 @@ export default async function EventosPage({
         />
       </div>
 
-      {/* Calendario Directiva OP-A */}
+      {/* Jerarquía ADMIN: 1. Crear → 2. Calendario → 3. Reuniones activas */}
+      <FormEvento opciones={opcionesConvocatoria} />
+
       {avisoProyecto}
       <CalendarioEventos
         items={filtrarProyecto(itemsCalendario)}
@@ -258,15 +267,12 @@ export default async function EventosPage({
         opcionesConvocatoria={opcionesConvocatoria}
       />
 
-      {/* Sección 1: Crear y Gestionar Reuniones */}
-      <FormEvento opciones={opcionesConvocatoria} />
-
-      {/* Sección 2: Control de Asistencia y QR */}
+      {/* Sección 3: Reuniones activas y Control de Asistencia QR */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-[#262626] flex items-center gap-2">
             <QrCode className="h-5 w-5 text-[#A3161A]" />
-            <span>Control de Asistencia y QR ({eventos.length})</span>
+            <span>Reuniones activas y control QR ({eventos.length})</span>
           </h2>
         </div>
 

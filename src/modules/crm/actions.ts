@@ -326,17 +326,55 @@ export async function actualizarServicioPeriodo(
   return { ok: true };
 }
 
+export type EstadoSeguimiento = {
+  ok: boolean;
+  mensaje: string;
+};
+
 export async function agregarSeguimiento(
   becarioId: string,
+  _prev: EstadoSeguimiento | undefined,
   formData: FormData,
-) {
+): Promise<EstadoSeguimiento> {
   await requireModule('crm');
   const datos = z
     .object({ tipo: z.string().trim().min(3), nota: z.string().trim().min(3) })
     .safeParse({ tipo: formData.get('tipo'), nota: formData.get('nota') });
-  if (!datos.success) return;
-  await db.seguimiento.create({ data: { becarioId, ...datos.data } });
+  if (!datos.success) {
+    return {
+      ok: false,
+      mensaje: 'Revisa el tipo y escribe una nota de al menos 3 caracteres.',
+    };
+  }
+
+  const { tipo, nota } = datos.data;
+  const hace10s = new Date(Date.now() - 10_000);
+
+  const creado = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${becarioId}\0${tipo}\0${nota}`}, 0))`;
+    const duplicado = await tx.seguimiento.findFirst({
+      where: {
+        becarioId,
+        tipo,
+        nota,
+        fecha: { gte: hace10s },
+      },
+      select: { id: true },
+    });
+    if (duplicado) return false;
+    await tx.seguimiento.create({ data: { becarioId, tipo, nota } });
+    return true;
+  });
+
+  if (!creado) {
+    return {
+      ok: false,
+      mensaje: 'Este seguimiento ya fue registrado hace unos segundos.',
+    };
+  }
+
   revalidatePath(`/dashboard/crm/${becarioId}`);
+  return { ok: true, mensaje: 'Seguimiento guardado correctamente.' };
 }
 
 const PromedioSchema = z.object({
