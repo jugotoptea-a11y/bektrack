@@ -2,6 +2,7 @@
 import { useActionState, useMemo, useState } from 'react';
 import { Star } from 'lucide-react';
 import { registrarHoras } from '@/modules/horas/actions';
+import { hoyBogotaYmd } from '@/lib/fechas';
 import { SelectorBecario } from '@/components/ui/SelectorBecario';
 import { SelectorSimple } from '@/components/ui/SelectorSimple';
 
@@ -23,6 +24,7 @@ type Props = {
 export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
   const [mensaje, accion, cargando] = useActionState(registrarHoras, undefined);
   const [documentoSel, setDocumentoSel] = useState('');
+  const [fecha, setFecha] = useState('');
   const [dependenciaSel, setDependenciaSel] = useState(
     dependencias?.[0]?.id ?? '',
   );
@@ -70,8 +72,8 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
         </h2>
         <p className="text-xs text-[#595959]">
           {esAdmin
-            ? 'Selecciona el becario, la dependencia, fecha, horas (máx. 500 h), días, responsable y valoración. Se suman directamente sin aprobación.'
-            : 'Selecciona el becario asignado a tu dependencia, fecha, horas (máx. 500 h), días, responsable y valoración. Se acreditan de inmediato.'}
+            ? 'Selecciona el becario, la dependencia, fecha, horas, días, responsable y valoración. Se suman directamente sin aprobación.'
+            : 'Selecciona el becario asignado a tu dependencia, fecha, horas, días, responsable y valoración. Se acreditan de inmediato.'}
         </p>
       </div>
 
@@ -94,24 +96,42 @@ export function FormRegistro({ dependencias, becarios, esAdmin }: Props) {
         }
       />
 
-      <input
-        name="fecha"
-        type="date"
-        required
-        disabled={deshabilitado}
-        className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
-      />
-      <input
-        name="horas"
-        type="number"
-        step="any"
-        min="0.1"
-        max="500"
-        placeholder="Cantidad de horas (máx. 500)"
-        required
-        disabled={deshabilitado}
-        className="rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
-      />
+      <label className="space-y-1 text-xs font-bold text-[#595959]">
+        <span>Fecha del servicio social</span>
+        <div className="flex items-center gap-2">
+          <input
+            name="fecha"
+            type="date"
+            required
+            value={fecha}
+            onChange={(e) => setFecha(e.target.value)}
+            disabled={deshabilitado}
+            className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
+          />
+          <button
+            type="button"
+            disabled={deshabilitado}
+            onClick={() => setFecha(hoyBogotaYmd())}
+            className="shrink-0 rounded-lg border border-[#CCCCCC] bg-[#F7F7F7] px-3 py-2.5 text-xs font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            Hoy
+          </button>
+        </div>
+      </label>
+      <label className="space-y-1 text-xs font-bold text-[#595959]">
+        <span>Cantidad de horas realizadas</span>
+        <input
+          name="horas"
+          type="number"
+          step="any"
+          min="0.1"
+          max="500"
+          placeholder="Ej. 4"
+          required
+          disabled={deshabilitado}
+          className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm font-normal text-[#262626] focus:border-[#A3161A] focus:outline-none disabled:bg-[#F7F7F7]"
+        />
+      </label>
       {dependencias ? (
         <SelectorSimple
           name="dependenciaId"

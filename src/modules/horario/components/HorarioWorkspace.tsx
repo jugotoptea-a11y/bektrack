@@ -186,8 +186,8 @@ export default function HorarioWorkspace({
           <div className="flex items-center gap-4">
             <CucLogo variant="auburn" className="h-10" />
             <div>
-              <h1 className="text-xl font-extrabold text-[#262626]">
-                Horario y Disponibilidad de Becarios CUC
+              <h1 className="text-2xl font-extrabold text-[#262626]">
+                Horario y Disponibilidad
               </h1>
               <p className="text-xs text-[#595959]">
                 {initAllStudents.length} becarios registrados en base de datos

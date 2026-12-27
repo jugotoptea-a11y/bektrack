@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as {
   prismaSchemaVersion?: string;
 };
 
-const CURRENT_SCHEMA_VERSION = 'v10-proyecto-tareas';
+const CURRENT_SCHEMA_VERSION = 'v11-asignacion-dependencia-temporal';
 
 if (globalForPrisma.prismaSchemaVersion !== CURRENT_SCHEMA_VERSION) {
   globalForPrisma.prisma = undefined;

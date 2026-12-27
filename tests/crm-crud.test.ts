@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  agregarSeguimiento,
   cambiarEstadoBecario,
   eliminarBecario,
 } from '@/modules/crm/actions';
@@ -11,12 +12,16 @@ const {
   usuarioUpdate,
   usuarioDelete,
   seguimientoCreate,
+  seguimientoFindFirst,
+  executeRaw,
   transaction,
 } = vi.hoisted(() => {
   const becarioDelete = vi.fn();
   const usuarioUpdate = vi.fn();
   const usuarioDelete = vi.fn();
   const seguimientoCreate = vi.fn();
+  const seguimientoFindFirst = vi.fn();
+  const executeRaw = vi.fn();
   return {
     requireModule: vi.fn(),
     becarioFindUnique: vi.fn(),
@@ -24,11 +29,14 @@ const {
     usuarioUpdate,
     usuarioDelete,
     seguimientoCreate,
+    seguimientoFindFirst,
+    executeRaw,
     transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
+        $executeRaw: executeRaw,
         becario: { delete: becarioDelete },
         usuario: { update: usuarioUpdate, delete: usuarioDelete },
-        seguimiento: { create: seguimientoCreate },
+        seguimiento: { create: seguimientoCreate, findFirst: seguimientoFindFirst },
       }),
     ),
   };
@@ -91,5 +99,53 @@ describe('CRUD integral de becarios (Admin)', () => {
     expect(res.ok).toBe(true);
     expect(becarioDelete).toHaveBeenCalledWith({ where: { id: 'bec_2' } });
     expect(usuarioDelete).toHaveBeenCalledWith({ where: { id: 'usr_2' } });
+  });
+
+  it('rechaza seguimiento duplicado en ventana de 10 s usando lock transaccional', async () => {
+    seguimientoCreate.mockClear();
+    executeRaw.mockResolvedValueOnce(1);
+    seguimientoFindFirst.mockResolvedValueOnce({ id: 'seg_prev' });
+    const form = new FormData();
+    form.set('tipo', 'observación');
+    form.set('nota', 'Nota repetida');
+
+    const res = await agregarSeguimiento('bec_1', undefined, form);
+
+    expect(res.ok).toBe(false);
+    expect(res.mensaje).toContain('segundos');
+    expect(executeRaw).toHaveBeenCalledTimes(1);
+    expect(seguimientoCreate).not.toHaveBeenCalled();
+  });
+
+  it('guarda seguimiento cuando no existe duplicado reciente', async () => {
+    seguimientoCreate.mockClear();
+    executeRaw.mockResolvedValueOnce(1);
+    seguimientoFindFirst.mockResolvedValueOnce(null);
+    const form = new FormData();
+    form.set('tipo', 'observación');
+    form.set('nota', 'Primera nota válida');
+
+    const res = await agregarSeguimiento('bec_1', undefined, form);
+
+    expect(res.ok).toBe(true);
+    expect(seguimientoCreate).toHaveBeenCalledWith({
+      data: {
+        becarioId: 'bec_1',
+        tipo: 'observación',
+        nota: 'Primera nota válida',
+      },
+    });
+  });
+
+  it('rechaza seguimiento con nota vacía o demasiado corta', async () => {
+    seguimientoCreate.mockClear();
+    const form = new FormData();
+    form.set('tipo', 'observación');
+    form.set('nota', '   ');
+
+    const res = await agregarSeguimiento('bec_1', undefined, form);
+
+    expect(res.ok).toBe(false);
+    expect(seguimientoCreate).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { SelectorHorasMeta, SelectorPeriodoLectivo } from './CeldaAjustableCrm';
+import { SelectorHorasMeta } from './CeldaAjustableCrm';
 import { GestionBecario } from './GestionBecario';
 import {
   FiltroColumnaExcel,
@@ -32,7 +32,7 @@ export type FilaBecarioCrm = {
   telefono: string | null;
   horasLlevadas: number;
   horasRequeridas: number;
-  servicioPeriodoLectivo: string;
+  dependenciaActiva: string;
   nombre: string;
   email: string;
   activo: boolean;
@@ -48,7 +48,7 @@ type ColumnaOrden =
   | 'municipio'
   | 'nivelIngles'
   | 'horasLlevadas'
-  | 'servicioPeriodoLectivo';
+  | 'dependenciaActiva';
 
 type DireccionOrden = 'asc' | 'desc';
 
@@ -83,7 +83,7 @@ export function TablaCrmBecarios({
   const [selProgramas, setSelProgramas] = useState<string[]>([]);
   const [selMunicipios, setSelMunicipios] = useState<string[]>([]);
   const [selIngles, setSelIngles] = useState<string[]>([]);
-  const [selPeriodos, setSelPeriodos] = useState<string[]>([]);
+  const [selDependencias, setSelDependencias] = useState<string[]>([]);
   const [selCuentas, setSelCuentas] = useState<string[]>([]);
   const [selProgresos, setSelProgresos] = useState<string[]>([]);
 
@@ -109,8 +109,8 @@ export function TablaCrmBecarios({
     () => contarOpciones(filas.map((f) => f.nivelIngles)),
     [filas],
   );
-  const opcionesPeriodo = useMemo(
-    () => contarOpciones(filas.map((f) => f.servicioPeriodoLectivo)),
+  const opcionesDependencia = useMemo(
+    () => contarOpciones(filas.map((f) => f.dependenciaActiva)),
     [filas],
   );
   const opcionesCuenta = useMemo(
@@ -155,11 +155,14 @@ export function TablaCrmBecarios({
         limpiar: () => setSelProgresos([]),
       });
     }
-    if (selPeriodos.length > 0) {
+    if (selDependencias.length > 0) {
       chips.push({
-        clave: 'periodo',
-        texto: `Periodo: ${selPeriodos.join(', ')}`,
-        limpiar: () => setSelPeriodos([]),
+        clave: 'dependencia',
+        texto:
+          selDependencias.length <= 2
+            ? `Dependencia: ${selDependencias.join(', ')}`
+            : `Dependencias: ${selDependencias.length} seleccionadas`,
+        limpiar: () => setSelDependencias([]),
       });
     }
     if (selMunicipios.length > 0) {
@@ -184,7 +187,7 @@ export function TablaCrmBecarios({
     selMunicipios,
     selIngles,
     selProgresos,
-    selPeriodos,
+    selDependencias,
   ]);
 
   const hayFiltrosActivos =
@@ -196,7 +199,7 @@ export function TablaCrmBecarios({
     setSelProgramas([]);
     setSelMunicipios([]);
     setSelIngles([]);
-    setSelPeriodos([]);
+    setSelDependencias([]);
     setSelCuentas([]);
     setSelProgresos([]);
   }
@@ -218,7 +221,8 @@ export function TablaCrmBecarios({
           f.programa.toLowerCase().includes(q) ||
           f.promocion.toLowerCase().includes(q) ||
           f.municipio.toLowerCase().includes(q) ||
-          f.nivelIngles.toLowerCase().includes(q);
+          f.nivelIngles.toLowerCase().includes(q) ||
+          f.dependenciaActiva.toLowerCase().includes(q);
         if (!coincide) return false;
       }
 
@@ -236,8 +240,8 @@ export function TablaCrmBecarios({
         return false;
       }
       if (
-        selPeriodos.length > 0 &&
-        !selPeriodos.includes(f.servicioPeriodoLectivo)
+        selDependencias.length > 0 &&
+        !selDependencias.includes(f.dependenciaActiva)
       ) {
         return false;
       }
@@ -277,9 +281,9 @@ export function TablaCrmBecarios({
         case 'nivelIngles':
           cmp = a.nivelIngles.localeCompare(b.nivelIngles, 'es');
           break;
-        case 'servicioPeriodoLectivo':
-          cmp = a.servicioPeriodoLectivo.localeCompare(
-            b.servicioPeriodoLectivo,
+        case 'dependenciaActiva':
+          cmp = a.dependenciaActiva.localeCompare(
+            b.dependenciaActiva,
             'es',
           );
           break;
@@ -297,7 +301,7 @@ export function TablaCrmBecarios({
     selProgramas,
     selMunicipios,
     selIngles,
-    selPeriodos,
+    selDependencias,
     selCuentas,
     selProgresos,
     columnaOrden,
@@ -447,16 +451,16 @@ export function TablaCrmBecarios({
               </th>
               <th className="p-2.5">
                 <FiltroColumnaExcel
-                  titulo="Estado"
+                  titulo="Dependencia"
                   ordenActivo={
-                    columnaOrden === 'servicioPeriodoLectivo'
+                    columnaOrden === 'dependenciaActiva'
                       ? direccionOrden
                       : null
                   }
-                  onOrdenar={(d) => ordenar('servicioPeriodoLectivo', d)}
-                  opciones={opcionesPeriodo}
-                  seleccionados={selPeriodos}
-                  onAplicarFiltro={setSelPeriodos}
+                  onOrdenar={(d) => ordenar('dependenciaActiva', d)}
+                  opciones={opcionesDependencia}
+                  seleccionados={selDependencias}
+                  onAplicarFiltro={setSelDependencias}
                   alinearDerecha
                 />
               </th>
@@ -521,12 +525,16 @@ export function TablaCrmBecarios({
                     horasRequeridas={b.horasRequeridas}
                   />
                 </td>
-                <td className="p-3.5">
-                  <SelectorPeriodoLectivo
-                    becarioId={b.id}
-                    estadoInicial={b.servicioPeriodoLectivo}
-                    desvinculado={!b.activo}
-                  />
+                <td className={`p-3.5 text-xs ${!b.activo ? 'opacity-65' : ''}`}>
+                  <span
+                    className={`inline-flex rounded-md px-2 py-1 font-medium ${
+                      b.dependenciaActiva === 'Sin asignar'
+                        ? 'bg-[#F0F0F0] text-[#595959]'
+                        : 'bg-[#FFF5F5] text-[#A3161A] border border-[#A3161A]/20'
+                    }`}
+                  >
+                    {b.dependenciaActiva}
+                  </span>
                 </td>
                 <td className="p-3.5 text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">

@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import {
-  CalendarCheck2,
   CheckCircle2,
   Clock,
   QrCode,
@@ -22,11 +21,10 @@ export default async function ConteoHorasPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
             <Clock className="h-7 w-7 text-[#A3161A]" />
-            <span>Mi progreso de horas sociales</span>
+            <span>Conteo de horas</span>
           </h1>
           <p className="mt-1 text-sm text-[#595959]">
-            Seguimiento personal de tus horas de servicio social registradas y cantidad de
-            apoyos Staff realizados.
+            Seguimiento personal de tus horas de servicio social registradas frente a tu meta.
           </p>
         </div>
 
@@ -62,44 +60,37 @@ export default async function ConteoHorasPage() {
               <div className="rounded-xl bg-[#078930]/5 border border-[#078930]/25 p-4">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#078930] flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4" />
-                  Horas de Servicio Social
+                  Horas registradas
                 </p>
-                <p className="mt-1 text-2xl font-extrabold text-[#262626]">
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#262626]">
                   {mio.horasRegistro} h
                 </p>
                 <p className="text-xs text-[#595959]">
-                  Faltan {Math.max(0, mio.requeridas - mio.total)} h para tu meta
+                  Acreditadas por tu dependencia asignada
                 </p>
               </div>
 
-              <div className="rounded-xl bg-[#A3161A]/5 border border-[#A3161A]/25 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#A3161A] flex items-center gap-1.5">
-                  <CalendarCheck2 className="h-4 w-4" />
-                  Apoyos Staff realizados
+              <div className="rounded-xl bg-[#F7F7F7] border border-[#CCCCCC]/70 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#595959] flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-[#A3161A]" />
+                  Horas pendientes
                 </p>
-                <p className="mt-1 text-2xl font-extrabold text-[#262626]">
-                  {mio.cantidadStaff}
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#262626]">
+                  {Math.max(0, mio.requeridas - mio.total)} h
                 </p>
                 <p className="text-xs text-[#595959]">
-                  Jornadas de apoyo Staff asignadas
+                  Para completar tu meta de {mio.requeridas} h
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2 border-t border-[#CCCCCC]/60">
               <Link
-                href="/dashboard/eventos"
+                href="/dashboard"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#7A1013]"
               >
                 <QrCode className="h-4 w-4" />
-                Ver mi QR de asistencia
-              </Link>
-              <Link
-                href="/dashboard/apoyos-staff"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#A3161A] px-3.5 py-2 text-xs font-bold text-[#A3161A] hover:bg-[#A3161A] hover:text-white"
-              >
-                <CalendarCheck2 className="h-4 w-4" />
-                Ver mis Apoyos Staff
+                Ir a mi QR en Inicio
               </Link>
             </div>
           </div>
@@ -114,11 +105,10 @@ export default async function ConteoHorasPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
           <Clock className="h-7 w-7 text-[#A3161A]" />
-          <span>Conteo consolidado de horas · Directiva OP-A</span>
+          <span>Conteo de horas</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
-          Avance de horas de servicio social registradas por becario y cantidad de apoyos
-          Staff asignados.
+          Avance consolidado de horas de servicio social registradas por becario.
         </p>
       </div>
 
@@ -133,8 +123,7 @@ export default async function ConteoHorasPage() {
               <tr>
                 <th className="p-3.5">Becario</th>
                 <th className="p-3.5">Programa</th>
-                <th className="p-3.5 min-w-[200px]">Avance Servicio Social</th>
-                <th className="p-3.5 text-center">Apoyos Staff</th>
+                <th className="p-3.5 min-w-[220px]">Avance Servicio Social</th>
               </tr>
             </thead>
             <tbody>
@@ -165,12 +154,6 @@ export default async function ConteoHorasPage() {
                       </span>
                     </div>
                     <BarraProgreso porcentaje={r.porcentaje} />
-                  </td>
-                  <td className="p-3.5 text-center">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-extrabold text-[#A3161A]">
-                      <CalendarCheck2 className="h-3.5 w-3.5" />
-                      {r.cantidadStaff}
-                    </span>
                   </td>
                 </tr>
               ))}

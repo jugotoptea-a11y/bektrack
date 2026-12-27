@@ -2,21 +2,21 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   BookOpen,
+  Building2,
   GraduationCap,
   Globe,
   Mail,
   MapPin,
   Phone,
   IdCard,
-  MessageSquarePlus,
   Calendar,
   Star,
   Trash2,
 } from 'lucide-react';
 import { db } from '@/lib/db';
+import { fechaYmdBogota } from '@/lib/fechas';
 import { requireModule } from '@/lib/guards';
 import {
-  agregarSeguimiento,
   eliminarPromedioAcademico,
   guardarPromedioAcademico,
 } from '@/modules/crm/actions';
@@ -25,6 +25,7 @@ import { BarraProgreso } from '@/components/ui/BarraProgreso';
 import { SelectorSimple } from '@/components/ui/SelectorSimple';
 import { SelectorHorasMeta, SelectorPeriodoLectivo } from '../CeldaAjustableCrm';
 import { GestionBecario } from '../GestionBecario';
+import { FormSeguimiento } from './FormSeguimiento';
 
 export default async function FichaBecario({
   params,
@@ -63,6 +64,17 @@ export default async function FichaBecario({
         seguimientos: {
           orderBy: { fecha: 'desc' },
           select: { id: true, tipo: true, nota: true, fecha: true },
+        },
+        dependenciasAsignadas: {
+          orderBy: [{ fechaInicio: 'desc' }, { creadoEn: 'desc' }],
+          select: {
+            id: true,
+            fechaInicio: true,
+            fechaFin: true,
+            motivoCambio: true,
+            dependencia: { select: { nombre: true } },
+            periodo: { select: { codigo: true } },
+          },
         },
         solicitudesStaff: {
           where: { calificacion: { not: null } },
@@ -374,42 +386,61 @@ export default async function FichaBecario({
         )}
       </div>
 
+      {/* Historial de Dependencias de Servicio Social */}
+      <div className="rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[#262626] flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-[#A3161A]" />
+            <span>Servicio Social — Dependencia asignada e historial</span>
+          </h2>
+          {(() => {
+            const activa = becario.dependenciasAsignadas.find((a) => !a.fechaFin);
+            return (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  activa
+                    ? 'bg-[#E6F4EA] text-[#078930]'
+                    : 'bg-[#F0F0F0] text-[#595959]'
+                }`}
+              >
+                {activa ? `Vigente: ${activa.dependencia.nombre}` : 'Sin asignar'}
+              </span>
+            );
+          })()}
+        </div>
+        {becario.dependenciasAsignadas.length === 0 ? (
+          <p className="text-sm text-[#595959]">
+            Aún no tiene dependencias de Servicio Social registradas.
+          </p>
+        ) : (
+          <ul className="divide-y divide-[#EEEEEE] text-sm">
+            {becario.dependenciasAsignadas.map((a) => (
+              <li
+                key={a.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <div>
+                  <p className="font-semibold text-[#262626]">
+                    {a.dependencia.nombre}
+                    {a.periodo?.codigo ? ` · ${a.periodo.codigo}` : ''}
+                  </p>
+                  {a.motivoCambio && (
+                    <p className="text-xs text-[#595959]">{a.motivoCambio}</p>
+                  )}
+                </div>
+                <span className="text-xs text-[#595959] tabular-nums">
+                  {fechaYmdBogota(a.fechaInicio)} →{' '}
+                  {a.fechaFin ? fechaYmdBogota(a.fechaFin) : 'Vigente'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       {/* Formulario agregarSeguimiento y bitácora de contacto */}
       <div className="grid gap-6 md:grid-cols-3">
-        <form
-          action={agregarSeguimiento.bind(null, becario.id)}
-          className="rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-3 h-fit"
-        >
-          <h2 className="text-base font-bold text-[#262626] flex items-center gap-2">
-            <MessageSquarePlus className="h-4 w-4 text-[#A3161A]" />
-            <span>Registrar seguimiento</span>
-          </h2>
-          <SelectorSimple
-            name="tipo"
-            defaultValue="reunión"
-            ariaLabel="Tipo de seguimiento"
-            opciones={[
-              { value: 'llamada', label: 'Llamada' },
-              { value: 'reunión', label: 'Reunión' },
-              { value: 'correo', label: 'Correo' },
-              { value: 'observación', label: 'Observación' },
-            ]}
-          />
-          <textarea
-            name="nota"
-            aria-label="Detalle del contacto o seguimiento"
-            rows={4}
-            required
-            placeholder="Detalle del contacto o seguimiento..."
-            className="w-full rounded-lg border border-[#CCCCCC] p-2.5 text-sm focus:border-[#A3161A] focus:ring-2 focus:ring-[#A3161A]/20 focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-[#A3161A] p-2.5 text-sm font-bold text-white hover:bg-[#7A1013] cursor-pointer"
-          >
-            Guardar seguimiento
-          </button>
-        </form>
+        <FormSeguimiento becarioId={becario.id} />
 
         <div className="md:col-span-2 space-y-3">
           <h2 className="text-base font-bold text-[#262626]">

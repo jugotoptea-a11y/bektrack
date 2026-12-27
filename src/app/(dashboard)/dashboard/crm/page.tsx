@@ -26,6 +26,11 @@ export default async function CrmPage({
         telefono: true,
         horasRequeridas: true,
         servicioPeriodoLectivo: true,
+        dependenciasAsignadas: {
+          where: { fechaFin: null },
+          take: 1,
+          select: { dependencia: { select: { nombre: true } } },
+        },
         promedios: {
           orderBy: [{ periodo: 'desc' }, { actualizadoEn: 'desc' }],
           take: 1,
@@ -78,7 +83,7 @@ export default async function CrmPage({
       telefono: b.telefono,
       horasLlevadas: mapaRegistro.get(b.id) ?? 0,
       horasRequeridas: b.horasRequeridas,
-      servicioPeriodoLectivo: b.servicioPeriodoLectivo,
+      dependenciaActiva: b.dependenciasAsignadas[0]?.dependencia.nombre ?? 'Sin asignar',
       nombre: b.usuario.nombre,
       email: b.usuario.email ?? '',
       activo: b.usuario.activo,
@@ -94,7 +99,7 @@ export default async function CrmPage({
       <div>
         <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
           <Users className="h-7 w-7 text-[#A3161A]" />
-          <span>CRM de becarios CUC</span>
+          <span>CRM</span>
         </h1>
         <p className="mt-1 text-sm text-[#595959]">
           Ficha académica, municipio, nivel de inglés, promedios e historial de

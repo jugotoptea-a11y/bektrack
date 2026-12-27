@@ -610,11 +610,11 @@ export default async function ProyectoPage({
         <span>Volver a proyectos</span>
       </Link>
 
-      <header className="rounded-xl border border-neutral-200 bg-white p-6 space-y-4">
+      <header className="rounded-xl border border-[#CCCCCC]/70 bg-white p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-semibold text-[#262626]">{p.nombre}</h1>
+              <h1 className="text-2xl font-extrabold text-[#262626]">{p.nombre}</h1>
               <span
                 className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-medium ${CLASE_ESTADO_PROYECTO[p.estado]}`}
               >

@@ -29,7 +29,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 5. **Convocatoria de reuniones (lista congelada):** al crear o editar un `Evento`, `Directiva OP-A` selecciona la audiencia por criterio (general, promoción, carrera, municipio o selección manual) y el sistema persiste la **lista congelada** de becarios convocados en tabla intermedia (`EventoConvocado`). Cambios posteriores en el perfil de un becario no alteran retroactivamente reuniones pasadas.
 6. **Permisos y tope de Servicio Social:** `BECARIO` **no** carga horas (`PERMISOS.BECARIO` se mantiene sin `registroHoras`). Solo cargan `DEPENDENCIA` y `ADMIN` (`Directiva OP-A` para sus becarios asignados). Tope técnico por registro: **500** horas.
 7. **Fuera de alcance en Bloque A:**
-   - **Módulo de Proyectos:** implementado en Fase 3 (ver §4.5, pendiente de commit).
+   - **Módulo de Proyectos:** implementado en Fase 3 (ver §4.5, mergeado en `main` — `b004e16`).
    - **Lector automático de documentos de notas** (PDF/imagen/OCR para cortes académicos).
 
 ---
@@ -37,7 +37,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 ## 3. Diseño Técnico — Bloque A
 
 > [!IMPORTANT]
-> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v10-proyecto-tareas'`. Las 11 migraciones SQL versionadas (incluyendo `20261224000400_proyectos_mvp/` y `20261224000500_proyecto_tareas/`) están aplicadas en Neon (`Database schema is up to date!`).
+> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v11-asignacion-dependencia-temporal'`. Hay **12 migraciones SQL versionadas** en `prisma/migrations/` (las primeras 11 aplicadas en Neon; `20261226000100_asignacion_dependencia_temporal/` está en working tree pendiente de aplicar en Neon).
 
 ### 3.1. Calendario (`src/app/(dashboard)/dashboard/eventos/CalendarioEventos.tsx`)
 - **Esquema Prisma (`Evento` + `EventoConvocado`):**
@@ -128,7 +128,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
   - `src/modules/solicitudes-staff/actions.ts`: validación de fecha calendario real `YYYY-MM-DD` en `JornadaInputSchema` y rechazo de fechas anteriores al día actual en `America/Bogota` solo cuando `usuario.rol === 'DEPENDENCIA'` en `crearSolicitudStaff` (permitiendo a `ADMIN` regularizar).
   - Cobertura de pruebas añadida en `tests/auditoria-hallazgos.test.ts` (separado de `tests/cierre-tecnico.test.ts` para no chocar con su mock global de `obtenerPeriodoActivo`).
 
-### 4.5. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Implementado en working tree, pendiente commit)*
+### 4.5. Módulo de Gestión y Seguimiento de Proyectos *(Fase 3 — Mergeado en `main` en `b004e16`)*
 - **Modelos y enums (`prisma/schema.prisma`):**
   - Enums: `EstadoProyecto` (`NO_INICIADO | EN_PLANIFICACION | EN_EJECUCION | PAUSADO | FINALIZADO | CANCELADO`), `RolProyecto` (`LIDER | COLIDER | EQUIPO_TRABAJO`), `EstadoEtapa` (`PENDIENTE | CARGADO | EN_REVISION | APROBADO | RECHAZADO`).
   - `Proyecto`: `periodoId String?` (`PeriodoAcademico`), `estado EstadoProyecto`, `fechaInicio DateTime`, `fechaFin DateTime`, `objetivo`, `alcance`, `observaciones String?`, `archivado Boolean @default(false)`, `justificacionCierre String?` (obligatoria si `FINALIZADO` con etapas sin aprobar).
@@ -183,3 +183,20 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
     - *Descartado por YAGNI:* paginación en tablas de ~105 becarios, reescritura a `createMany` de transacciones pequeñas (usar `{ timeout: 20_000 }`), librerías custom de modales/confirmaciones (preferir `<dialog>` nativo), reemplazo masivo de hex existentes a `@theme inline` (solo migración oportunista en archivos tocados) y máquinas ARIA `listbox`/`option` manuales.
     - *Restricciones UI/UX verificadas (2026-12-26):* `login/page.tsx` debe mantener `type="text"` (`autoComplete="username"`) porque `ADMIN` autentica con `'admin'`; en `horario.css`, sustituir `display: none` por `.sr-only` requiere `position: relative` en `.modo-toggle` y reglas `:focus-visible + label`.
   - Gate obligatorio: `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm run build` y `npm test`.
+
+---
+
+## 6. Ajustes UX, Operativos y Modelo Temporal de `AsignacionDependencia` *(Fase 4 — Implementado en working tree, pendiente migración en Neon y commit)*
+
+Diseño consolidado tras 2 rondas Goldfish (`egm-design`, `egm-codebase-details`, `egm-implementation-readiness`).
+
+- **Separación de dominios:**
+  - **Servicio Social (`AsignacionDependencia`):** máximo **1 dependencia activa por becario** (`fechaFin IS NULL`), con historial de traslados dentro del mismo periodo (`periodoId`, `fechaInicio`, `fechaFin`, `motivoCambio`). Back-relation obligatoria `asignacionesDependencia AsignacionDependencia[]` en `PeriodoAcademico`.
+  - **Apoyos Staff (`SolicitudStaffBecario`):** desacoplado de `AsignacionDependencia`; un becario puede prestar Staff en cualquier dependencia sin alterar su asignación de Servicio Social.
+- **Invariantes SQL y drift Prisma 6:**
+  - Índice único parcial manual: `CREATE UNIQUE INDEX "AsignacionDependencia_becario_activa_key" ON "AsignacionDependencia" ("becarioId") WHERE "fechaFin" IS NULL;` (verificar en PR/CI que futuras migraciones `prisma migrate dev` no emitan `DROP INDEX`).
+  - `CHECK ("fechaFin" IS NULL OR "fechaFin" >= "fechaInicio")`.
+  - `trasladarBecarioDependencia`: serializado con `pg_advisory_xact_lock(hashtextextended('asignacion_dep\0' || becarioId, 0))`, solo fechas pasadas/presentes en `America/Bogota` (`fechaYmdBogota` + normalización `parseFechaBogota` / clamp `fechaFinCierre >= activa.fechaInicio`), `updateMany(..., fechaFin: null)` verificando `count === 1`, y `try/catch` de `P2002` **fuera** de `db.$transaction`.
+  - Escrituras/lecturas impactadas: `asignarBecarioDependencia` (sin `upsert` sobre `dependenciaId_becarioId`), `quitarBecarioDependencia` (`updateMany` cerrando `fechaFin`), `horas/actions.ts` (`findFirst` con `fechaFin: null`), `registro-horas/page.tsx`, `dependencias/page.tsx` y `dashboard/page.tsx` línea 103.
+- **Anti-duplicado en *Seguimiento* (`agregarSeguimiento`):** Client Component `FormSeguimiento.tsx` con `useActionState`, retorno `{ ok: boolean; mensaje: string }`, y `pg_advisory_xact_lock(hashtextextended(becarioId || '\0' || tipoTrimmed || '\0' || notaTrimmed, 0))` (sin `revalidatePath` cuando se rechaza un duplicado en la ventana de `10 s`).
+- **Cambios UI clave:** `hoyBogotaYmd()` en `FormRegistro.tsx`; `valoracionPendiente` en `JornadaSolicitudDTO` / `SolicitudStaffItem` comparando `finJornada.getTime() <= Date.now()` (`^\d{2}:\d{2}(?::\d{2})?$`); desmontaje condicional en `FormExcusa.tsx`; `FiltroColumnaExcel.tsx` reutilizado en `TablaDependencias.tsx` y columna `Dependencia` del CRM; y armonización visual de `proyectos/{page,[id]/page,carga/page}.tsx` y `HorarioWorkspace.tsx`. *(Pulidos menores pendientes documentados en `2026-12-26_DRIFT_REPORT.md`.)*

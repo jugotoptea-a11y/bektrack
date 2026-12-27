@@ -24,6 +24,7 @@ import {
   type Modulo,
 } from '@/lib/permissions';
 import { resumenHorasListado } from '@/modules/horas/queries';
+import { MiQr } from '@/modules/asistencia/components/MiQr';
 import { BarraProgreso } from '@/components/ui/BarraProgreso';
 import { CucLogo } from '@/components/ui/CucLogo';
 
@@ -88,12 +89,18 @@ export default async function InicioPage() {
         ])
       : Promise.resolve(null),
     usuario.rol === 'BECARIO'
-      ? resumenHorasListado(usuario.id).then((list) => list[0] ?? null)
+      ? Promise.all([
+          resumenHorasListado(usuario.id).then((list) => list[0] ?? null),
+          db.becario.findUnique({
+            where: { usuarioId: usuario.id },
+            select: { documento: true },
+          }),
+        ])
       : Promise.resolve(null),
     usuario.rol === 'DEPENDENCIA'
       ? Promise.all([
           db.asignacionDependencia.count({
-            where: { dependencia: { usuarioId: usuario.id } },
+            where: { dependencia: { usuarioId: usuario.id }, fechaFin: null },
           }),
           db.registroHoras.count({
             where: {
@@ -153,22 +160,56 @@ export default async function InicioPage() {
       )}
 
       {resumenBecario && (
-        <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#595959]">
-                Mi avance de Servicio Social
-              </p>
-              <p className="text-lg font-extrabold text-[#262626]">
-                {resumenBecario.total} / {resumenBecario.requeridas} h ({resumenBecario.porcentaje}%)
-              </p>
+        <div className="grid gap-4 lg:grid-cols-5">
+          <div className="lg:col-span-3 rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#595959]">
+                    Mi avance de Servicio Social
+                  </p>
+                  <p className="text-xl font-extrabold text-[#262626] tabular-nums">
+                    {resumenBecario[0]?.total ?? 0} / {resumenBecario[0]?.requeridas ?? 0} h ({resumenBecario[0]?.porcentaje ?? 0}%)
+                  </p>
+                </div>
+                {resumenBecario[0] && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-extrabold text-[#A3161A]">
+                    <CalendarCheck2 className="h-3.5 w-3.5" />
+                    Apoyos Staff: {resumenBecario[0].cantidadStaff}
+                  </span>
+                )}
+              </div>
+              {resumenBecario[0] && (
+                <BarraProgreso porcentaje={resumenBecario[0].porcentaje} />
+              )}
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-extrabold text-[#A3161A]">
-              <CalendarCheck2 className="h-3.5 w-3.5" />
-              Apoyos Staff: {resumenBecario.cantidadStaff}
-            </span>
+            <div className="flex flex-wrap gap-2 border-t border-[#CCCCCC]/50 pt-3">
+              <Link
+                href="/dashboard/conteo-horas"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013] transition-colors"
+              >
+                <Clock className="h-3.5 w-3.5" />
+                Ver detalle de horas
+              </Link>
+              <Link
+                href="/dashboard/eventos"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] transition-colors"
+              >
+                <CalendarCheck2 className="h-3.5 w-3.5" />
+                Ver calendario e historial
+              </Link>
+            </div>
           </div>
-          <BarraProgreso porcentaje={resumenBecario.porcentaje} />
+
+          <div className="lg:col-span-2">
+            {resumenBecario[1] ? (
+              <MiQr documento={resumenBecario[1].documento} />
+            ) : (
+              <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959] h-full flex items-center justify-center">
+                Tu cuenta aún no tiene una ficha de becario asociada.
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -57,7 +57,10 @@ export default async function RegistroHorasPage({
         : Promise.resolve(undefined),
       !esAdmin
         ? db.asignacionDependencia.findMany({
-            where: { dependencia: { usuarioId: usuario.id, activa: true } },
+            where: {
+              dependencia: { usuarioId: usuario.id, activa: true },
+              fechaFin: null,
+            },
             select: {
               becario: {
                 select: {
@@ -202,16 +205,12 @@ export default async function RegistroHorasPage({
         <div>
           <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
             <FilePlus2 className="h-7 w-7 text-[#A3161A]" />
-            <span>
-              {esAdmin
-                ? 'Historial de horas sociales · Directiva OP-A'
-                : 'Registro de horas sociales'}
-            </span>
+            <span>Registro de horas</span>
           </h1>
           <p className="mt-1 text-sm text-[#595959]">
             {esAdmin
               ? 'Consulta las horas registradas por las dependencias (y registra las asignaciones propias de OP-A). Se suman directamente sin aprobación.'
-              : 'Registra las horas sociales cumplidas por los becarios asignados a tu dependencia (máximo 500 h por registro), junto con días, responsable y valoración.'}
+              : 'Registra las horas sociales cumplidas por los becarios asignados a tu dependencia, junto con días, responsable y valoración.'}
           </p>
         </div>
         <SelectorPeriodoBarra

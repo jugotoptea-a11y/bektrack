@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   ChevronDown,
@@ -8,6 +8,7 @@ import {
   Clock,
   Star,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   BecarioDisponibleDTO,
@@ -51,6 +52,35 @@ export function BandejaSolicitudesStaff({
 }) {
   const [filtro, setFiltro] = useState<FiltroEstado>('TODAS');
   const [expandidas, setExpandidas] = useState<Record<string, boolean>>({});
+  const [modalEval, setModalEval] = useState<{
+    solicitudId: string;
+    nombreEvento: string;
+    jornada: JornadaSolicitudDTO;
+  } | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    if (modalEval) {
+      if (!dlg.open) dlg.showModal();
+    } else if (dlg.open) {
+      dlg.close();
+    }
+  }, [modalEval]);
+
+  const jornadasPendientesValorar = useMemo(() => {
+    if (esAdmin) return [];
+    return solicitudes.flatMap((sol) =>
+      sol.jornadas
+        .filter((j) => j.valoracionPendiente)
+        .map((j) => ({
+          solicitudId: sol.id,
+          nombreEvento: sol.nombreEvento,
+          jornada: j,
+        })),
+    );
+  }, [solicitudes, esAdmin]);
 
   const conteos = useMemo(() => {
     return {
@@ -73,7 +103,7 @@ export function BandejaSolicitudesStaff({
     setExpandidas((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  return (
+  const contenidoListado = (
     <div className="space-y-3">
       {/* Cabecera con filtros por estado */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -130,6 +160,9 @@ export function BandejaSolicitudesStaff({
                 acc + j.asignados.filter((b) => b.calificacion != null).length,
               0,
             );
+            const tienePendienteValorar = sol.jornadas.some(
+              (j) => j.valoracionPendiente,
+            );
 
             return (
               <article
@@ -163,18 +196,24 @@ export function BandejaSolicitudesStaff({
                         {sol.estado}
                       </span>
                       {sol.estado === 'APROBADA' && !esAdmin && totalAsignados > 0 && (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                            totalEvaluados === totalAsignados
-                              ? 'bg-[#078930]/10 text-[#078930]'
-                              : 'bg-[#FCD116]/35 text-[#7A5E00]'
-                          }`}
-                        >
-                          <Star className="h-3 w-3" />
-                          {totalEvaluados === totalAsignados
-                            ? 'Valorado'
-                            : `Por valorar (${totalEvaluados}/${totalAsignados})`}
-                        </span>
+                        totalEvaluados === totalAsignados ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#078930]/10 px-2 py-0.5 text-[11px] font-bold text-[#078930]">
+                            <Star className="h-3 w-3" />
+                            Valorado
+                          </span>
+                        ) : tienePendienteValorar ? (
+                          <span
+                            title={`Evaluados: ${totalEvaluados}/${totalAsignados}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#FCD116]/35 px-2 py-0.5 text-[11px] font-bold text-[#7A5E00]"
+                          >
+                            <Star className="h-3 w-3" />
+                            Valoración pendiente
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-[#595959]">
+                            Próxima / en curso
+                          </span>
+                        )
                       )}
                     </div>
                     <p className="text-xs text-[#595959] flex flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -249,9 +288,35 @@ export function BandejaSolicitudesStaff({
                                   Jornada {j.orden} · {j.fechaTexto} ({j.diaSemana}) ·{' '}
                                   {j.horaInicio} a {j.horaFin}
                                 </p>
-                                <span className="rounded-full bg-[#078930]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#078930]">
-                                  {j.asignados.length} becario(s) asignado(s)
-                                </span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="rounded-full bg-[#078930]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#078930]">
+                                    {j.asignados.length} becario(s) asignado(s)
+                                  </span>
+                                  {!esAdmin && sol.estado === 'APROBADA' && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setModalEval({
+                                          solicitudId: sol.id,
+                                          nombreEvento: sol.nombreEvento,
+                                          jornada: j,
+                                        })
+                                      }
+                                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer ${
+                                        j.valoracionPendiente
+                                          ? 'bg-[#A3161A] text-white hover:bg-[#7A1013]'
+                                          : 'border border-[#CCCCCC] bg-white text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A]'
+                                      }`}
+                                    >
+                                      <Star className="h-3 w-3" />
+                                      <span>
+                                        {j.valoracionPendiente
+                                          ? 'Valorar ahora (1–5)'
+                                          : 'Ver / editar valoración'}
+                                      </span>
+                                    </button>
+                                  )}
+                                </div>
                               </div>
 
                               <div className="overflow-x-auto">
@@ -314,15 +379,16 @@ export function BandejaSolicitudesStaff({
                                 </table>
                               </div>
 
-                              {/* La Dependencia valora su Staff; Directiva OP-A solo valora si es Staff propio (esInstitucional) */}
-                              {((!esAdmin || sol.dependencia.esInstitucional) &&
-                                sol.estado === 'APROBADA') && (
-                                <TablaEvaluacionStaff
-                                  solicitudId={sol.id}
-                                  jornadaId={j.id}
-                                  asignados={j.asignados}
-                                />
-                              )}
+                              {/* Directiva OP-A solo valora en línea si es Staff propio (esInstitucional) */}
+                              {esAdmin &&
+                                sol.dependencia.esInstitucional &&
+                                sol.estado === 'APROBADA' && (
+                                  <TablaEvaluacionStaff
+                                    solicitudId={sol.id}
+                                    jornadaId={j.id}
+                                    asignados={j.asignados}
+                                  />
+                                )}
                             </div>
                           ),
                         )}
@@ -346,5 +412,98 @@ export function BandejaSolicitudesStaff({
         </div>
       )}
     </div>
+  );
+
+  if (esAdmin) return contenidoListado;
+
+  return (
+    <>
+      <div className="grid gap-5 lg:grid-cols-12 items-start">
+        <div className={jornadasPendientesValorar.length > 0 ? 'lg:col-span-8' : 'lg:col-span-12'}>
+          {contenidoListado}
+        </div>
+
+        {jornadasPendientesValorar.length > 0 && (
+          <aside className="lg:col-span-4 rounded-xl border border-[#C9A227]/50 bg-[#FCD116]/10 p-4 space-y-3 shadow-sm">
+            <div className="flex items-center gap-2">
+              <Star className="h-4 w-4 text-[#C9A227]" />
+              <h3 className="text-sm font-extrabold text-[#262626]">
+                Valoraciones pendientes ({jornadasPendientesValorar.length})
+              </h3>
+            </div>
+            <p className="text-xs text-[#595959]">
+              Estas jornadas ya finalizaron y tienen becarios pendientes por calificar (1 a 5).
+            </p>
+            <div className="space-y-2">
+              {jornadasPendientesValorar.map(({ solicitudId, nombreEvento, jornada }) => (
+                <div
+                  key={`${solicitudId}-${jornada.id}`}
+                  className="rounded-lg border border-[#CCCCCC]/70 bg-white p-3 space-y-2"
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-[#262626]">
+                      {nombreEvento}
+                    </p>
+                    <p className="text-[11px] text-[#595959]">
+                      J{jornada.orden} · {jornada.fechaTexto} · {jornada.horaInicio}–{jornada.horaFin}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setModalEval({ solicitudId, nombreEvento, jornada })
+                    }
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013] transition-colors cursor-pointer"
+                  >
+                    <Star className="h-3.5 w-3.5" />
+                    <span>Valorar becarios (1–5)</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Modal ancho nativo para valoración 1-5 de Dependencias */}
+      <dialog
+        ref={dialogRef}
+        onClose={() => setModalEval(null)}
+        onClick={(e) => {
+          if (e.target === dialogRef.current) setModalEval(null);
+        }}
+        className="w-[95vw] max-w-3xl rounded-2xl border border-[#CCCCCC] bg-white p-0 shadow-2xl m-auto"
+      >
+        {modalEval && (
+          <div className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-[#CCCCCC]/60 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-[#262626]">
+                  Valoración de desempeño · {modalEval.nombreEvento}
+                </h3>
+                <p className="text-xs text-[#595959]">
+                  Jornada {modalEval.jornada.orden} · {modalEval.jornada.fechaTexto} (
+                  {modalEval.jornada.diaSemana}) · {modalEval.jornada.horaInicio} a{' '}
+                  {modalEval.jornada.horaFin}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalEval(null)}
+                aria-label="Cerrar ventana de valoración"
+                className="rounded-lg p-1.5 text-[#595959] hover:bg-[#F7F7F7] hover:text-[#262626] cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <TablaEvaluacionStaff
+              solicitudId={modalEval.solicitudId}
+              jornadaId={modalEval.jornada.id}
+              asignados={modalEval.jornada.asignados}
+            />
+          </div>
+        )}
+      </dialog>
+    </>
   );
 }
