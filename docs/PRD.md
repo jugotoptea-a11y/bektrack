@@ -168,6 +168,24 @@ Requerimientos funcionales cerrados tras 2 iteraciones de revisión técnica (de
   3. Cuando el acta está visible, el `Becario` la visualiza en su portal (con los llamados incluidos), puede abrir o descargar el PDF y **firmar el acta** mediante confirmación digital auditada en plataforma (`firmadaEn`, `firmadaPorId`), manteniendo `marcarActaFirmada` de Directiva para firmas físicas.
   4. Se conserva el bloqueo retroactivo de llamados vinculados a un acta activa y la revocación administrativa con motivo obligatorio.
 
+### 2.11. Cliente Móvil Expo por Olas, Frontera Web-Only y Reglas de Acceso Móvil *(Fases 8–12 — Aprobado)*
+Requerimientos de producto para la app móvil nativa en Expo (`apps/mobile`, evolución **Expo Demo → EAS Development Build → APK Preview → Google Play y Apple App Store**), consolidada en un solo monorepo con `apps/web` y `@becatrack/contracts` (diseño técnico en [SDD.md](SDD.md) §10; plan de 2 actores en [ROADMAP.md](ROADMAP.md) Fases 8–12):
+- **Entrega progresiva por olas (paridad responsiva para los 3 roles):**
+  - **Ola 1 (Fase 9 — Demo / EAS Dev Build):** `BECARIO` completo (Inicio + Mi QR dinámico + Calendario + Apoyos Staff + Conteo de horas + Disciplina con excusas por cámara/archivo y firma digital de actas PDF + Proyectos y tareas propias) y escáner QR en vivo de `ADMIN` (cámara nativa + actualización en tiempo real).
+  - **Ola 2 (Fase 10 — APK Preview interno):** `DEPENDENCIA` completo (Inicio KPIs + Registro de horas + Solicitudes Staff multijornada + Valoración 1–5 + Calendario de Staff) y operación de Staff/Horas/Dependencias individuales para `ADMIN`.
+  - **Ola 3 (Fase 11 — Paridad `ADMIN`):** Disciplina Admin, Proyectos Admin, CRM (listado buscable, ficha y seguimientos), Periodos, Tareas semáforo, Métricas, Horario (consulta de disponibilidad) y exportación `.xlsx`/PDF vía *Share Sheet* nativo.
+  - **Fase 12 (Tiendas):** publicación en Google Play y Apple App Store con páginas públicas de privacidad/soporte institucional, cuentas demo para revisión y aviso `"Cuenta institucional administrada por Directiva OP-A CUC"`.
+- **Frontera explícita Web-Only (excluidos del móvil y de `/api/v1/*`):**
+  - Ingesta masiva de horarios CSV (`5 MB`) y 150 PDFs (`50 MB` / transacción 60 s) en `horario/actions.ts` (excede el límite de `4.5 MB` / `15 s` de Vercel Serverless y no es apto para pantalla móvil).
+  - Importador masivo de dependencias CSV/Excel en dos fases (`500` filas) en `dependencias/importar.ts`.
+  - Las matrices masivas estilo Excel de 10 columnas permanecen en web; en móvil se adaptan a listas filtrables, fichas y descarga/compartir `.xlsx`.
+- **Reglas operativas y de sesión móvil:**
+  - **PWA instalable complementaria (`apps/web`, Fase 8):** la web se publica también como PWA instalable (pantalla de inicio en Android/iOS/escritorio, sin caché de datos privados) cubriendo el 100% de los flujos web, incluidos los Web-Only.
+  - **Solo en línea (sin motor offline):** requiere buena conexión; tolera cortes breves con estados claros de red, reintento idempotente en escaneo QR y lote QR pre-firmado (8 tokens escalonados de 60 s).
+  - **Política `debeCambiarClave`:** en móvil aplica **bloqueo duro** (`403 PASSWORD_CHANGE_REQUIRED`) hasta que el usuario cambie su clave inicial (cédula / `dependencia2026`), permitiendo únicamente cerrar sesión o actualizar la contraseña.
+  - **Notificaciones Push (FCM v1 / APNs) y tiempo real acotado:** soporte multi-dispositivo (sin sobrescribir sesiones ni filtrar notificaciones al cambiar de cuenta en teléfonos compartidos); las conexiones en tiempo real de Pusher Sandbox (tope 100 conexiones) se reservan exclusivamente a la pantalla activa de escáner/asistencia en vivo de `ADMIN`.
+  - **Compatibilidad entre versiones de tienda:** control de versión mínima (`426` con pantalla de actualización obligatoria y acceso libre a la política de versiones/enlaces de tienda).
+
 ---
 
 ## 3. Criterios de Aceptación — Bloque A (Estado de Implementación y Pruebas)

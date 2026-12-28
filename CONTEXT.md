@@ -43,14 +43,21 @@
   - **Retiro completo de Plantilla de Acta y `pdf-lib`:** Migración #14 forward-only (`v13-actas-pdf-r2`) elimina `PlantillaActa` y snapshots; se retiran `pdf-lib`, `@pdf-lib/fontkit`, `plantillas.ts`, `acta-pdf.ts`, `acta-config.ts`, `/api/disciplina/actas/preview`, `src/assets/*`, `ACTA_FIRMA_R2_KEY` y `outputFileTracingIncludes`.
   - **Actas PDF en R2, visibilidad y firma del becario:** Directiva sube el PDF del acta (máx. 3 MB, cuota compartida de 2 GB de Disciplina con `Excusa` vía `obtenerUsoDisciplinaR2`), elige exactamente 3 llamados vigentes libres y controla `visibleBecario`; el becario visualiza/descarga el PDF y firma digitalmente (`firmarActaBecario` con token `versionDocumento` anti-TOCTOU + `bloquearActas` en todas las mutaciones; `marcarActaFirmada` sigue disponible para firmas físicas).
   - **Vistas estilo Excel + exportación `.xlsx` para Directiva OP-A:** `src/modules/disciplina/reglas.ts` (sin `'use server'`), `queries.ts`, `exportar.ts` y `GET /api/disciplina/exportar` con rótulos canónicos (`N° Aparición`, `Promoción`, `Documento`, `Becario`, `Correo`, `Semestre`, `Fecha`, `Estado` en Actas; `Promoción`, `Documento`, `Becario`, `Correo`, `Semestre`, `Fecha`, `Tipo de evento`, `Motivo` en Llamados).
-- **Diferido a v2 / resto de Fase 3:** notificaciones/cron de proyectos (`P2.9`), pesos configurables, carpetas/versionado binario, `ProyectoHistorial` genérico, vista diaria de calendario, PDF en servidor, lector automático de notas académicas, alcance por `periodoId`, retiro de la tabla `AsignacionStaff`, store compartido para `limite-intentos.ts` (en Vercel serverless cada invocación puede correr en instancias distintas) y repo hermano móvil (aún inexistente).
+- **Diferido a v2 / resto de Fase 3:** notificaciones/cron de proyectos (`P2.9`), pesos configurables, carpetas/versionado binario, `ProyectoHistorial` genérico, vista diaria de calendario, PDF en servidor, lector automático de notas académicas, alcance por `periodoId` y retiro de la tabla `AsignacionStaff`.
+- **Arquitectura Monorepo + PWA + Cliente Móvil Expo (Fases 8–12 — aprobada en `/egm-brainstorm` + `/egm-review-loop` 2026-12-28; ver [docs/PRD.md](docs/PRD.md) §2.11, [docs/SDD.md](docs/SDD.md) §10 y [docs/ROADMAP.md](docs/ROADMAP.md) Fases 8–12):**
+  - Consolidar en un solo monorepo **`pnpm@9`** (`apps/web` único backend + web + **PWA instalable** en Vercel + Neon + R2, `apps/mobile` Expo SDK 54, `packages/contracts` puro Zod sin Prisma/Node/Tailwind), descartando un tercer proyecto backend en Vercel y retirando el repo vacío hermano `bektrack-mobile` en **Gate 0**.
+  - **PWA en `apps/web` (Fase 8, `ACTOR 1`):** `manifest.ts`, `public/sw.js` estrictamente `network-only` para `/api/*`, `/dashboard/*` y R2 (solo precarga `/offline` e íconos públicos), sin dependencias npm nuevas.
+  - **Gobernanza:** commits, merges y ejecución de pruebas/checkpoints quedan exclusivamente a cargo del **usuario**.
+  - Extracción incremental de `src/modules/*/service.ts` con adaptadores delgados web (`actions.ts`) y REST (`/api/v1/*`, retirando `/api/mobile/*`), entrega por olas para los 3 roles (`Expo Demo → EAS Dev Build → APK Preview → Tiendas`) y exclusión Web-Only para ingesta masiva de Horario (150 PDFs / 50 MB / CSV 5 MB) e importador masivo de Dependencias (500 filas).
+  - Migración #16 (`v14-mobile-auth-push`): `Usuario.tokenVersion`, `SesionMovil` (Access JWT 15 min + Refresh 30 d rotatorio + bloqueo duro `debeCambiarClave`), `DispositivoPush` (FCM v1/APNs vía `expo-notifications` + `after()` en `post-response.ts`), `IntentoLogin` (rate limit persistente en Neon, `acceso.ts` con `await`) y `UploadIntentR2` (descargas prefirmadas 60 s + subidas 2-step con `CopyObject` fuera de `staging/`). Pusher Sandbox (< 100 conexiones) acotado únicamente a escáner/asistencia en vivo de `ADMIN`; lote QR de 8 tokens escalonados con `notBefore`.
+  - Reparto sin solapamientos entre **ACTOR 1** (`apps/web/**`, `docs/SDD.md`) y **ACTOR 2** (`packages/contracts/**` en `Paso X.0`, `apps/mobile/**`, `README.md`, `docs/PRD.md`, `docs/ROADMAP.md`, `docs/MOBILE_RELEASE.md`, `CONTEXT.md`, `CHANGELOG.md`).
 
 ---
 
 ## 3. Reglas y restricciones vigentes
 
 - **Aislamiento de trabajo:** todo cambio se hace únicamente en `C:\Users\sebas\Downloads\crm-op\bektrack`.
-- **Herramientas:** solo open-source *(excepción activa: Pusher Sandbox SaaS implementado en `src/lib/pusher.ts`)*.
+- **Herramientas:** solo open-source *(excepciones activas: Pusher Sandbox SaaS implementado en `src/lib/pusher.ts`, y FCM v1 / APNs vía Expo Push Service para notificaciones móviles en Fases 8–12)*.
 - **Commits:** mensajes en inglés.
 - **Pruebas:** ejecutar tests únicamente cuando se solicite o como parte de un plan aprobado.
 
@@ -58,11 +65,12 @@
 
 ## 4. Próximo paso
 
-1. **Ejecutar `F7.4` (usuario):**
-   - Despliegue en Neon (`F7.4`): `npx prisma migrate status` (con `DIRECT_URL`) y `npm run db:deploy` (aplicando #13 y/o #14 `20261228000100_actas_pdf_r2` en orden y verificando preservación de `"AsignacionDependencia_becario_activa_key"`).
+1. **Ejecutar `Gate 0` (cierre `F7.4` + higiene previa a Fase 8 — usuario):**
+   - Despliegue en Neon (`F7.4`): `npx prisma migrate status` (con `DIRECT_URL`, verificando `#13/#14/#15`), mergear `refactor/disciplina` → `main` y ejecutar `npm run db:deploy` verificando preservación de `"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`.
    - Validar en `/dashboard/disciplina`: caso 6 llamados = 2 actas, carga/visualización/firma de PDF y descarga Excel.
-2. **Infraestructura Vercel + Neon (sin AWS/EC2):** `.github/workflows/deploy.yml` sigue apuntando a EC2 (legacy) y no ejecuta migraciones contra Neon; ejecutar migraciones manualmente con `DIRECT_URL`. Con el retiro de `pdf-lib` en Fase 7, ya no se requerirá `ACTA_FIRMA_R2_KEY` en Vercel (solo las variables R2 estándar).
-3. **Firma en repositorio público (`URGENTE`):** purgar `src/assets/acta/firma-directora.png` del historial remoto (`origin/ACTOR1`, `origin/dev`, `origin/main`) con `git filter-repo` + force-push coordinado aunque el archivo se elimine en `F7.3`.
-4. Gate de verificación manual (a cargo del usuario): `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
-   - Recordatorio crítico de migraciones Prisma 6: el índice único parcial `"AsignacionDependencia_becario_activa_key" WHERE "fechaFin" IS NULL` no se expresa en `schema.prisma`; revisar en PR/CI que futuras migraciones no generen `DROP INDEX`.
-5. Tareas diferidas (sin prioridad activa): ver **Tareas Pospuestas / Backlog** en [docs/ROADMAP.md](docs/ROADMAP.md) (`P1.6`, `P1.7`, `P2.6`, `P2.9`).
+   - Purgar `src/assets/acta/firma-directora.png` del historial remoto con `git filter-repo` + re-agregar `origin` + force-push coordinado + verificar webhook Vercel.
+   - Retirar `.github/workflows/deploy.yml` (EC2 legacy), el archivo huérfano `src/modules/horario/horario.css` y el repositorio vacío `c:\Users\sebas\Downloads\crm-op\bektrack-mobile`.
+2. **Iniciar Fase 8 (`Paso 8.0a` monorepo → `Paso 8.0b` congelación `@becatrack/contracts` → paralelo `ACTOR 1` / `ACTOR 2`):** seguir [docs/ROADMAP.md](docs/ROADMAP.md) Fase 8 y [docs/SDD.md](docs/SDD.md) §10.
+3. Gate de verificación manual (a cargo del usuario): `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
+   - Recordatorio crítico de migraciones Prisma 6: el índice único parcial `"AsignacionDependencia_becario_activa_key" WHERE "fechaFin" IS NULL` no se expresa en `schema.prisma`; en Paso 8.0a queda bloqueado automáticamente en CI.
+4. Tareas diferidas (sin prioridad activa): ver **Tareas Pospuestas / Backlog** en [docs/ROADMAP.md](docs/ROADMAP.md) (`P1.6`, `P1.7`, `P2.6`, `P2.9`).
