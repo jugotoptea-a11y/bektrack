@@ -112,16 +112,27 @@ function hmac(key: Buffer | string, data: string): Buffer {
   return crypto.createHmac('sha256', key).update(data).digest();
 }
 
+function encodeRfc3986(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
 function encodeRfc3986Path(path: string): string {
-  return path
-    .split('/')
-    .map((seg) => encodeURIComponent(seg).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`))
-    .join('/');
+  return path.split('/').map(encodeRfc3986).join('/');
+}
+
+function claveFirmaAws(secretAccessKey: string, dateStamp: string): Buffer {
+  const kDate = hmac(`AWS4${secretAccessKey}`, dateStamp);
+  const kRegion = hmac(kDate, 'auto');
+  const kService = hmac(kRegion, 's3');
+  return hmac(kService, 'aws4_request');
 }
 
 function firmarSolicitudR2(
   cfg: R2Config,
-  method: 'PUT' | 'GET' | 'DELETE',
+  method: 'PUT' | 'GET' | 'DELETE' | 'HEAD',
   key: string,
   payloadHash: string,
   extraHeaders: Record<string, string> = {},
@@ -163,10 +174,7 @@ function firmarSolicitudR2(
     sha256Hex(canonicalRequest),
   ].join('\n');
 
-  const kDate = hmac(`AWS4${cfg.secretAccessKey}`, dateStamp);
-  const kRegion = hmac(kDate, region);
-  const kService = hmac(kRegion, service);
-  const kSigning = hmac(kService, 'aws4_request');
+  const kSigning = claveFirmaAws(cfg.secretAccessKey, dateStamp);
   const signature = crypto
     .createHmac('sha256', kSigning)
     .update(stringToSign)
@@ -181,6 +189,160 @@ function firmarSolicitudR2(
       Authorization: authorization,
     },
   };
+}
+
+function generarUrlPrefirmadaR2(
+  method: 'GET' | 'PUT',
+  key: string,
+  expiresInSegundos: number,
+  opciones?: { contentType?: string; responseContentDisposition?: string },
+): string {
+  const cfg = getConfig();
+  if (!cfg) {
+    throw new Error('Cloudflare R2 no está configurado.');
+  }
+  const expires = Math.min(Math.max(Math.floor(expiresInSegundos), 1), 604_800);
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const credentialScope = `${dateStamp}/auto/s3/aws4_request`;
+  const canonicalUri = `/${cfg.bucket}/${encodeRfc3986Path(key.replace(/^\/+/, ''))}`;
+
+  const headersToSign: Record<string, string> = { host: cfg.host };
+  if (method === 'PUT' && opciones?.contentType) {
+    headersToSign['content-type'] = opciones.contentType.trim();
+  }
+  const sortedHeaders = Object.keys(headersToSign).sort();
+  const canonicalHeaders = sortedHeaders.map((k) => `${k}:${headersToSign[k]}\n`).join('');
+  const signedHeaders = sortedHeaders.join(';');
+
+  const queryParams: Record<string, string> = {
+    'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+    'X-Amz-Credential': `${cfg.accessKeyId}/${credentialScope}`,
+    'X-Amz-Date': amzDate,
+    'X-Amz-Expires': String(expires),
+    'X-Amz-SignedHeaders': signedHeaders,
+  };
+  if (method === 'GET' && opciones?.responseContentDisposition) {
+    queryParams['response-content-disposition'] = opciones.responseContentDisposition;
+  }
+
+  const canonicalQuery = Object.keys(queryParams)
+    .sort()
+    .map((k) => `${encodeRfc3986(k)}=${encodeRfc3986(queryParams[k])}`)
+    .join('&');
+
+  const canonicalRequest = [
+    method,
+    canonicalUri,
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeaders,
+    'UNSIGNED-PAYLOAD',
+  ].join('\n');
+
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join('\n');
+
+  const kSigning = claveFirmaAws(cfg.secretAccessKey, dateStamp);
+  const signature = crypto
+    .createHmac('sha256', kSigning)
+    .update(stringToSign)
+    .digest('hex');
+
+  return `https://${cfg.host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+/** Genera una URL prefirmada de descarga GET SigV4 (por defecto 60 s, 0 egress Vercel). */
+export function generarUrlPrefirmadaGetR2(
+  key: string,
+  expiresInSegundos = 60,
+  opciones?: { responseContentDisposition?: string },
+): string {
+  return generarUrlPrefirmadaR2('GET', key, expiresInSegundos, opciones);
+}
+
+/** Genera una URL prefirmada de subida PUT SigV4 hacia `staging/` (por defecto 300 s). */
+export function generarUrlPrefirmadaPutR2(
+  key: string,
+  contentType: string,
+  expiresInSegundos = 300,
+): string {
+  return generarUrlPrefirmadaR2('PUT', key, expiresInSegundos, { contentType });
+}
+
+export async function headObjetoR2(
+  key: string,
+): Promise<{ exists: boolean; contentLength: number; contentType: string | null }> {
+  const cfg = getConfig();
+  if (!cfg) {
+    throw new Error('Cloudflare R2 no está configurado.');
+  }
+  const payloadHash = sha256Hex('');
+  const { url, headers } = firmarSolicitudR2(cfg, 'HEAD', key, payloadHash);
+  const res = await fetch(url, { method: 'HEAD', headers });
+  if (res.status === 404) {
+    return { exists: false, contentLength: 0, contentType: null };
+  }
+  if (!res.ok) {
+    throw new Error(`No se pudo consultar metadata del objeto en R2 (${res.status}).`);
+  }
+  const rawLen = Number(res.headers.get('content-length') ?? '0');
+  return {
+    exists: true,
+    contentLength: Number.isFinite(rawLen) && rawLen >= 0 ? rawLen : 0,
+    contentType: res.headers.get('content-type'),
+  };
+}
+
+export async function leerCabeceraBytesR2(
+  key: string,
+  maxBytes = 16,
+): Promise<Buffer> {
+  const cfg = getConfig();
+  if (!cfg) {
+    throw new Error('Cloudflare R2 no está configurado.');
+  }
+  const limite = Math.max(1, Math.min(maxBytes, 1024));
+  const payloadHash = sha256Hex('');
+  const { url, headers } = firmarSolicitudR2(cfg, 'GET', key, payloadHash, {
+    range: `bytes=0-${limite - 1}`,
+  });
+  const res = await fetch(url, { method: 'GET', headers });
+  if (!res.ok && res.status !== 206) {
+    throw new Error(`No se pudo leer cabecera de bytes en R2 (${res.status}).`);
+  }
+  return Buffer.from(await res.arrayBuffer());
+}
+
+export async function copiarObjetoR2(
+  sourceKey: string,
+  destKey: string,
+  contentType?: string,
+): Promise<void> {
+  const cfg = getConfig();
+  if (!cfg) {
+    throw new Error('Cloudflare R2 no está configurado.');
+  }
+  const copySource = `/${cfg.bucket}/${encodeRfc3986Path(sourceKey.replace(/^\/+/, ''))}`;
+  const extraHeaders: Record<string, string> = {
+    'x-amz-copy-source': copySource,
+  };
+  if (contentType) {
+    extraHeaders['x-amz-metadata-directive'] = 'REPLACE';
+    extraHeaders['content-type'] = contentType.trim();
+  }
+  const payloadHash = sha256Hex('');
+  const { url, headers } = firmarSolicitudR2(cfg, 'PUT', destKey, payloadHash, extraHeaders);
+  const res = await fetch(url, { method: 'PUT', headers });
+  if (!res.ok) {
+    const detalle = await res.text().catch(() => '');
+    throw new Error(`Error copiando objeto en R2 (${res.status}): ${detalle.slice(0, 120)}`);
+  }
 }
 
 export async function subirObjetoR2(

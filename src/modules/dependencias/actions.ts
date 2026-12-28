@@ -4,7 +4,16 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
+import {
+    MAX_PASSWORD_BYTES,
+    MIN_PASSWORD_LENGTH,
+    utf8ByteLength,
+} from '@/lib/contracts-bridge';
 import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
+import {
+    revocarSesionesMovilesUsuario,
+    revocarSesionesMovilesUsuarios,
+} from '@/lib/mobile-auth';
 import {
     fechaYmdBogota,
     hoyBogotaYmd,
@@ -87,12 +96,21 @@ export async function cambiarClave(id: string | null, _prev: string | undefined,
     await requireModule('dependencias');
     const clave = form.get('password');
     const claveLimpia = typeof clave === 'string' ? clave.trim() : '';
-    if (claveLimpia.length < 8 || Buffer.byteLength(claveLimpia) > 72)
+    if (claveLimpia.length < MIN_PASSWORD_LENGTH || utf8ByteLength(claveLimpia) > MAX_PASSWORD_BYTES)
         return 'La contraseña debe tener entre 8 caracteres y 72 bytes.';
     const passwordHash = await bcrypt.hash(claveLimpia, 10);
-    const result = await db.usuario.updateMany({
-        where: { rol: 'DEPENDENCIA', dependencia: { is: id === null ? {} : { id } } },
-        data: { passwordHash, debeCambiarClave: true },
+    const where = { rol: 'DEPENDENCIA' as const, dependencia: { is: id === null ? {} : { id } } };
+    const result = await db.$transaction(async (tx) => {
+        const usuarios = await tx.usuario.findMany({ where, select: { id: true } });
+        const upd = await tx.usuario.updateMany({
+            where,
+            data: { passwordHash, debeCambiarClave: true, tokenVersion: { increment: 1 } },
+        });
+        await revocarSesionesMovilesUsuarios(
+            tx,
+            usuarios.map((u) => u.id),
+        );
+        return upd;
     });
     invalidarEstadoUsuarios();
     return 'Contraseña actualizada en ' + result.count + ' perfil(es).';
@@ -130,6 +148,7 @@ export async function alternarActiva(
                       activo: false,
                       motivoDesactivacion: motivoLimpio,
                       desactivadoEn: new Date(),
+                      tokenVersion: { increment: 1 },
                   }
                 : {
                       activo: true,
@@ -137,6 +156,9 @@ export async function alternarActiva(
                       desactivadoEn: null,
                   },
         });
+        if (desactivar) {
+            await revocarSesionesMovilesUsuario(tx, dep.usuarioId);
+        }
     });
     invalidarEstadoUsuarios();
     revalidatePath(ruta);

@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as {
   prismaSchemaVersion?: string;
 };
 
-const CURRENT_SCHEMA_VERSION = 'v13-actas-pdf-r2';
+const CURRENT_SCHEMA_VERSION = 'v14-mobile-auth-push';
 
 if (globalForPrisma.prismaSchemaVersion !== CURRENT_SCHEMA_VERSION) {
   globalForPrisma.prisma = undefined;
@@ -19,4 +19,6 @@ export const db =
       process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL,
   });
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db;
+// Reutilizar el singleton también en producción (serverless warm instances)
+// protegido por el guard `CURRENT_SCHEMA_VERSION`.
+globalForPrisma.prisma = db;

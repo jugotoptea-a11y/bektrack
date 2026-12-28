@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db } from '@/lib/db';
+import { ejecutarPostRespuesta } from '@/lib/post-response';
 import { emitirEventoPusher } from '@/lib/pusher';
 import { verificarToken } from './token';
 
@@ -25,7 +26,7 @@ export const EscaneoSchema = z
   }));
 
 /**
- * Regla de negocio pura compartida entre los Server Actions web y `/api/mobile/asistencia/escanear`.
+ * Regla de negocio pura compartida entre los Server Actions web y `/api/v1/asistencia/escanear`.
  */
 export async function procesarEscaneoQr(entrada: {
   eventoId?: string;
@@ -43,6 +44,8 @@ export async function procesarEscaneoQr(entrada: {
       formato: 'El código no es un QR de BECATRACK.',
       firma: 'El código no es válido.',
       vencido: 'El código venció. Pide al becario que muestre el QR actualizado.',
+      no_vigente:
+        'Este código QR aún no está vigente. Verifica la hora del dispositivo o espera unos segundos.',
     } as const;
     return { estado: 'error', mensaje: mensajes[verificado.motivo] };
   }
@@ -79,7 +82,9 @@ export async function procesarEscaneoQr(entrada: {
     throw e;
   }
 
-  void emitirEventoPusher(`private-evento-${eventoId}`, 'escaneo-registrado', { tipo });
+  ejecutarPostRespuesta(() =>
+    emitirEventoPusher(`private-evento-${eventoId}`, 'escaneo-registrado', { tipo }),
+  );
 
   return { estado: 'ok', nombre, documento: becario.documento };
 }

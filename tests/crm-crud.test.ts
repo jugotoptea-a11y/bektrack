@@ -18,6 +18,7 @@ const {
   seguimientoFindFirst,
   executeRaw,
   eliminarObjetoR2,
+  sesionRevokeMany,
   transaction,
 } = vi.hoisted(() => {
   const becarioFindUnique = vi.fn();
@@ -27,6 +28,7 @@ const {
   const seguimientoCreate = vi.fn();
   const seguimientoFindFirst = vi.fn();
   const executeRaw = vi.fn();
+  const sesionRevokeMany = vi.fn().mockResolvedValue({ count: 0 });
   const eliminarObjetoR2 = vi.fn().mockResolvedValue(undefined);
   return {
     requireModule: vi.fn(),
@@ -38,11 +40,13 @@ const {
     seguimientoFindFirst,
     executeRaw,
     eliminarObjetoR2,
+    sesionRevokeMany,
     transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         $executeRaw: executeRaw,
         becario: { findUnique: becarioFindUnique, delete: becarioDelete },
         usuario: { update: usuarioUpdate, delete: usuarioDelete },
+        sesionMovil: { updateMany: sesionRevokeMany },
         seguimiento: { create: seguimientoCreate, findFirst: seguimientoFindFirst },
       }),
     ),

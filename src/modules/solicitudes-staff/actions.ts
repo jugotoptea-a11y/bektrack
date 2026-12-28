@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { enviarNotificacionesExpo } from '@/lib/expo-push';
+import { ejecutarPostRespuesta } from '@/lib/post-response';
 import { requireModule } from '@/lib/guards';
 import { fechaYmdBogota, parseFechaBogota } from '@/lib/fechas';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
@@ -288,16 +289,18 @@ export async function aprobarSolicitudStaff(entrada: {
     }),
   ]);
   if (solInfo && becariosNotif.length > 0) {
-    void enviarNotificacionesExpo(
-      becariosNotif
-        .map((b) => b.usuario.expoPushToken)
-        .filter((t): t is string => Boolean(t))
-        .map((to) => ({
-          to,
-          title: 'Nuevo Apoyo Staff asignado',
-          body: `Fuiste asignado a "${solInfo.nombreEvento}" (${solInfo.dependencia.nombre}).`,
-          data: { tipo: 'apoyo_staff', solicitudId: entrada.solicitudId },
-        })),
+    ejecutarPostRespuesta(() =>
+      enviarNotificacionesExpo(
+        becariosNotif
+          .map((b) => b.usuario.expoPushToken)
+          .filter((t): t is string => Boolean(t))
+          .map((to) => ({
+            to,
+            title: 'Nuevo Apoyo Staff asignado',
+            body: `Fuiste asignado a "${solInfo.nombreEvento}" (${solInfo.dependencia.nombre}).`,
+            data: { tipo: 'apoyo_staff', solicitudId: entrada.solicitudId },
+          })),
+      ),
     );
   }
 

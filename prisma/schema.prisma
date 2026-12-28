@@ -82,6 +82,28 @@ enum EstadoEtapa {
   RECHAZADO
 }
 
+enum ProveedorPush {
+  EXPO
+  FCM
+}
+
+enum PlataformaMovil {
+  ANDROID
+  IOS
+}
+
+enum EstadoUploadIntent {
+  PENDIENTE
+  CONFIRMADO
+  EXPIRADO
+  CANCELADO
+}
+
+enum ParticionCuotaR2 {
+  DISCIPLINA
+  PROYECTO
+}
+
 model PeriodoAcademico {
   id                      String                  @id @default(cuid())
   codigo                  String                  @unique // ej. "2026-1", "2026-2", "2027-2"
@@ -114,12 +136,16 @@ model Usuario {
   motivoDesactivacion String?
   desactivadoEn       DateTime?
   expoPushToken       String?
+  tokenVersion        Int               @default(1)
   // true mientras el usuario conserve la clave inicial o una asignada por el admin
-  debeCambiarClave    Boolean      @default(false)
+  debeCambiarClave    Boolean           @default(false)
   becario             Becario?
   dependencia         Dependencia?
   proyectosArchivos   ProyectoArchivo[]
-  creadoEn            DateTime     @default(now())
+  sesionesMoviles     SesionMovil[]
+  dispositivosPush    DispositivoPush[]
+  uploadIntentsR2     UploadIntentR2[]
+  creadoEn            DateTime          @default(now())
 
   @@index([rol, activo])
 }
@@ -606,4 +632,69 @@ model ProyectoTarea {
   @@index([proyectoId])
   @@index([asignadoAId])
   @@index([fechaLimite])
+}
+
+// Módulo de Autenticación Móvil, Push, Rate Limit y Subidas Prefirmadas R2 (Fase 8 / v14)
+model SesionMovil {
+  id                String           @id @default(cuid())
+  usuarioId         String
+  usuario           Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  familiaId         String
+  tokenHash         String           @unique
+  dispositivoNombre String?
+  plataforma        PlataformaMovil?
+  appVersion        String?
+  expiraEn          DateTime
+  rotadoEn          DateTime?
+  revocadoEn        DateTime?
+  reemplazadoPorId  String?
+  ultimoUsoEn       DateTime         @default(now())
+  creadoEn          DateTime         @default(now())
+
+  @@index([usuarioId, revocadoEn])
+  @@index([familiaId])
+  @@index([expiraEn])
+}
+
+model DispositivoPush {
+  id          String           @id @default(cuid())
+  usuarioId   String
+  usuario     Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  token       String           @unique
+  proveedor   ProveedorPush    @default(EXPO)
+  plataforma  PlataformaMovil?
+  deviceId    String?
+  appVersion  String?
+  activo      Boolean          @default(true)
+  ultimoUsoEn DateTime         @default(now())
+  creadoEn    DateTime         @default(now())
+
+  @@index([usuarioId, activo])
+}
+
+model IntentoLogin {
+  clave          String    @id
+  fallos         Int       @default(0)
+  ventanaInicio  DateTime
+  bloqueadoHasta DateTime?
+  actualizadoEn  DateTime  @updatedAt
+
+  @@index([bloqueadoHasta])
+}
+
+model UploadIntentR2 {
+  id                String             @id @default(cuid())
+  usuarioId         String
+  usuario           Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  particion         ParticionCuotaR2
+  storageKeyStaging String             @unique
+  storageKeyFinal   String
+  mimeEsperado      String
+  tamanoEsperado    Int
+  estado            EstadoUploadIntent @default(PENDIENTE)
+  expiraEn          DateTime
+  creadoEn          DateTime           @default(now())
+
+  @@index([usuarioId, estado])
+  @@index([particion, estado, expiraEn])
 }

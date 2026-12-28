@@ -4,6 +4,9 @@ export interface EstadoUsuario {
   activo: boolean;
   debeCambiarClave: boolean;
   dependenciaActiva: boolean;
+  tokenVersion: number;
+  becarioId: string | null;
+  dependenciaId: string | null;
 }
 
 const TTL_MS = 60_000;
@@ -12,7 +15,7 @@ const enVuelo = new Map<string, Promise<EstadoUsuario>>();
 
 export async function obtenerEstadoUsuario(userId: string): Promise<EstadoUsuario> {
   // En entornos serverless multi-instancia (Vercel) se evita la caché local de 60 s
-  // para que las desactivaciones de cuenta se reflejen inmediatamente en cualquier instancia.
+  // para que las desactivaciones y rotaciones de tokenVersion se reflejen de inmediato.
   const usarCacheLocal = process.env.VERCEL !== '1';
   const ahora = Date.now();
   if (usarCacheLocal) {
@@ -32,7 +35,9 @@ export async function obtenerEstadoUsuario(userId: string): Promise<EstadoUsuari
         select: {
           activo: true,
           debeCambiarClave: true,
-          dependencia: { select: { activa: true } },
+          tokenVersion: true,
+          becario: { select: { id: true } },
+          dependencia: { select: { id: true, activa: true } },
         },
       });
       const valor: EstadoUsuario = usuario
@@ -40,8 +45,18 @@ export async function obtenerEstadoUsuario(userId: string): Promise<EstadoUsuari
             activo: usuario.activo,
             debeCambiarClave: usuario.debeCambiarClave,
             dependenciaActiva: Boolean(usuario.activo && usuario.dependencia?.activa),
+            tokenVersion: usuario.tokenVersion ?? 1,
+            becarioId: usuario.becario?.id ?? null,
+            dependenciaId: usuario.dependencia?.id ?? null,
           }
-        : { activo: false, debeCambiarClave: false, dependenciaActiva: false };
+        : {
+            activo: false,
+            debeCambiarClave: false,
+            dependenciaActiva: false,
+            tokenVersion: 0,
+            becarioId: null,
+            dependenciaId: null,
+          };
 
       if (usarCacheLocal) {
         cacheEstado.set(userId, { expira: Date.now() + TTL_MS, valor });
