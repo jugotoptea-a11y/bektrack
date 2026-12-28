@@ -11,6 +11,8 @@ import { hoyBogotaYmd } from '@/lib/fechas';
 const {
     requireModule,
     updateMany,
+    userFindMany,
+    sesionRevokeMany,
     userCreate,
     depCreate,
     asigFindFirst,
@@ -20,6 +22,9 @@ const {
     transaction,
 } = vi.hoisted(() => {
     const userCreate = vi.fn();
+    const userFindMany = vi.fn().mockResolvedValue([{ id: 'u_dep_1' }]);
+    const sesionRevokeMany = vi.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn();
     const depCreate = vi.fn();
     const asigFindFirst = vi.fn();
     const asigUpdateMany = vi.fn();
@@ -27,7 +32,9 @@ const {
     const executeRaw = vi.fn();
     return {
         requireModule: vi.fn(),
-        updateMany: vi.fn(),
+        updateMany,
+        userFindMany,
+        sesionRevokeMany,
         userCreate,
         depCreate,
         asigFindFirst,
@@ -37,7 +44,8 @@ const {
         transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
             fn({
                 $executeRaw: executeRaw,
-                usuario: { create: userCreate },
+                usuario: { create: userCreate, findMany: userFindMany, updateMany },
+                sesionMovil: { updateMany: sesionRevokeMany },
                 dependencia: { create: depCreate },
                 asignacionDependencia: {
                     findFirst: asigFindFirst,

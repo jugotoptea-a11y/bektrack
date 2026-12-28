@@ -1,16 +1,15 @@
+import { esTokenExpoValido } from './contracts-bridge';
+
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
-const EXPO_TOKEN_REGEX = /^(Exponent|Expo)PushToken\[[^\]]+\]$/;
 const LOTE_MAX = 100;
+
+export { esTokenExpoValido };
 
 export interface MensajeExpoPush {
   to: string;
   title: string;
   body: string;
   data?: Record<string, unknown>;
-}
-
-export function esTokenExpoValido(token: string | null | undefined): token is string {
-  return typeof token === 'string' && EXPO_TOKEN_REGEX.test(token.trim());
 }
 
 export function dividirEnLotes<T>(items: T[], tamano = LOTE_MAX): T[][] {
@@ -22,8 +21,9 @@ export function dividirEnLotes<T>(items: T[], tamano = LOTE_MAX): T[][] {
 }
 
 /**
- * Envía notificaciones push gratuitas vía Expo Push Service (sin costo ni dependencias).
+ * Envía notificaciones push vía Expo Push Service.
  * Nunca lanza excepciones para no afectar transacciones de negocio.
+ * Para nuevas integraciones usar `notificarUsuariosPush` en `src/lib/push-transport.ts`.
  */
 export async function enviarNotificacionesExpo(
   mensajes: MensajeExpoPush[],
@@ -31,15 +31,21 @@ export async function enviarNotificacionesExpo(
   const validos = mensajes.filter((m) => esTokenExpoValido(m.to));
   if (validos.length === 0) return { enviados: 0 };
 
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+  const accessToken = process.env.EXPO_ACCESS_TOKEN?.trim();
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
   let enviados = 0;
   for (const lote of dividirEnLotes(validos, LOTE_MAX)) {
     try {
       const resp = await fetch(EXPO_PUSH_URL, {
         method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
+        headers,
         body: JSON.stringify(
           lote.map((m) => ({
             to: m.to.trim(),

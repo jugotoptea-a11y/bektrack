@@ -1,42 +1,132 @@
-// Límite de intentos de inicio de sesión por usuario, en memoria.
-// Suficiente para un solo contenedor en EC2; con varias instancias habría que usar la base de datos.
+import { Prisma, type PrismaClient } from '@prisma/client';
+import { db } from './db';
+
+/**
+ * Límite de intentos de inicio de sesión persistido en PostgreSQL (`IntentoLogin`).
+ * Reemplaza el `Map` en memoria para soportar despliegues serverless multi-instancia (Vercel).
+ * `BLOQUEO_MS` (15 min) actúa como ventana de fallos y duración de bloqueo.
+ */
 export const MAX_FALLOS = 5;
 export const BLOQUEO_MS = 15 * 60_000;
-export const MAX_ENTRADAS = 2000;
 
-const fallos = new Map<string, { cantidad: number; desde: number }>();
+export type ClienteIntentoLogin = Pick<PrismaClient, 'intentoLogin'> &
+  Partial<Pick<PrismaClient, '$transaction'>>;
 
-function purgarVencidos(ahora: number) {
-  for (const [k, v] of fallos) {
-    if (ahora - v.desde > BLOQUEO_MS) fallos.delete(k);
-  }
-  while (fallos.size >= MAX_ENTRADAS) {
-    const primeraClave = fallos.keys().next().value;
-    if (primeraClave === undefined) break;
-    fallos.delete(primeraClave);
-  }
+function normalizarClave(clave: string): string {
+  return clave.trim().toLowerCase().slice(0, 200);
 }
 
-export function bloqueado(clave: string, ahora = Date.now()): boolean {
-  const f = fallos.get(clave);
-  if (!f) return false;
-  if (ahora - f.desde > BLOQUEO_MS) {
-    fallos.delete(clave);
+export async function bloqueado(
+  clave: string,
+  ahora = Date.now(),
+  client: ClienteIntentoLogin = db,
+): Promise<boolean> {
+  const key = normalizarClave(clave);
+  if (!key) return false;
+
+  const registro = await client.intentoLogin.findUnique({
+    where: { clave: key },
+    select: {
+      fallos: true,
+      ventanaInicio: true,
+      bloqueadoHasta: true,
+    },
+  });
+  if (!registro) return false;
+
+  if (registro.bloqueadoHasta) {
+    if (registro.bloqueadoHasta.getTime() > ahora) {
+      return true;
+    }
+    await client.intentoLogin.deleteMany({ where: { clave: key } });
     return false;
   }
-  return f.cantidad >= MAX_FALLOS;
+
+  if (ahora - registro.ventanaInicio.getTime() > BLOQUEO_MS) {
+    await client.intentoLogin.deleteMany({ where: { clave: key } });
+    return false;
+  }
+
+  return registro.fallos >= MAX_FALLOS;
 }
 
-export function registrarFallo(clave: string, ahora = Date.now()) {
-  const f = fallos.get(clave);
-  if (!f || ahora - f.desde > BLOQUEO_MS) {
-    if (!f && fallos.size >= MAX_ENTRADAS) purgarVencidos(ahora);
-    fallos.set(clave, { cantidad: 1, desde: ahora });
-  } else {
-    f.cantidad++;
+async function registrarFalloEnTx(
+  tx: Pick<PrismaClient, 'intentoLogin'>,
+  key: string,
+  ahora: number,
+): Promise<{ fallos: number; bloqueadoHasta: Date | null }> {
+  const ahoraDate = new Date(ahora);
+  const actual = await tx.intentoLogin.findUnique({
+    where: { clave: key },
+    select: { fallos: true, ventanaInicio: true, bloqueadoHasta: true },
+  });
+
+  const ventanaExpirada =
+    !actual ||
+    ahora - actual.ventanaInicio.getTime() > BLOQUEO_MS ||
+    (actual.bloqueadoHasta !== null && actual.bloqueadoHasta.getTime() <= ahora);
+
+  if (ventanaExpirada) {
+    const fallos = 1;
+    const bloqueadoHasta = fallos >= MAX_FALLOS ? new Date(ahora + BLOQUEO_MS) : null;
+    await tx.intentoLogin.upsert({
+      where: { clave: key },
+      create: {
+        clave: key,
+        fallos,
+        ventanaInicio: ahoraDate,
+        bloqueadoHasta,
+      },
+      update: {
+        fallos,
+        ventanaInicio: ahoraDate,
+        bloqueadoHasta,
+      },
+    });
+    return { fallos, bloqueadoHasta };
+  }
+
+  const fallos = actual.fallos + 1;
+  const bloqueadoHasta =
+    fallos >= MAX_FALLOS ? new Date(ahora + BLOQUEO_MS) : null;
+
+  try {
+    await tx.intentoLogin.update({
+      where: { clave: key },
+      data: { fallos, bloqueadoHasta },
+    });
+    return { fallos, bloqueadoHasta };
+  } catch (error) {
+    // Si otra petición borró la fila en paralelo (limpiarFallos/bloqueado), reinicia a 1.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      await tx.intentoLogin.upsert({
+        where: { clave: key },
+        create: { clave: key, fallos: 1, ventanaInicio: ahoraDate, bloqueadoHasta: null },
+        update: { fallos: 1, ventanaInicio: ahoraDate, bloqueadoHasta: null },
+      });
+      return { fallos: 1, bloqueadoHasta: null };
+    }
+    throw error;
   }
 }
 
-export function limpiarFallos(clave: string) {
-  fallos.delete(clave);
+export async function registrarFallo(
+  clave: string,
+  ahora = Date.now(),
+  client: ClienteIntentoLogin = db,
+): Promise<{ fallos: number; bloqueadoHasta: Date | null }> {
+  const key = normalizarClave(clave);
+  if (typeof client.$transaction === 'function') {
+    return client.$transaction((tx) => registrarFalloEnTx(tx, key, ahora));
+  }
+  return registrarFalloEnTx(client, key, ahora);
+}
+
+export async function limpiarFallos(
+  clave: string,
+  client: ClienteIntentoLogin = db,
+): Promise<void> {
+  const key = normalizarClave(clave);
+  if (!key) return;
+  await client.intentoLogin.deleteMany({ where: { clave: key } });
 }

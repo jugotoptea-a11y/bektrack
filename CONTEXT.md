@@ -1,7 +1,7 @@
 # CONTEXT.md — Bitácora Viva (BecaTrack)
 
 **Última actualización:** 2026-12-28  
-**Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, rama `refactor/disciplina` sobre `d5da468` — Fase 7 `F7.1–F7.3` implementada y verificada; pendiente `F7.4` en Neon)  
+**Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, worktrees `bektrack` [`dev`], `ACTOR1` y `ACTOR2` sobre `1429823` — `refactor/disciplina` ya mergeada en `9fd89ff`; pendiente `F7.4` en Neon)  
 **Infraestructura real:** **Vercel + Neon** *(no se usa AWS/EC2; `.github/workflows/deploy.yml` es un workflow legacy y no aplica migraciones en Neon)*.  
 **Estado actual:** Fases 0–6, `F7.1–F7.3`, tabla filtrable de Registro de horas (`ADMIN`) y aislamiento estricto por periodo académico implementados (`CURRENT_SCHEMA_VERSION = 'v13-actas-pdf-r2'`, **27 modelos, 12 enums, 15 migraciones**). Pendiente verificación manual y `npm run db:deploy` en Neon (migración #15 `20261228000200_periodos_backfill_legacy`).
 
@@ -45,18 +45,22 @@
   - **Vistas estilo Excel + exportación `.xlsx` para Directiva OP-A:** `src/modules/disciplina/reglas.ts` (sin `'use server'`), `queries.ts`, `exportar.ts` y `GET /api/disciplina/exportar` con rótulos canónicos (`N° Aparición`, `Promoción`, `Documento`, `Becario`, `Correo`, `Semestre`, `Fecha`, `Estado` en Actas; `Promoción`, `Documento`, `Becario`, `Correo`, `Semestre`, `Fecha`, `Tipo de evento`, `Motivo` en Llamados).
 - **Diferido a v2 / resto de Fase 3:** notificaciones/cron de proyectos (`P2.9`), pesos configurables, carpetas/versionado binario, `ProyectoHistorial` genérico, vista diaria de calendario, PDF en servidor, lector automático de notas académicas, alcance por `periodoId` y retiro de la tabla `AsignacionStaff`.
 - **Arquitectura Monorepo + PWA + Cliente Móvil Expo (Fases 8–12 — aprobada en `/egm-brainstorm` + `/egm-review-loop` 2026-12-28; ver [docs/PRD.md](docs/PRD.md) §2.11, [docs/SDD.md](docs/SDD.md) §10 y [docs/ROADMAP.md](docs/ROADMAP.md) Fases 8–12):**
-  - Consolidar en un solo monorepo **`pnpm@9`** (`apps/web` único backend + web + **PWA instalable** en Vercel + Neon + R2, `apps/mobile` Expo SDK 54, `packages/contracts` puro Zod sin Prisma/Node/Tailwind), descartando un tercer proyecto backend en Vercel y retirando el repo vacío hermano `bektrack-mobile` en **Gate 0**.
+  - Consolidar en un solo monorepo **`pnpm@9`** (`apps/web` único backend + web + **PWA instalable** en Vercel + Neon + R2, `apps/mobile` Expo SDK 54, `packages/contracts` puro Zod sin Prisma/Node/Tailwind), descartando un tercer proyecto backend en Vercel (`bektrack-mobile` ya fue retirado de `crm-op`).
   - **PWA en `apps/web` (Fase 8, `ACTOR 1`):** `manifest.ts`, `public/sw.js` estrictamente `network-only` para `/api/*`, `/dashboard/*` y R2 (solo precarga `/offline` e íconos públicos), sin dependencias npm nuevas.
   - **Gobernanza:** commits, merges y ejecución de pruebas/checkpoints quedan exclusivamente a cargo del **usuario**.
   - Extracción incremental de `src/modules/*/service.ts` con adaptadores delgados web (`actions.ts`) y REST (`/api/v1/*`, retirando `/api/mobile/*`), entrega por olas para los 3 roles (`Expo Demo → EAS Dev Build → APK Preview → Tiendas`) y exclusión Web-Only para ingesta masiva de Horario (150 PDFs / 50 MB / CSV 5 MB) e importador masivo de Dependencias (500 filas).
   - Migración #16 (`v14-mobile-auth-push`): `Usuario.tokenVersion`, `SesionMovil` (Access JWT 15 min + Refresh 30 d rotatorio + bloqueo duro `debeCambiarClave`), `DispositivoPush` (FCM v1/APNs vía `expo-notifications` + `after()` en `post-response.ts`), `IntentoLogin` (rate limit persistente en Neon, `acceso.ts` con `await`) y `UploadIntentR2` (descargas prefirmadas 60 s + subidas 2-step con `CopyObject` fuera de `staging/`). Pusher Sandbox (< 100 conexiones) acotado únicamente a escáner/asistencia en vivo de `ADMIN`; lote QR de 8 tokens escalonados con `notBefore`.
   - Reparto sin solapamientos entre **ACTOR 1** (`apps/web/**`, `docs/SDD.md`) y **ACTOR 2** (`packages/contracts/**` en `Paso X.0`, `apps/mobile/**`, `README.md`, `docs/PRD.md`, `docs/ROADMAP.md`, `docs/MOBILE_RELEASE.md`, `CONTEXT.md`, `CHANGELOG.md`).
 
+- **Estado de implementación Fase 8 — `ACTOR 2` (rama `ACTOR2` sobre `1429823`):**
+  - Completados `Paso 8.0b` (`packages/contracts/src/{enums,errors,common,permissions,auth,push,meta,index}.ts` + `packages/contracts/tests/contracts.test.ts`, incl. `ChangePasswordResponseSchema.session?`), `F8.5` (`apps/mobile/eas.json`, `src/theme/tokens.ts`, `src/lib/{auth-store,query-client,api-client,push-client}.ts`, `app/{_layout,login,cambiar-clave,actualizacion-requerida}.tsx` y `app/(app)/{_layout,cuenta}.tsx`, con sincronización de `403 PASSWORD_CHANGE_REQUIRED`, manejo de rotación/re-login al cambiar clave y suscripción reactiva en `cuenta.tsx`/`cambiar-clave.tsx`) y `F8.6` (`README.md`, `docs/PRD.md`, `docs/ROADMAP.md`, `CONTEXT.md`, `CHANGELOG.md`).
+  - Pendientes fuera del alcance de `ACTOR 2`: **`Gate 0`** (`G0.1` Neon, `G0.2` purga git de `firma-directora.png`, `G0.3` retiro de `.github/workflows/deploy.yml` y `src/modules/horario/horario.css`; `bektrack-mobile` ya no existe en `crm-op`), **`Paso 8.0a`** (corte estructural a `apps/web` + `pnpm@9` — `pnpm` aún no está instalado en este equipo) y **`F8.1–F8.4b`** (`ACTOR 1`).
+
 ---
 
 ## 3. Reglas y restricciones vigentes
 
-- **Aislamiento de trabajo:** todo cambio se hace únicamente en `C:\Users\sebas\Downloads\crm-op\bektrack`.
+- **Aislamiento de trabajo:** cambios paralelos en los worktrees `ACTOR1` y `ACTOR2` sobre `jugotoptea-a11y/bektrack` (con propiedad estricta de archivos según `docs/ROADMAP.md`), más integración final en `bektrack` (`dev`/`main`).
 - **Herramientas:** solo open-source *(excepciones activas: Pusher Sandbox SaaS implementado en `src/lib/pusher.ts`, y FCM v1 / APNs vía Expo Push Service para notificaciones móviles en Fases 8–12)*.
 - **Commits:** mensajes en inglés.
 - **Pruebas:** ejecutar tests únicamente cuando se solicite o como parte de un plan aprobado.
@@ -66,11 +70,11 @@
 ## 4. Próximo paso
 
 1. **Ejecutar `Gate 0` (cierre `F7.4` + higiene previa a Fase 8 — usuario):**
-   - Despliegue en Neon (`F7.4`): `npx prisma migrate status` (con `DIRECT_URL`, verificando `#13/#14/#15`), mergear `refactor/disciplina` → `main` y ejecutar `npm run db:deploy` verificando preservación de `"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`.
+   - Despliegue en Neon (`F7.4`): `npx prisma migrate status` (con `DIRECT_URL`, verificando `#13/#14/#15`; `refactor/disciplina` ya mergeada en `9fd89ff`) y ejecutar `npm run db:deploy` verificando preservación de `"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`.
    - Validar en `/dashboard/disciplina`: caso 6 llamados = 2 actas, carga/visualización/firma de PDF y descarga Excel.
    - Purgar `src/assets/acta/firma-directora.png` del historial remoto con `git filter-repo` + re-agregar `origin` + force-push coordinado + verificar webhook Vercel.
-   - Retirar `.github/workflows/deploy.yml` (EC2 legacy), el archivo huérfano `src/modules/horario/horario.css` y el repositorio vacío `c:\Users\sebas\Downloads\crm-op\bektrack-mobile`.
-2. **Iniciar Fase 8 (`Paso 8.0a` monorepo → `Paso 8.0b` congelación `@becatrack/contracts` → paralelo `ACTOR 1` / `ACTOR 2`):** seguir [docs/ROADMAP.md](docs/ROADMAP.md) Fase 8 y [docs/SDD.md](docs/SDD.md) §10.
+   - Retirar `.github/workflows/deploy.yml` (EC2 legacy) y el archivo huérfano `src/modules/horario/horario.css` *(`bektrack-mobile` ya no existe en `c:\Users\sebas\Downloads\crm-op`)*.
+2. **Finalizar `Paso 8.0a` (corte estructural a monorepo `pnpm@9`) e instalar `pnpm@9` en local**, luego integrar ramas paralelas **`ACTOR 1`** (`F8.1–F8.4b`) y **`ACTOR 2`** (`Paso 8.0b` + `F8.5` + `F8.6`) siguiendo [docs/ROADMAP.md](docs/ROADMAP.md) Fase 8 y [docs/SDD.md](docs/SDD.md) §10.
 3. Gate de verificación manual (a cargo del usuario): `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
    - Recordatorio crítico de migraciones Prisma 6: el índice único parcial `"AsignacionDependencia_becario_activa_key" WHERE "fechaFin" IS NULL` no se expresa en `schema.prisma`; en Paso 8.0a queda bloqueado automáticamente en CI.
 4. Tareas diferidas (sin prioridad activa): ver **Tareas Pospuestas / Backlog** en [docs/ROADMAP.md](docs/ROADMAP.md) (`P1.6`, `P1.7`, `P2.6`, `P2.9`).

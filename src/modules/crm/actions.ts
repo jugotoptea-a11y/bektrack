@@ -4,7 +4,13 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
+import {
+  MAX_PASSWORD_BYTES,
+  MIN_PASSWORD_LENGTH,
+  utf8ByteLength,
+} from '@/lib/contracts-bridge';
 import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
+import { revocarSesionesMovilesUsuario } from '@/lib/mobile-auth';
 import { eliminarObjetoR2 } from '@/lib/r2';
 import { requireModule } from '@/lib/guards';
 import { fechaYmdBogota } from '@/lib/fechas';
@@ -39,9 +45,10 @@ const EditarBecarioSchema = BecarioSchema.extend({
 }).refine(
   (d) =>
     d.nuevaClave === '' ||
-    (d.nuevaClave.length >= 6 && Buffer.byteLength(d.nuevaClave) <= 72),
+    (d.nuevaClave.length >= MIN_PASSWORD_LENGTH &&
+      utf8ByteLength(d.nuevaClave) <= MAX_PASSWORD_BYTES),
   {
-    message: 'Si cambias la contraseña, debe tener entre 6 caracteres y 72 bytes.',
+    message: `Si cambias la contraseña, debe tener entre ${MIN_PASSWORD_LENGTH} caracteres y ${MAX_PASSWORD_BYTES} bytes.`,
   },
 );
 
@@ -137,10 +144,13 @@ export async function editarBecario(
           nombre,
           email,
           ...(passwordHash
-            ? { passwordHash, debeCambiarClave: true }
+            ? { passwordHash, debeCambiarClave: true, tokenVersion: { increment: 1 } }
             : {}),
         },
       });
+      if (passwordHash) {
+        await revocarSesionesMovilesUsuario(tx, actual.usuarioId);
+      }
       await tx.becario.update({
         where: { id: becarioId },
         data: {
@@ -225,8 +235,12 @@ export async function cambiarEstadoBecario(
             activo: false,
             motivoDesactivacion: motivoLimpio,
             desactivadoEn: new Date(),
+            tokenVersion: { increment: 1 },
           },
     });
+    if (!activo) {
+      await revocarSesionesMovilesUsuario(tx, becario.usuarioId);
+    }
     await tx.seguimiento.create({
       data: {
         becarioId: becario.id,

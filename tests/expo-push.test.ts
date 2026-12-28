@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dividirEnLotes, esTokenExpoValido } from '@/lib/expo-push';
+import {
+  enviarPushAUsuariosAhora,
+  type PushTransport,
+} from '@/lib/push-transport';
 
 describe('helper gratuito de Expo Push Service', () => {
   it('valida el formato oficial de tokens Expo Push', () => {
@@ -17,5 +21,36 @@ describe('helper gratuito de Expo Push Service', () => {
     expect(lotes[0]).toHaveLength(100);
     expect(lotes[1]).toHaveLength(100);
     expect(lotes[2]).toHaveLength(50);
+  });
+
+  it('desactiva tokens reportados como DeviceNotRegistered', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const fakeClient = {
+      dispositivoPush: {
+        findMany: vi.fn().mockResolvedValue([
+          { token: 'ExponentPushToken[ok1]' },
+          { token: 'ExponentPushToken[dead2]' },
+        ]),
+        updateMany,
+      },
+    };
+    const fakeTransport: PushTransport = {
+      enviar: vi.fn().mockResolvedValue({
+        enviados: 1,
+        tokensInvalidos: ['ExponentPushToken[dead2]'],
+      }),
+    };
+
+    const res = await enviarPushAUsuariosAhora(
+      ['u1'],
+      { title: 'Aviso', body: 'Prueba' },
+      { transport: fakeTransport, client: fakeClient as never },
+    );
+
+    expect(res).toEqual({ enviados: 1, desactivados: 1 });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { token: { in: ['ExponentPushToken[dead2]'] }, activo: true },
+      data: { activo: false },
+    });
   });
 });

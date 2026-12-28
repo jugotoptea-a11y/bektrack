@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
     actaLlamado: { findFirst: vi.fn() },
     becario: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn() },
     usuario: { create: vi.fn(), update: vi.fn() },
+    sesionMovil: { updateMany: vi.fn() },
     dependencia: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), update: vi.fn() },
     periodoAcademico: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
     evento: { create: vi.fn() },
@@ -21,14 +22,11 @@ const mocks = vi.hoisted(() => {
     asignacionStaff: { findMany: vi.fn() },
     $transaction: vi.fn(),
   };
-  return { db, guard: vi.fn(), mobile: vi.fn(), turnos: vi.fn(), resumen: vi.fn() };
+  return { db, guard: vi.fn() };
 });
 vi.mock('@/lib/db', () => ({ db: mocks.db }));
 vi.mock('@/lib/guards', () => ({ requireModule: mocks.guard }));
 vi.mock('@/lib/estado-usuario', () => ({ invalidarEstadoUsuarios: vi.fn() }));
-vi.mock('@/lib/mobile-auth', () => ({ requireMobileUser: mocks.mobile }));
-vi.mock('@/modules/solicitudes-staff/becario', () => ({ solicitudesAsignadasBecario: mocks.turnos }));
-vi.mock('@/modules/horas/queries', () => ({ resumenHoras: mocks.resumen }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('bcryptjs', () => ({ default: { hash: vi.fn().mockResolvedValue('hash') } }));
 
@@ -39,7 +37,6 @@ import { alternarActiva, guardarDependencia } from '@/modules/dependencias/actio
 import { analizarArchivoDependencias, confirmarImportacionDependencias } from '@/modules/dependencias/importar';
 import { cambiarEstadoBecario } from '@/modules/crm/actions';
 import * as periodos from '@/lib/periodo';
-import { GET } from '@/app/api/mobile/becario/resumen/route';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -213,7 +210,7 @@ describe('Dependencias y CRM', () => {
   });
 });
 
-describe('Periodos y API móvil', () => {
+describe('Periodos', () => {
   it('no crea ni activa periodos implícitamente', async () => {
     mocks.db.periodoAcademico.findFirst.mockResolvedValue(null);
     mocks.db.periodoAcademico.findMany.mockResolvedValue([]);
@@ -223,17 +220,5 @@ describe('Periodos y API móvil', () => {
     expect(await periodos.obtenerPeriodosVisibles('ADMIN')).toEqual([]);
     expect(mocks.db.periodoAcademico.create).not.toHaveBeenCalled();
     expect(mocks.db.periodoAcademico.update).not.toHaveBeenCalled();
-  });
-  it('responde con turnosStaff sin consultar asignaciones legacy', async () => {
-    mocks.mobile.mockResolvedValue({ ok: true, user: { id: 'u1', rol: 'BECARIO', name: 'Ana', email: null } });
-    mocks.db.becario.findUnique.mockResolvedValue({ id: 'b1', documento: '12345' });
-    mocks.db.registroHoras.aggregate.mockResolvedValue({ _sum: { horas: null } });
-    mocks.resumen.mockResolvedValue({ horasRegistro: 10, cantidadStaff: 1, total: 10, requeridas: 100, porcentaje: 10 });
-    mocks.turnos.mockResolvedValue([{ id: 's1' }]);
-    const response = await GET(new Request('https://example.org/api/mobile/becario/resumen'));
-    const body = await response.json();
-    expect(body.turnosStaff).toEqual([{ id: 's1' }]);
-    expect(body).not.toHaveProperty('eventosStaff');
-    expect(mocks.db.asignacionStaff.findMany).not.toHaveBeenCalled();
   });
 });

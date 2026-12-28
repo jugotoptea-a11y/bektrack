@@ -82,7 +82,14 @@ describe('autorización de actas PDF y exportación Excel de Disciplina', () => 
   beforeEach(() => {
     vi.resetAllMocks();
     apiMocks.auth.mockResolvedValue({ user: { id: 'u1', rol: 'ADMIN' } });
-    apiMocks.estado.mockResolvedValue({ activo: true, dependenciaActiva: true });
+    apiMocks.estado.mockResolvedValue({
+      activo: true,
+      dependenciaActiva: true,
+      debeCambiarClave: false,
+      tokenVersion: 1,
+      becarioId: null,
+      dependenciaId: null,
+    });
     apiMocks.obtenerObjetoR2.mockResolvedValue({
       body: new Uint8Array([37, 80, 68, 70]).buffer,
       contentType: 'application/pdf',

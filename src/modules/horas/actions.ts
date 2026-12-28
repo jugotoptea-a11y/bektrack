@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { enviarNotificacionesExpo } from '@/lib/expo-push';
+import { ejecutarPostRespuesta } from '@/lib/post-response';
 import { requireModule } from '@/lib/guards';
 import { finDeHoyBogota, parseFechaBogota } from '@/lib/fechas';
 import { obtenerPeriodoActivo } from '@/lib/periodo';
@@ -133,14 +134,16 @@ export async function registrarHoras(
     },
   });
   if (becario.usuario.expoPushToken) {
-    void enviarNotificacionesExpo([
-      {
-        to: becario.usuario.expoPushToken,
-        title: 'Nuevas horas sociales registradas',
-        body: `${dependencia.nombre} registró ${datos.data.horas} h en tu historial.`,
-        data: { tipo: 'registro_horas' },
-      },
-    ]);
+    ejecutarPostRespuesta(() =>
+      enviarNotificacionesExpo([
+        {
+          to: becario.usuario.expoPushToken!,
+          title: 'Nuevas horas sociales registradas',
+          body: `${dependencia.nombre} registró ${datos.data.horas} h en tu historial.`,
+          data: { tipo: 'registro_horas' },
+        },
+      ]),
+    );
   }
 
   revalidatePath('/dashboard/registro-horas');

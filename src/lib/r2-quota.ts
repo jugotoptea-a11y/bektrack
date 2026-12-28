@@ -1,7 +1,8 @@
 import type { Prisma } from '@prisma/client';
 
 // Partición lógica del bucket R2 Free (9.5 GB totales):
-// 2 GB compartidos para Disciplina (Excusa + ActaCompromiso) y 7.5 GB para ProyectoArchivo.
+// 2 GB compartidos para Disciplina (Excusa + ActaCompromiso + UploadIntentR2)
+// y 7.5 GB para Proyectos (ProyectoArchivo + UploadIntentR2).
 export const MAX_BYTES_EXCUSAS = 2 * 1024 * 1024 * 1024;
 export const MAX_BYTES_DISCIPLINA = MAX_BYTES_EXCUSAS;
 export const MAX_BYTES_PROYECTOS = Math.floor(7.5 * 1024 * 1024 * 1024);
@@ -21,7 +22,10 @@ export class CuotaR2ExcedidaError extends Error {
 }
 
 type ClienteDisciplinaR2 = Pick<Prisma.TransactionClient, 'excusa'> &
-  Partial<Pick<Prisma.TransactionClient, 'actaCompromiso'>>;
+  Partial<Pick<Prisma.TransactionClient, 'actaCompromiso' | 'uploadIntentR2'>>;
+
+type ClienteProyectosR2 = Pick<Prisma.TransactionClient, 'proyectoArchivo'> &
+  Partial<Pick<Prisma.TransactionClient, 'uploadIntentR2'>>;
 
 function esDisciplina(particion: ParticionCuota): boolean {
   return particion === 'EXCUSA' || particion === 'ACTA';
@@ -37,21 +41,59 @@ function lockIdDe(particion: ParticionCuota): number {
 
 /**
  * Suma defensiva de bytes almacenados en la partición de Disciplina (2 GB):
- * soportes de `Excusa` + PDFs de `ActaCompromiso`.
+ * soportes de `Excusa` + PDFs de `ActaCompromiso` + `UploadIntentR2` `PENDIENTE` vigentes.
  */
 export async function obtenerUsoDisciplinaR2(
   client: ClienteDisciplinaR2,
+  ahora = new Date(),
 ): Promise<number> {
-  const [excusasAgg, actasAgg] = await Promise.all([
+  const [excusasAgg, actasAgg, intentsAgg] = await Promise.all([
     client.excusa.aggregate({ _sum: { soporteTamano: true } }),
     client.actaCompromiso?.aggregate({
       _sum: { archivoTamano: true },
       where: { archivoStorageKey: { not: null } },
     }),
+    client.uploadIntentR2?.aggregate({
+      _sum: { tamanoEsperado: true },
+      where: {
+        particion: 'DISCIPLINA',
+        estado: 'PENDIENTE',
+        expiraEn: { gt: ahora },
+      },
+    }),
   ]);
   return (
     (excusasAgg?._sum?.soporteTamano ?? 0) +
-    (actasAgg?._sum?.archivoTamano ?? 0)
+    (actasAgg?._sum?.archivoTamano ?? 0) +
+    (intentsAgg?._sum?.tamanoEsperado ?? 0)
+  );
+}
+
+/**
+ * Suma defensiva de bytes almacenados en la partición de Proyectos (7.5 GB):
+ * `ProyectoArchivo` binarios + `UploadIntentR2` `PENDIENTE` vigentes.
+ */
+export async function obtenerUsoProyectosR2(
+  client: ClienteProyectosR2,
+  ahora = new Date(),
+): Promise<number> {
+  const [archivosAgg, intentsAgg] = await Promise.all([
+    client.proyectoArchivo.aggregate({
+      _sum: { tamano: true },
+      where: { storageKey: { not: null } },
+    }),
+    client.uploadIntentR2?.aggregate({
+      _sum: { tamanoEsperado: true },
+      where: {
+        particion: 'PROYECTO',
+        estado: 'PENDIENTE',
+        expiraEn: { gt: ahora },
+      },
+    }),
+  ]);
+  return (
+    (archivosAgg?._sum?.tamano ?? 0) +
+    (intentsAgg?._sum?.tamanoEsperado ?? 0)
   );
 }
 
@@ -62,11 +104,7 @@ async function usoActual(
   if (esDisciplina(particion)) {
     return obtenerUsoDisciplinaR2(tx);
   }
-  const agg = await tx.proyectoArchivo.aggregate({
-    _sum: { tamano: true },
-    where: { storageKey: { not: null } },
-  });
-  return agg?._sum?.tamano ?? 0;
+  return obtenerUsoProyectosR2(tx);
 }
 
 /**

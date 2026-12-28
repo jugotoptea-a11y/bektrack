@@ -6,12 +6,30 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
-### Fase 5 (`b9ce98e`, rama `dev` — integración inicial mergeada; cierre `F5.7` pendiente)
-- Mergeados `ACTOR1` (`86477cc`) y `ACTOR2` (`001c22e`) en `dev` sobre `main` (`08347b3`):
-  - **Esquema y migración #13 (versionada, pendiente de aplicar en Neon):** `prisma/migrations/20261227000100_actas_plantillas/migration.sql` (`PlantillaActa`, `ActaLlamado`, columnas de emisión/snapshot/revocación incl. `nombreSnapshot` en `ActaCompromiso`, seed idempotente de 2 plantillas base) y `CURRENT_SCHEMA_VERSION = 'v12-actas-plantillas'`.
-  - **Motor PDF y backend:** `pdf-lib` + `@pdf-lib/fontkit`, `src/assets/{acta,fonts}/`, `src/modules/disciplina/{acta-config,plantillas,acta-pdf}.ts`, `src/app/api/disciplina/actas/{preview,[id]/pdf}/route.ts`, locking y bloqueo retroactivo en `disciplina/actions.ts`, bloqueo de `PromedioAcademico` + `obtenerHitosBecario` en `crm/actions.ts`, y `tests/disciplina-actas.test.ts`.
-  - **Frontend / UX:** rediseño de `disciplina/` (3 pestañas y modales), `ModalHitosBecario.tsx` y retiro de promedios en `crm/`, `ModalRegistroHoras.tsx`, layout 40%/60% en `solicitudes-staff/`, `MiQr` a la izquierda en Inicio, limpieza de `conteo-horas/`, y reconstrucción de los 7 componentes de `horario/` con Tailwind v4 (eliminado `src/modules/horario/horario.css`).
-  - **Pendiente para cerrar Fase 5 (`F5.7`):** correcciones de integración, UI de plantillas, CRLF/sanitización, a11y/tokens en Horario y pruebas de endpoints PDF documentadas en `docs/SDD.md` §7.5 y `docs/ROADMAP.md`.
+### Fase 8 — Bloque `ACTOR 2` (`Paso 8.0b` + `F8.5` + `F8.6`, rama `ACTOR2` sobre `1429823` — pendiente `Gate 0`, `Paso 8.0a` y verificación manual)
+- **`Paso 8.0b` (`packages/contracts/`):** creados `src/{enums,errors,common,permissions,auth,push,meta,index}.ts` y `tests/contracts.test.ts` usando exclusivamente `zod` puro y `TextEncoder` (16 enums canónicos de Prisma, catálogo cerrado `ErrorCode`, sobres `{ data, meta? }` / `{ error }`, `LoginRequestSchema` aceptando `'admin'`, validación UTF-8 ≤ 72 bytes para bcrypt, `ChangePasswordResponseSchema.session?` opcional para rotación tras `tokenVersion`, push Expo/FCM, `PusherAuthResponseSchema` con `channel_data?` para presencia y paridad de permisos/rutas).
+- **`F8.5` (`apps/mobile/`):** creados `eas.json`, `src/theme/tokens.ts` (paleta oficial CUC), `src/lib/{auth-store,query-client,api-client,push-client}.ts` (tokens en `expo-secure-store`, refresh single-flight en `401`, limpieza consistente en `401` sin `refreshToken`, sincronización local de `debeCambiarClave: true` en `403 PASSWORD_CHANGE_REQUIRED`, hook `426 APP_UPDATE_REQUIRED`, registro push seguro fuera de Expo Go con `deviceId` omitido por no requerir dependencias extra) y pantallas Expo Router `app/{_layout,login,cambiar-clave,actualizacion-requerida}.tsx` + `app/(app)/{_layout,cuenta}.tsx` (suscripción reactiva a sesión y soporte para tokens rotados o re-login tras cambio de clave).
+- **`F8.6` (documentación + cierre de drift):** actualizados `README.md` (retiradas referencias AWS EC2/RDS/PM2/Nginx, documentada arquitectura real Vercel + Neon + R2, estado exacto de `ci.yml` actual vs. objetivo `Paso 8.0a`, `horario.css` huérfano, rutas `/api/mobile/*` legacy y guía LAN/túnel Expo), `docs/PRD.md`, `docs/ROADMAP.md`, `CONTEXT.md` y `CHANGELOG.md`.
+- **Pendiente de integración:** `Gate 0`, `Paso 8.0a` (migración física a `apps/web` + `pnpm-workspace.yaml`/`pnpm-lock.yaml`, `ci.yml` con `pnpm@9`/`typecheck` y esqueletos `package.json`/`tsconfig.json`/`metro.config.js`), bloque `ACTOR 1` (`F8.1–F8.4b`) y ejecución manual de verificaciones.
+
+### `fc44af8` — Aislamiento estricto por periodo académico y tabla filtrable de Registro de horas
+- Aplicado aislamiento estricto por `periodoId` en `apoyos-staff`, `conteo-horas`, `crm`, `disciplina`, `eventos`, `metricas`, `dashboard`, `proyectos` (`/carga` y exportar), `registro-horas`, `/api/mobile/becario/resumen`, `lib/periodo.ts` y queries de asistencia/horas/proyectos/staff.
+- Añadida `TablaRegistroHoras.tsx` filtrable para `ADMIN` y migración #15 `prisma/migrations/20261228000200_periodos_backfill_legacy/migration.sql` *(pendiente verificar/aplicar en Neon en `Gate 0`)*.
+
+### `6a84089` / `9fd89ff` — Fase 7 (`F7.1–F7.3`, `refactor/disciplina` mergeada en `main`; pendiente `F7.4` en Neon)
+- Corregida la invariante `3 llamados = 1 acta` (`WHERE_ACTA_EMITIDA_ACTIVA` + `cupoLegacy`) en `src/modules/disciplina/reglas.ts` y `actions.ts`.
+- Retirados por completo `PlantillaActa`, `pdf-lib`, `@pdf-lib/fontkit`, `plantillas.ts`, `acta-pdf.ts`, `acta-config.ts`, `/api/disciplina/actas/preview`, `src/assets/*`, `ACTA_FIRMA_R2_KEY` y `outputFileTracingIncludes`.
+- Migración #14 `prisma/migrations/20261228000100_actas_pdf_r2/migration.sql` (`CURRENT_SCHEMA_VERSION = 'v13-actas-pdf-r2'`), actas PDF privadas en R2 (cuota compartida de 2 GB con `Excusa`), `visibleBecario`, firma digital `firmarActaBecario`, vistas Excel + `GET /api/disciplina/exportar` (`queries.ts`, `exportar.ts`) y suites actualizadas.
+
+### `d5da468` — Fase 6 (multi-orden y modales para CRM y Proyectos)
+- Creado `src/lib/tabla-orden.ts` + `tests/tabla-orden.test.ts` y habilitado multi-orden con badges y chips removibles en CRM, Conteo de horas (`TablaConteoHoras.tsx`) y Dependencias (`TablaDependencias.tsx`).
+- Reemplazado `ModalHitosBecario.tsx` por `FichaBecarioDetalle.tsx` + `ModalFichaBecario.tsx` en **Ver ficha** (manteniendo **Gestionar** intacto); corregido scrollbar vertical en `PestañasProyecto`.
+- Añadido modal central interceptado en Proyectos (`ProyectoDetalleView.tsx`, `ModalRutaProyecto.tsx`, `@modal/(.)[id]/page.tsx` excluyendo `/carga`).
+
+### Fase 5 (`b9ce98e`, `f4de11c`, `f227950` — mergeada en `main`; `PlantillaActa`/`pdf-lib` retirados posteriormente en Fase 7)
+- Mergeados `ACTOR1` (`86477cc`) y `ACTOR2` (`001c22e`) en `dev` sobre `main` (`08347b3`), más cierre `F5.7` (`f4de11c`) mergeado en `main` (`f227950`):
+  - **Esquema y migración #13:** `prisma/migrations/20261227000100_actas_plantillas/migration.sql` (`PlantillaActa`, `ActaLlamado`, columnas de emisión/snapshot/revocación en `ActaCompromiso`, posteriormente reemplazada por migración #14 en Fase 7).
+  - **Frontend / UX:** rediseño de `disciplina/` (3 pestañas y modales), retiro de promedios en `crm/`, `ModalRegistroHoras.tsx`, layout 40%/60% en `solicitudes-staff/`, `MiQr` a la izquierda en Inicio, limpieza de `conteo-horas/`, y migración de los 7 componentes de `horario/` a Tailwind v4 *(nota: `src/modules/horario/horario.css` quedó como archivo huérfano en disco y se retira en `Gate 0` `G0.3`)*.
 
 ### `b615e44` — Fase 4 mergeada en `main` (Ajustes UX, operativos y `AsignacionDependencia` temporal)
 - Implementadas y mergeadas en `main` **Etapas 1–4 + pulidos menores** (**14/14 suites, 113/113 pruebas en verde**):

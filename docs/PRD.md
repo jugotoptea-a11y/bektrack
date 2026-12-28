@@ -132,8 +132,11 @@ Requerimientos funcionales y decisiones cerradas para la planificación, seguimi
 ### 2.8. Alcance Futuro *(Resto de Fase 3)*
 - **Lector automático de notas académicas:** carga de documento de notas por parte del estudiante y lectura automática de los cortes/promedios por el sistema.
 
-### 2.9. Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(Fase 5 — Mergeado en `dev`, cierre `F5.7` pendiente)*
-Requerimientos funcionales consolidados a partir de las observaciones por rol (detalle técnico y plan de cierre en [SDD.md](SDD.md) §7; tareas en [ROADMAP.md](ROADMAP.md)):
+### 2.9. Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina *(Fase 5 — Mergeada en `main` en `f227950`; plantillas/PDF reemplazados en §2.10)*
+> [!NOTE]
+> El subsistema de `PlantillaActa`, generación server-side con `pdf-lib` y assets en `src/assets/` descrito históricamente en esta sección fue **retirado en Fase 7 (§2.10)** y reemplazado por carga de PDF en Cloudflare R2, visibilidad controlada, firma del becario y exportación Excel.
+
+Requerimientos funcionales consolidados a partir de las observaciones por rol (detalle técnico en [SDD.md](SDD.md) §7; tareas en [ROADMAP.md](ROADMAP.md)):
 - **General:** retirar el subtítulo de bienvenida en Inicio (`/dashboard`, ya cubierto por la insignia de rol y el saludo `Hola, {nombre}`); verificar y alinear pesos/tracking tipográficos de **Proyecto** (`src/app/(dashboard)/dashboard/proyectos/{page,[id]/page}.tsx`) con `--font-red-hat`.
 - **Dependencias:**
   - *Solicitudes Staff (`/dashboard/solicitudes-staff`):* layout **40% izquierda** (formulario de creación en columna única) y **60% derecha** (bandeja de solicitudes enviadas, filtros y estados, con valoraciones pendientes apiladas arriba).
@@ -154,7 +157,7 @@ Requerimientos funcionales consolidados a partir de las observaciones por rol (d
   - **Bloqueo ante anulación retroactiva:** un llamado vinculado a un acta emitida no revocada no puede anularse (ni por `levantarLlamado` ni por aprobar una excusa) hasta que Directiva revoque explícitamente el acta primero con motivo obligatorio. Las actas revocadas son terminales (no se resucitan).
   - **Activos de referencia:** `C:\Users\sebas\OneDrive\Documents\OP-A\2026\ACTAS Y LLAMADOS\ACTAS\3`. *(Nota: en **Fase 7 — §2.10** se aprueba retirar el subsistema de Plantillas de Acta / generación `pdf-lib` y reemplazarlo por carga manual de PDF en Cloudflare R2, visibilidad controlada, firma del becario y vistas tabulares exportables en Excel.)*
 
-### 2.10. Corrección 3 Llamados = 1 Acta, Retiro de Plantillas, Actas PDF en R2 y Vistas Excel *(Fase 7 — Aprobada, pendiente de implementación)*
+### 2.10. Corrección 3 Llamados = 1 Acta, Retiro de Plantillas, Actas PDF en R2 y Vistas Excel *(Fase 7 — `F7.1–F7.3` implementadas; pendiente `F7.4` en Neon)*
 Requerimientos funcionales cerrados tras 2 iteraciones de revisión técnica (detalle técnico en [SDD.md](SDD.md) §9; plan incremental en [ROADMAP.md](ROADMAP.md) Fase 7):
 - **Invariante estricta `3 llamados vigentes = 1 acta`:** corregir el reconciliador para contabilizar tanto actas emitidas con `ActaLlamado` como actas `FIRMADA` previas sin vínculos (`cupoLegacy`) y actas `v12`, evitando generar actas de más (ej. 6 llamados = exactamente 2 actas activas, nunca 3) y saneando borradores excedentes existentes.
 - **Retiro total de Plantilla de Acta:** eliminar `PlantillaActa`, la generación server-side con `pdf-lib`/`@pdf-lib/fontkit`, el endpoint `/api/disciplina/actas/preview`, los assets en `src/assets/` y `ACTA_FIRMA_R2_KEY`.
@@ -180,9 +183,9 @@ Requerimientos de producto para la app móvil nativa en Expo (`apps/mobile`, evo
   - Importador masivo de dependencias CSV/Excel en dos fases (`500` filas) en `dependencias/importar.ts`.
   - Las matrices masivas estilo Excel de 10 columnas permanecen en web; en móvil se adaptan a listas filtrables, fichas y descarga/compartir `.xlsx`.
 - **Reglas operativas y de sesión móvil:**
-  - **PWA instalable complementaria (`apps/web`, Fase 8):** la web se publica también como PWA instalable (pantalla de inicio en Android/iOS/escritorio, sin caché de datos privados) cubriendo el 100% de los flujos web, incluidos los Web-Only.
+  - **PWA instalable complementaria (`apps/web`, Fase 8 — `ACTOR 1` `F8.4b`, pendiente):** la web se publica también como PWA instalable (pantalla de inicio en Android/iOS/escritorio, sin caché de datos privados) cubriendo el 100% de los flujos web, incluidos los Web-Only.
   - **Solo en línea (sin motor offline):** requiere buena conexión; tolera cortes breves con estados claros de red, reintento idempotente en escaneo QR y lote QR pre-firmado (8 tokens escalonados de 60 s).
-  - **Política `debeCambiarClave`:** en móvil aplica **bloqueo duro** (`403 PASSWORD_CHANGE_REQUIRED`) hasta que el usuario cambie su clave inicial (cédula / `dependencia2026`), permitiendo únicamente cerrar sesión o actualizar la contraseña.
+  - **Política `debeCambiarClave`:** en móvil aplica **bloqueo duro** (`403 PASSWORD_CHANGE_REQUIRED`) hasta que el usuario cambie su clave inicial (cédula / `dependencia2026`), permitiendo únicamente cerrar sesión o actualizar la contraseña *(si el backend no devuelve tokens rotados tras incrementar `tokenVersion`, el cliente cierra sesión local y solicita nuevo login)*.
   - **Notificaciones Push (FCM v1 / APNs) y tiempo real acotado:** soporte multi-dispositivo (sin sobrescribir sesiones ni filtrar notificaciones al cambiar de cuenta en teléfonos compartidos); las conexiones en tiempo real de Pusher Sandbox (tope 100 conexiones) se reservan exclusivamente a la pantalla activa de escáner/asistencia en vivo de `ADMIN`.
   - **Compatibilidad entre versiones de tienda:** control de versión mínima (`426` con pantalla de actualización obligatoria y acceso libre a la política de versiones/enlaces de tienda).
 
