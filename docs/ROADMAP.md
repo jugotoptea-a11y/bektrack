@@ -162,7 +162,63 @@ Detalle técnico exacto, allowlist de archivos y tabla hex→token en [SDD.md](S
 - [ ] **F5.7.4 — Pulidos UI (`ModalRegistroHoras.tsx`, `FormRegistro.tsx`, `dashboard/page.tsx`, `MiQr.tsx`, `proyectos/page.tsx`, `proyectos/[id]/page.tsx`):** prop `enModal` en `FormRegistro` (sin doble tarjeta/título; pasar en `ModalRegistroHoras.tsx:85`) y `step="0.1"`; `MiQr compacto` (`260px`, pasar en `dashboard/page.tsx:159`) para `1366×768`; mantener eliminado subtítulo de bienvenida; alinear pesos `font-bold` en `proyectos/page.tsx` (L110, L117, L150) y `<dt>` de `proyectos/[id]/page.tsx` (L97–118).
 - [ ] **F5.7.5 — Cierre de Horario (`SearchFilters.tsx`, `AvailableStudentsTable.tsx`, `WeeklyTimetable.tsx`, `CsvUploadPanel.tsx`, `PdfUploadPanel.tsx`):** aislar radios `peer-focus-visible`; `<button type="button">` en dropdowns (incl. L157), `"-- Todos --"`/`"Todas"` y `<th aria-sort>`; 3 `style={{ ... }}` estáticos a Tailwind v4 (`w-[calc((100%_-_75px)/6)]` / `w-[calc((100%_-_80px)/6)]`); `URL.revokeObjectURL` en `CsvUploadPanel.tsx`; reemplazo completo según tabla hex→token de `SDD.md §7.5 #13`.
 - [ ] **F5.7.6 — Cobertura real de pruebas (`tests/disciplina-actas.test.ts`, `tests/permissions.test.ts`, `tests/cierre-tecnico.test.ts`):** mocks completos (`generarActaPdf`, `ActaPdfValidacionError`, `becario.findFirst`, `llamadoAtencion.create`, `@/lib/periodo`, `@/lib/db`, `@/auth`, `@/lib/estado-usuario`), 3 llamadas `findUnique` en `emitirActaCompromiso`, CRUD plantillas (`P2002`, `P2025`, `descripcion: null`), CRLF/sanitización, `cuerpoFinal: ""` / `undefined`, `recrearBorrador`, `emitirLlamadoManual` inactivo, handlers `preview` (`403`/`413`/`400`/`500`/`200` + `AUTH_TRUST_HOST`) y `pdf` (`404`/`403` ownership + `visibleBecario`/`409`/`500`/`200`), y casos 12h AM/PM `'06:00 PM'`/`'10:00 AM'` con `ahoraMs` explícito en `cierre-tecnico.test.ts`.
-- [ ] **F5.7.7 — Verificación manual, limpieza de historial de firma y migración #13 (usuario):** `npx prisma db push` ya fue retirado de `.github/workflows/deploy.yml`, `firma-directora.png` agregada a `.gitignore` y `ACTA_FIRMA_R2_KEY` a `.env.example`; falta sacar `firma-directora.png` del índice/historial público (`origin/ACTOR1`, `origin/dev`), subirla al bucket privado **Cloudflare R2** (`config/firma-directora.png`), configurar `AUTH_TRUST_HOST=true` + `AUTH_URL` + `ACTA_FIRMA_R2_KEY` en **Vercel**, ejecutar `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` (comprobar `.nft.json`) y aplicar `20261227000100_actas_plantillas` en Neon conservando `"AsignacionDependencia_becario_activa_key"`.
+- [ ] **F5.7.7 — Verificación manual, limpieza de historial de firma y migración #13 (usuario):** `npx prisma db push` ya fue retirado de `.github/workflows/deploy.yml` *(workflow legacy EC2; **no se usa AWS**, producción real es **Vercel + Neon**)*, `firma-directora.png` agregada a `.gitignore` y `ACTA_FIRMA_R2_KEY` a `.env.example`; falta sacar `firma-directora.png` del índice/historial público (`origin/ACTOR1`, `origin/dev`), subirla al bucket privado **Cloudflare R2** (`config/firma-directora.png`), configurar `AUTH_TRUST_HOST=true` + `AUTH_URL` + `ACTA_FIRMA_R2_KEY` en **Vercel**, ejecutar `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` (comprobar `.nft.json`) y aplicar `20261227000100_actas_plantillas` en Neon conservando `"AsignacionDependencia_becario_activa_key"`.
+
+---
+
+## Fase 6 — Correcciones Post-Despliegue Vercel/Neon (CRM, Multi-orden, Proyectos y Disciplina)
+
+Diseño técnico completo en [SDD.md](SDD.md) §8. **Infraestructura real:** Vercel + Neon (**sin AWS/EC2**).  
+**Orden de ejecución incremental (cada fase deja el repo estable, compilable y verificable):**
+
+> **Cómo empezar a programar:** inicia estrictamente por **`F6.1`** (desbloquea producción de inmediato), sigue con **`F6.2`** (fix CSS de 5 minutos), luego **`F6.3`**, **`F6.4`** y finalmente **`F6.5`**. Ejecuta el checkpoint manual al terminar cada fase (`npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` cuando aplique).
+
+### F6.1 — Producción Vercel + Neon: `Digest: 962156571` e Hitos CRM *(Incidencias 1 y 5 — Operación manual)*
+- [ ] Revisar **Vercel → Logs** del deploy que sirve `bektrak.vercel.app` *(sic)* y confirmar si el error en `/dashboard/disciplina` es `P2021`/`P2022` (migración #13 faltante).
+- [ ] Ejecutar `npx prisma migrate status` usando conexión **directa** (`DIRECT_URL`, sin pooler PgBouncer).
+- [ ] Ejecutar `npm run db:deploy` (`npx prisma migrate deploy`) sobre Neon para aplicar `20261227000100_actas_plantillas` (crea `PlantillaActa`, `ActaLlamado`, columnas de `ActaCompromiso`, FKs/índices y 2 plantillas base).
+- [ ] Confirmar que el índice parcial `"AsignacionDependencia_becario_activa_key"` **sigue existiendo** tras la migración.
+- [ ] Confirmar `AUTH_TRUST_HOST=true`, `AUTH_URL` y `ACTA_FIRMA_R2_KEY` en Vercel *(recordar: `ACTA_FIRMA_R2_KEY` solo se exige al descargar PDFs emitidos, no al cargar `/dashboard/disciplina`)*.
+- [ ] *Checkpoint F6.1:* abrir `/dashboard/disciplina` como `ADMIN` y `BECARIO` sin error 500; comprobar que `obtenerHitosBecario` deja de fallar en CRM.
+
+### F6.2 — Proyectos: Eliminar Scrollbar Vertical en Pestañas *(Incidencia 4)*
+- [ ] Editar `src/components/proyectos/ControlesProyecto.tsx` (`PestañasProyecto`):
+  - En `<div role="tablist">`: cambiar `border-b border-neutral-200` por `shadow-[inset_0_-1px_0_0_var(--color-neutral-200)]` y añadir `overflow-y-hidden`.
+  - En `<button role="tab">`: quitar `-mb-px` y añadir `focus-visible:-outline-offset-2`.
+- [ ] *Checkpoint F6.2:* revisar en desktop (incluido escalado DPI Windows) y móvil que no haya barra vertical y que el foco por teclado no se recorte.
+
+### F6.3 — Multi-orden y Filtros Reutilizables en Matrices *(Incidencia 2)*
+- [ ] Crear `src/lib/tabla-orden.ts` (`DireccionOrden`, `CriterioOrden`, `actualizarOrdenMultiple`, `quitarOrdenMultiple`, `obtenerEstadoOrden`, `ordenarPorCriterios`, `compararTextoONulo` con `'—'`/`null` siempre al final, y `contarOpciones` centralizado).
+- [ ] Crear `tests/tabla-orden.test.ts` (cubrir caso `Promoción ↓` + `Becario ↓`, preservación de prioridad, nulos al final, no-mutación, lista vacía y `contarOpciones`).
+- [ ] Modificar `src/app/(dashboard)/dashboard/crm/FiltroColumnaExcel.tsx`: añadir props opcionales `prioridadOrden?: number | null` y `onQuitarOrden?: () => void`, badge numérico con `aria-label` y botón `"Quitar orden de esta columna"`.
+- [ ] Modificar `src/app/(dashboard)/dashboard/crm/TablaCrmBecarios.tsx`: migrar a `criteriosOrden = []` (desempate implícito `nombre asc`), chips removibles de orden, `Limpiar todo` → `[]`, reusar `contarOpciones`, **sin tocar el botón `Gestionar`**.
+- [ ] Modificar `src/modules/horas/queries.ts` (`resumenHorasListado`: añadir `promocion: true` + fallback `Student.promo`), crear `src/app/(dashboard)/dashboard/conteo-horas/TablaConteoHoras.tsx` y actualizar `src/app/(dashboard)/dashboard/conteo-horas/page.tsx` (vista `ADMIN`; vista `BECARIO` intacta).
+- [ ] Modificar `src/app/(dashboard)/dashboard/dependencias/TablaDependencias.tsx`: migrar a `criteriosOrden = []`, chips removibles de orden y `contarOpciones` compartido.
+- [ ] *Checkpoint F6.3:* `npx tsc --noEmit`, `npm run lint`, `npm test` (incl. `tabla-orden.test.ts`); comprobar visualmente que `PanelDisciplinaAdmin` (`Estado`) no muestre badge ni botón vacío, y probar `Promoción ↓` → prioridad `1`, luego `Becario ↓` → prioridad `2` en CRM y Conteo de horas.
+
+### F6.4 — CRM: **Ver ficha** Abre la Ficha Completa en Ventana Central *(Incidencia 1)*
+> **Mantener intacto `Gestionar` (`GestionBecario compacto`).** Solo se reemplaza el comportamiento de **`Ver ficha`**.
+- [ ] Modificar `src/modules/crm/actions.ts`: extraer helper interno `consultarHitosBecario`, añadir `obtenerFichaBecario` (retorno discriminado `{ ok: true; data: FichaBecarioData } | { ok: false; error }`, `take` acotados, fechas serializadas en `America/Bogota`, hitos en `try/catch` independiente), ajustar `editarBecario` (o estado con `seq`) para disparar `onSuccess` en guardados repetidos y añadir `revalidatePath('/dashboard/crm')` en `agregarSeguimiento`.
+- [ ] Crear `src/app/(dashboard)/dashboard/crm/FichaBecarioDetalle.tsx` (`'use client'`, compartido entre modal y página, con sección `Hitos` y botón `Reintentar`).
+- [ ] Modificar `src/app/(dashboard)/dashboard/crm/[id]/page.tsx`: delegar en `FichaBecarioDetalle` y usar `notFound()` si no existe.
+- [ ] Modificar `src/app/(dashboard)/dashboard/crm/GestionBecario.tsx` (`onSuccess?`, `onEliminado?` sin alterar modo `compacto`), `src/app/(dashboard)/dashboard/crm/[id]/FormSeguimiento.tsx` (`onSuccess?`), `src/app/(dashboard)/dashboard/crm/CeldaAjustableCrm.tsx` (`onActualizado?` + manejo de `scroll`/`Escape` dentro de `<dialog>`), y `src/components/ui/SelectorSimple.tsx` (`Escape` compatible con `<dialog>`, no recortar `absolute`).
+- [ ] Crear `src/app/(dashboard)/dashboard/crm/ModalFichaBecario.tsx` (un único `<dialog>` montado en `TablaCrmBecarios`, `flex flex-col max-h-[90vh]`, `requestId` contra carreras, `key={data.id}`, botón `"Abrir ficha completa"`), conectar al botón **`Ver ficha`** y retirar `ModalHitosBecario.tsx`.
+- [ ] *Checkpoint F6.4:* `npx tsc --noEmit`, `npm run lint`, `npm run build`; comprobar que **Gestionar** sigue igual, que **Ver ficha** abre la ficha completa con hitos, que editar/seguimiento/meta/estado actualizan modal y tabla sin perder filtros/orden, y que `Escape` cierra primero el desplegable y luego el modal.
+
+### F6.5 — Proyectos: Tarjeta Cliqueable Completa + Modal Central *(Incidencia 3)*
+- [ ] Crear `src/components/proyectos/ProyectoDetalleView.tsx` (extraído de `proyectos/[id]/page.tsx`; `modoModal` oculta `Volver a proyectos` e `ImprimirProyecto`, sin pasar `email`/`documento` a Client Components).
+- [ ] Crear `src/components/proyectos/ModalRutaProyecto.tsx` (`'use client'`, `<dialog>` con `showModal()`, `<a href>` duro para `"Abrir página completa"`, cierre con `router.back()` + fallback `/dashboard/proyectos`).
+- [ ] Crear rutas paralelas/interceptación:
+  - `src/app/(dashboard)/dashboard/proyectos/layout.tsx`
+  - `src/app/(dashboard)/dashboard/proyectos/@modal/default.tsx`
+  - `src/app/(dashboard)/dashboard/proyectos/@modal/page.tsx`
+  - `src/app/(dashboard)/dashboard/proyectos/@modal/carga/page.tsx` (**evita colisión con `/carga`**)
+  - `src/app/(dashboard)/dashboard/proyectos/@modal/[...catchAll]/page.tsx`
+  - `src/app/(dashboard)/dashboard/proyectos/@modal/not-found.tsx`
+  - `src/app/(dashboard)/dashboard/proyectos/@modal/(.)[id]/page.tsx` (`export const dynamic = 'force-dynamic';`, `if (id === 'carga') return null`)
+- [ ] Modificar `src/app/(dashboard)/dashboard/proyectos/[id]/page.tsx` (delegar en `ProyectoDetalleView`).
+- [ ] Modificar `src/app/(dashboard)/dashboard/proyectos/page.tsx` (envolver tarjeta en `<Link prefetch={false} aria-label={...}>` sin elementos interactivos anidados).
+- [ ] *Checkpoint F6.5:* `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`; probar como `ADMIN` y `BECARIO` clic en cualquier parte de la tarjeta, navegación a `/dashboard/proyectos/carga`, `Abrir página completa` (sale del modal e imprime completo) y recarga directa de `/dashboard/proyectos/[id]`.
 
 ---
 

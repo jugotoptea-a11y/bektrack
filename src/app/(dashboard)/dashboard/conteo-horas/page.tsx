@@ -1,8 +1,8 @@
-import Link from 'next/link';
 import { CheckCircle2, Clock } from 'lucide-react';
 import { requireModule } from '@/lib/guards';
 import { resumenHorasListado } from '@/modules/horas/queries';
 import { BarraProgreso } from '@/components/ui/BarraProgreso';
+import { TablaConteoHoras, type FilaConteoHoras } from './TablaConteoHoras';
 
 export default async function ConteoHorasPage() {
   const usuario = await requireModule('conteoHoras');
@@ -85,7 +85,20 @@ export default async function ConteoHorasPage() {
     );
   }
 
-  // Vista Directiva OP-A: tabla institucional consolidada
+  // Vista Directiva OP-A: tabla institucional consolidada con multi-orden y autofiltros
+  const filas: FilaConteoHoras[] = resumenes.map((r) => ({
+    id: r.becario.id,
+    documento: r.becario.documento,
+    nombre: r.becario.usuario.nombre,
+    activo: r.becario.usuario.activo,
+    promocion: r.becario.promocion,
+    programa: r.becario.programa,
+    horasRegistro: r.horasRegistro,
+    requeridas: r.requeridas,
+    porcentaje: r.porcentaje,
+    ratioReal: r.requeridas > 0 ? r.horasRegistro / r.requeridas : 0,
+  }));
+
   return (
     <section className="space-y-4">
       <div>
@@ -98,54 +111,12 @@ export default async function ConteoHorasPage() {
         </p>
       </div>
 
-      {resumenes.length === 0 ? (
+      {filas.length === 0 ? (
         <div className="rounded-xl bg-white p-6 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959]">
           No hay becarios registrados aún.
         </div>
       ) : (
-        <div className="rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-[#F7F7F7] border-b border-[#CCCCCC]/70 text-xs font-bold uppercase text-[#595959]">
-              <tr>
-                <th className="p-3.5">Becario</th>
-                <th className="p-3.5">Programa</th>
-                <th className="p-3.5 min-w-[220px]">Avance Servicio Social</th>
-              </tr>
-            </thead>
-            <tbody>
-              {resumenes.map((r) => (
-                <tr
-                  key={r.becario.id}
-                  className="border-t border-[#CCCCCC]/50 hover:bg-[#F7F7F7]/50"
-                >
-                  <td className="p-3.5">
-                    <Link
-                      href={`/dashboard/crm/${r.becario.id}`}
-                      className="font-bold text-[#262626] hover:text-[#A3161A]"
-                    >
-                      {r.becario.usuario.nombre}
-                    </Link>
-                    <p className="text-xs font-mono text-[#595959]">
-                      Doc: {r.becario.documento}
-                    </p>
-                  </td>
-                  <td className="p-3.5 text-xs text-[#595959]">
-                    {r.becario.programa || 'Sin programa registrado'}
-                  </td>
-                  <td className="p-3.5 space-y-1">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-[#078930]">{r.horasRegistro} h</span>
-                      <span className="text-[#595959]">
-                        Meta: {r.requeridas} h ({r.porcentaje}%)
-                      </span>
-                    </div>
-                    <BarraProgreso porcentaje={r.porcentaje} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TablaConteoHoras filas={filas} />
       )}
     </section>
   );

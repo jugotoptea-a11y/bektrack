@@ -9,8 +9,19 @@ import {
 import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 import { SelectorSimple } from '@/components/ui/SelectorSimple';
 
-export function FormSeguimiento({ becarioId }: { becarioId: string }) {
+export function FormSeguimiento({
+  becarioId,
+  onSuccess,
+}: {
+  becarioId: string;
+  onSuccess?: () => void;
+}) {
   const formRef = useRef<HTMLFormElement>(null);
+  const onSuccessRef = useRef(onSuccess);
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+  }, [onSuccess]);
+
   const boundAction = agregarSeguimiento.bind(null, becarioId);
   const [estado, accion, cargando] = useActionState<
     EstadoSeguimiento | undefined,
@@ -20,6 +31,7 @@ export function FormSeguimiento({ becarioId }: { becarioId: string }) {
   useEffect(() => {
     if (estado?.ok) {
       formRef.current?.reset();
+      onSuccessRef.current?.();
     }
   }, [estado]);
 

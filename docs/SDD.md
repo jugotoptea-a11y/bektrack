@@ -407,7 +407,113 @@ Plan consolidado tras el drift report del 2026-12-27 (ya adoptado y eliminado) y
 16. **`tests/cierre-tecnico.test.ts`:** cambiar `horaFin: '10:00'` a un valor real 12 h `'06:00 PM'` en `cerrarJornadaStaff` y añadir test de `calcularValoracionPendiente` con `'10:00 AM'` fijando `ahoraMs` explícitamente: `sameDay 10:05 AM -05:00` → `true` y `sameDay 09:55 AM -05:00` → `false`. *(Nota aceptada en `tests/crm-crud.test.ts`: las cascadas SQL reales `ActaLlamado` → `onDelete: Cascade` se garantizan en `migration.sql`, no en los mocks de Vitest.)*
 
 #### E. Gate manual y decisiones críticas de despliegue (usuario)
-17. **CI/CD ya corregido (`.github/workflows/deploy.yml`):** se retiró `npx prisma db push` (solo corre `npx prisma migrate deploy`, protegiendo `"AsignacionDependencia_becario_activa_key"` y el `CHECK` en BD). En **Vercel → Settings → Environment Variables**, confirmar `AUTH_TRUST_HOST=true`, `AUTH_URL=https://bktrack.tech` (o dominio de producción) y `ACTA_FIRMA_R2_KEY=config/firma-directora.png`.
+17. **CI/CD legacy (`.github/workflows/deploy.yml`):** se retiró `npx prisma db push` (solo corre `npx prisma migrate deploy`, protegiendo `"AsignacionDependencia_becario_activa_key"` y el `CHECK` en BD). **Nota importante:** no se usa AWS/EC2; la producción real corre en **Vercel + Neon**, por lo que ese workflow no aplica migraciones automáticamente a Neon (ejecutar manualmente con `DIRECT_URL` — ver §8.1). En **Vercel → Settings → Environment Variables**, confirmar `AUTH_TRUST_HOST=true`, `AUTH_URL` (dominio real de producción) y `ACTA_FIRMA_R2_KEY=config/firma-directora.png` (solo requerida para generar/descargar PDF emitido, no para cargar `/dashboard/disciplina`).
 18. **¡URGENTE — Firma expuesta en repo público!** `src/assets/acta/firma-directora.png` ya está en `.gitignore` y `ACTA_FIRMA_R2_KEY` en `.env.example`, pero el archivo sigue rastreado en el índice y en el historial de `origin/ACTOR1` y `origin/dev`. El usuario debe sacarlo del índice (`git rm --cached src/assets/acta/firma-directora.png`), purgarlo del historial público (`git filter-repo --path src/assets/acta/firma-directora.png --invert-paths` + force-push coordinado) y subir `firma-directora.png` al bucket privado de **Cloudflare R2** (`config/firma-directora.png`).
 19. Ejecutar `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` (si `src/assets/` no aparece en el `.nft.json` de `/api/disciplina/actas/[id]/pdf`, cambiar la clave en `next.config.ts` a `'/api/disciplina/actas/[id]/pdf'` o `'/*'`).
 20. Aplicar migración #13 `20261227000100_actas_plantillas` en Neon (`npm run db:deploy`) verificando que se conserve `"AsignacionDependencia_becario_activa_key"`.
+
+---
+
+## 8. Correcciones Post-Despliegue Vercel/Neon (CRM, Multi-orden, Proyectos y Disciplina — Fase 6)
+
+Diseño consolidado tras 1 iteración `egm-review-loop` (`egm-implementation-readiness`, `egm-codebase-details`, `egm-design`) e integración de las 3 decisiones de producto:
+
+1. **CRM:** **`Gestionar` permanece exactamente como funciona hoy** (`GestionBecario compacto`). **`Ver ficha`** deja de mostrar solo hitos y se convierte en la **ventana central con la ficha completa del becario** (manteniendo hitos como sección aislada con reintento).
+2. **Infraestructura:** **no se usa AWS/EC2**. Producción real es **Vercel + Neon**; `.github/workflows/deploy.yml` es legacy y no ejecuta migraciones contra Neon.
+3. **Conteo de horas y matrices:** multi-orden acumulable en **CRM**, **Conteo de horas** y **Dependencias** (y `Estado` en Disciplina sin cambios de contrato).
+
+### 8.1. Diagnóstico y Migración #13 en Neon (Incidencias 1 y 5 — `Digest: 962156571`)
+
+- **Síntoma:** al abrir `/dashboard/disciplina`, tanto `ADMIN` como `BECARIO` reciben `"Application error: a server-side exception has occurred while loading bektrak.vercel.app. Digest: 962156571"` *(nota: `bektrak.vercel.app` es literal de la captura de error de Vercel frente al repo `bektrack`)*; además, **Ver ficha** en CRM falla con `"No se pudieron cargar los hitos del becario."`.
+- **Causa probable (pendiente de confirmación en Vercel Logs):** `main` (`f227950`) incluye Fase 5 (`CURRENT_SCHEMA_VERSION = 'v12-actas-plantillas'`), pero **no** hay despliegue automático de migraciones hacia Neon desde Vercel (no se usa AWS/EC2). Tanto la rama `BECARIO` como la rama `ADMIN` de `src/app/(dashboard)/dashboard/disciplina/page.tsx` consultan columnas/tablas de la migración #13 (`ActaCompromiso`, `ActaLlamado`, `PlantillaActa`), y `obtenerHitosBecario` (`src/modules/crm/actions.ts:404`) selecciona `emitidaEn`, `revocadaEn` y `motivoRevocacion`.
+- **Aclaración clave:** `ACTA_FIRMA_R2_KEY` solo se lee al generar el PDF emitido en `/api/disciplina/actas/[id]/pdf` (`src/modules/disciplina/acta-pdf.ts:50-65`); **no** puede causar `Digest: 962156571` al abrir `/dashboard/disciplina`.
+- **Alcance real de la migración #13 (`20261227000100_actas_plantillas/migration.sql`):** es aditiva, crea `PlantillaActa` y `ActaLlamado`, añade columnas nullable en `ActaCompromiso`, agrega constraints `FOREIGN KEY` e índices, inserta 2 plantillas base (`INSERT ... ON CONFLICT ("nombre") DO NOTHING`) y **conserva** `"AsignacionDependencia_becario_activa_key"`.
+- **Procedimiento manual obligatorio (sin `db push`):**
+  1. Revisar **Vercel → Logs** del deploy que sirve `bektrak.vercel.app` para confirmar si el error es `P2021`/`P2022` (esquema desfasado) u otro fallo runtime.
+  2. Ejecutar `npx prisma migrate status` usando conexión **directa** (`DIRECT_URL`, nunca el pooler PgBouncer).
+  3. Ejecutar `npm run db:deploy` (`npx prisma migrate deploy`) apuntando a la BD Neon de producción.
+  4. Verificar existencia de `PlantillaActa`, `ActaLlamado`, columnas nuevas de `ActaCompromiso` y preservación de `"AsignacionDependencia_becario_activa_key"`.
+  5. Purgar `src/assets/acta/firma-directora.png` del historial público si aún persiste y confirmar `ACTA_FIRMA_R2_KEY` en Vercel para descarga de PDFs.
+
+### 8.2. Pestañas de Proyectos sin Scrollbar Vertical (Incidencia 4)
+
+- **Archivo:** `src/components/proyectos/ControlesProyecto.tsx` (`PestañasProyecto`).
+- **Causa raíz:** `overflow-x-auto` en `<div role="tablist">` obliga al navegador a computar `overflow-y: auto` (CSS Overflow). Combinado con `-mb-px` en cada `<button role="tab">` (y redondeos subpixel en Windows con escalado DPI), aparece una barra vertical de `1px` sobre el scrollbar global de `7px` (`src/app/globals.css`).
+- **Fix exacto:**
+  - En `<div role="tablist">`: reemplazar `border-b border-neutral-200` por `shadow-[inset_0_-1px_0_0_var(--color-neutral-200)]` y añadir `overflow-y-hidden`.
+  - En `<button role="tab">`: quitar `-mb-px` y añadir `focus-visible:-outline-offset-2` (evita recortar el `outline-offset: 2px` global de `globals.css:64-67`).
+
+### 8.3. Multi-orden y Filtros Reutilizables (Incidencia 2)
+
+- **Helper compartido (`src/lib/tabla-orden.ts` — crear):**
+  - `export type DireccionOrden = 'asc' | 'desc';`
+  - `export type CriterioOrden<K extends string> = { col: K; dir: DireccionOrden };`
+  - `actualizarOrdenMultiple<K>(actual: CriterioOrden<K>[], col: K, dir: DireccionOrden): CriterioOrden<K>[]` — si `col` existe actualiza `dir` **manteniendo su prioridad**; si no, lo agrega al final (`N + 1`).
+  - `quitarOrdenMultiple<K>(actual: CriterioOrden<K>[], col: K): CriterioOrden<K>[]`
+  - `obtenerEstadoOrden<K>(actual: CriterioOrden<K>[], col: K): { dir: DireccionOrden | null; prioridad: number | null }` (prioridad 1-based).
+  - `ordenarPorCriterios<T, K>(filas: readonly T[], criterios: readonly CriterioOrden<K>[], comparador: (a: T, b: T, col: K) => number, desempate?: (a: T, b: T) => number): T[]` — **no muta** `filas`, aplica criterios en secuencia hasta `!== 0`, y siempre usa `desempate` cuando `criterios` está vacío o empata.
+  - `compararTextoONulo(a: string | null | undefined, b: string | null | undefined, numeric?: boolean): number` — trata `null`, `undefined`, `''` y `'—'` como faltantes y los envía **siempre al final** tanto en `asc` como en `desc` (ver en helper/wrapper de dirección).
+  - Mover `contarOpciones(valores: string[], ordenNumerico?: boolean)` a `src/lib/tabla-orden.ts` para evitar duplicación en 4 tablas (`TablaCrmBecarios`, `TablaDependencias`, `TablaConteoHoras`, `PanelDisciplinaAdmin`).
+- **Estado inicial obligatorio (evita inversión en `CUJ`):** `criteriosOrden` **inicia en `[]`** en CRM, Conteo de horas y Dependencias (usando `nombre asc` solo como desempate implícito). Así, al hacer clic en **Promoción ↓** → prioridad `1`, y luego **Becario ↓** → prioridad `2`. **`Limpiar todo`** restablece búsqueda, filtros y `criteriosOrden` a `[]` (e incluye `criteriosOrden.length > 0` en `hayFiltrosActivos`).
+- **`FiltroColumnaExcel.tsx` (modificar):** añadir props opcionales `prioridadOrden?: number | null` y `onQuitarOrden?: () => void`. Mostrar badge numérico (`1`, `2`, ...) con `aria-label` descriptivo (`Orden ${prioridadOrden}, ...`) cuando `ordenActivo !== null && prioridadOrden != null`, y botón `"Quitar orden de esta columna"` solo cuando `ordenActivo !== null && onQuitarOrden`. Compatibilidad intacta con `PanelDisciplinaAdmin.tsx` (verificar visualmente que `Estado` no muestre badge/botón vacío).
+- **`TablaCrmBecarios.tsx` (modificar):** migrar de `columnaOrden`/`direccionOrden` a `criteriosOrden: CriterioOrden<ColumnaOrden>[] = []`, mostrar chips removibles de ordenamiento activo junto a los chips de filtros (ej. `1. Promoción ↓`), y mantener **Gestionar** intacto.
+- **`Conteo de horas` (`src/modules/horas/queries.ts`, `TablaConteoHoras.tsx`, `conteo-horas/page.tsx`):**
+  - En `resumenHorasListado`: añadir `promocion: true` al `select` de `becario` **y** consultar `db.student.findMany({ where: { id: { in: docs } }, select: { id: true, promo: true } })` en paralelo para aplicar el mismo fallback que CRM (`b.promocion ?? est?.promo ?? '—'`).
+  - Tipo `FilaConteoHoras`: `{ id, documento, nombre, activo, promocion, programa, horasRegistro, requeridas, porcentaje, ratioReal }`.
+  - Columnas filtrables/ordenables en `TablaConteoHoras`: `Promoción` (numérico, `'—'` al final), `Documento` (numérico), `Becario` (enlace `<Link href="/dashboard/crm/${id}">` + badge `Desvinculado` cuando `!activo`, filtro `Activo`/`Inactivo`), `Programa`, `Horas registradas` (numérico), `Meta` (numérico), `Avance` (ordena por `ratioReal = horasRegistro / requeridas`, mantiene `<BarraProgreso porcentaje={porcentaje} />`, filtro: `Sin horas (0 h)`, `En progreso`, `Meta cumplida (≥100%)`). Vista móvil con `overflow-x-auto` y `min-w-[200px]` en `Avance`.
+- **`TablaDependencias.tsx` (modificar):** migrar `orden` simple a `criteriosOrden = []`, mostrar chips de ordenamiento activo removibles y usar `contarOpciones` compartido.
+- **Pruebas unitarias (`tests/tabla-orden.test.ts` — crear):** cubrir `actualizarOrdenMultiple`, `quitarOrdenMultiple`, `obtenerEstadoOrden`, `ordenarPorCriterios` (caso `promocion desc` + `nombre desc`, preservación de prioridad al invertir dirección, `'—'`/`null` siempre al final, no-mutación, lista vacía) y `contarOpciones`.
+
+### 8.4. CRM — **Ver ficha** en Ventana Central (Incidencia 1)
+
+- **Regla de negocio cerrada por el usuario:**
+  - **`Gestionar` (`GestionBecario compacto`):** **no se modifica su función ni su modal rápido**.
+  - **`Ver ficha` (`ModalHitosBecario.tsx` → `ModalFichaBecario.tsx`):** abre un **`<dialog>` central amplio** con la **ficha completa del becario** (mismos bloques que `/dashboard/crm/[id]`) + sección `Hitos` aislada.
+- **Backend (`src/modules/crm/actions.ts`):**
+  - Extraer helper interno `consultarHitosBecario(becarioId)` (sin re-ejecutar `requireModule('crm')`) reutilizado por `obtenerHitosBecario` y por la nueva Server Action `obtenerFichaBecario(becarioId): Promise<{ ok: true; data: FichaBecarioData } | { ok: false; error: string }>`.
+  - `obtenerFichaBecario` ejecuta `await requireModule('crm')`, consulta con `Promise.all` (`db.becario.findUnique` con `take: 100` en `seguimientos`, `take: 50` en `dependenciasAsignadas` y `solicitudesStaff` + `resumenHoras(becarioId)`), y envuelve `consultarHitosBecario` en `try/catch` para retornar `{ hitos: HitoBecario[] | null, hitosError: string | null }` sin abortar toda la ficha si hitos falla.
+  - Serializar **todas las fechas** en servidor con `America/Bogota` (`fechaYmdBogota` o `Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota' })`) corrigiendo el desfase UTC actual de `desactivadoEn` (`crm/[id]/page.tsx:113`) y `evaluadoEn` (`crm/[id]/page.tsx:279`).
+  - Exportar `type FichaBecarioData` con todos los campos ya serializados.
+  - En `agregarSeguimiento`: añadir `revalidatePath('/dashboard/crm')` junto a `revalidatePath('/dashboard/crm/${becarioId}')`.
+- **Componente compartido `'use client'` (`src/app/(dashboard)/dashboard/crm/FichaBecarioDetalle.tsx` — crear):**
+  - Recibe `{ data: FichaBecarioData; modoModal?: boolean; onMutacion?: () => void; onEliminado?: () => void; onReintentarHitos?: () => void }`.
+  - Cero imports de servidor/`db`. Reutiliza `BarraProgreso`, `SelectorHorasMeta`, `SelectorPeriodoLectivo`, `GestionBecario` (no compacto), `FormSeguimiento`, y muestra el bloque `Hitos` con botón `Reintentar` si `data.hitosError !== null`.
+  - En `/dashboard/crm/[id]/page.tsx`: llamar al helper de servidor compartido, usar `notFound()` si no existe (reemplaza `findUniqueOrThrow`), y renderizar `<FichaBecarioDetalle data={data} />` sin pasar callbacks.
+- **Un único `<dialog>` en `TablaCrmBecarios.tsx` (`ModalFichaBecario.tsx` — crear; retirar `ModalHitosBecario.tsx`):**
+  - `TablaCrmBecarios` guarda `fichaBecarioId: string | null` y monta **una sola** instancia de `ModalFichaBecario` (no un `<dialog>` por fila).
+  - Estructura `flex flex-col max-h-[90vh] w-[min(96vw,68rem)]`: header fijo con nombre, badge, enlace **`Abrir ficha completa`** (`/dashboard/crm/${becarioId}`) y botón cerrar (`X`); cuerpo interno con `overflow-y-auto`.
+  - Control de carreras con `requestId` ref (descarta respuestas obsoletas si el usuario cambia rápido de becario).
+  - Al cambiar de becario, montar `<FichaBecarioDetalle key={data.id} ... />` para reiniciar `useActionState`/`editando` limpiamente.
+- **Callbacks y conflictos de `<dialog>` en componentes CRM (todos incluidos en allowlist):**
+  - `src/app/(dashboard)/dashboard/crm/GestionBecario.tsx`: añadir props opcionales `onSuccess?: () => void` y `onEliminado?: () => void` (sin alterar el modo `compacto`). Cambiar retorno de `editarBecario` o rastrear un contador/objeto `{ ok, mensaje, seq }` en `useActionState` para que **dos guardados idénticos consecutivos** sí disparen `onSuccess`. En `eliminarBecario`, cuando `!redirigirAlEliminar`, invocar `onEliminado?.()` (cierra el modal y hace `router.refresh()`).
+  - `src/app/(dashboard)/dashboard/crm/[id]/FormSeguimiento.tsx`: añadir prop opcional `onSuccess?: () => void` (ejecutar cuando `estado?.ok === true`).
+  - `src/app/(dashboard)/dashboard/crm/CeldaAjustableCrm.tsx`: añadir `onActualizado?: () => void` a `SelectorHorasMeta` y `SelectorPeriodoLectivo` para refrescar `Progreso Horas` en el modal. En `SelectorPeriodoLectivo`, ignorar eventos `scroll` ocurridos dentro de un `<dialog>` abierto o recalcular posición en lugar de cerrar abruptamente si el usuario desplaza el cuerpo del modal; coordinar `Escape` (`e.stopPropagation()` / `preventDefault`) para cerrar solo el dropdown sin disparar `cancel` del `<dialog>`.
+  - `src/components/ui/SelectorSimple.tsx`: **usa `position: absolute; z-50`** (no `fixed`). Verificar que no quede recortado dentro del `<dialog>` (no envolver `FormSeguimiento` en `overflow-hidden`) y coordinar `Escape` con el `<dialog>` para cerrar primero el desplegable y luego el modal.
+
+### 8.5. Proyectos — Modal Central al Hacer Clic en la Tarjeta (Incidencia 3)
+
+- **Estrategia:** Next.js `15.5.29` App Router **Parallel + Intercepting Route** bajo `/dashboard/proyectos`, reutilizando el detalle existente del servidor (sin duplicar 670 líneas de Server Actions/RBAC).
+- **Archivos a crear/modificar:**
+  1. `src/components/proyectos/ProyectoDetalleView.tsx` (**crear** — Server Component extraído de `proyectos/[id]/page.tsx`): props `{ id: string; usuario: { id: string; rol: 'ADMIN' | 'BECARIO' }; acceso: AccesoProyecto; modoModal?: boolean }`. No expone `email`/`documento` de miembros hacia Client Components. Cuando `modoModal === true`: oculta `<Link href="/dashboard/proyectos">Volver a proyectos</Link>`, oculta `<ImprimirProyecto />` (evita recorte al imprimir dentro de `<dialog>`), y deja un único encabezado limpio dentro del modal (con `<a href="/dashboard/proyectos/${id}">Abrir página completa para imprimir</a>`).
+  2. `src/components/proyectos/ModalRutaProyecto.tsx` (**crear** — `'use client'`): `<dialog>` `flex flex-col w-[min(96vw,68rem)] max-h-[90vh]` abierto con `showModal()` al montar; barra superior compacta fija con `<a href="/dashboard/proyectos/${proyectoId}">Abrir página completa</a>` (navegación **dura** `<a>`, nunca `<Link>`, para omitir la intercepción) y botón cerrar (`X` / `Escape` / backdrop) que usa `router.back()` con fallback `router.push('/dashboard/proyectos')` cuando no hay historial interno. Cuerpo con `overflow-y-auto`.
+  3. `src/app/(dashboard)/dashboard/proyectos/layout.tsx` (**crear**): renderiza `<>{children}{modal}</>`.
+  4. `src/app/(dashboard)/dashboard/proyectos/@modal/default.tsx` (**crear**): `return null`.
+  5. `src/app/(dashboard)/dashboard/proyectos/@modal/page.tsx` (**crear**): `return null` (cierra el modal en soft navigation de vuelta a `/dashboard/proyectos`).
+  6. `src/app/(dashboard)/dashboard/proyectos/@modal/carga/page.tsx` (**crear**): `return null` (**crítico:** evita colisión con la ruta hermana estática `/dashboard/proyectos/carga`).
+  7. `src/app/(dashboard)/dashboard/proyectos/@modal/[...catchAll]/page.tsx` (**crear**): `return null` (cierra el modal en cualquier otra soft navigation dentro del layout).
+  8. `src/app/(dashboard)/dashboard/proyectos/@modal/not-found.tsx` (**crear**): mensaje limpio dentro de un modal cerrable si un proyecto no existe o no hay permisos.
+  9. `src/app/(dashboard)/dashboard/proyectos/@modal/(.)[id]/page.tsx` (**crear**): **`export const dynamic = 'force-dynamic';`**, valida `if (id === 'carga') return null`, ejecuta `requireModule('proyectos')`, filtro `ADMIN | BECARIO` y `requireProjectRole`, y renderiza `<ModalRutaProyecto proyectoId={id}><ProyectoDetalleView id={id} usuario={usuario} acceso={acceso} modoModal /></ModalRutaProyecto>`.
+  10. `src/app/(dashboard)/dashboard/proyectos/[id]/page.tsx` (**modificar**): delegar en `<ProyectoDetalleView />` (`modoModal={false}`).
+  11. `src/app/(dashboard)/dashboard/proyectos/page.tsx` (**modificar**): envolver toda la tarjeta `<article>` en `<Link href={/dashboard/proyectos/${p.id}} prefetch={false} aria-label={`Abrir proyecto ${p.nombre} (${ETIQUETA_ESTADO_PROYECTO[p.estado]}, ${p.progresoOficial}%)`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3161A]">`. **`prefetch={false}` es obligatorio** para evitar invocaciones masivas de Server Component/Neon por cada tarjeta visible. Sin elementos interactivos anidados dentro del `<Link>`.
+
+### 8.6. Alternativas Evaluadas
+
+- **Multi-orden:** se descartó `@tanstack/react-table` (añade dependencia innecesaria cuando ya existe `FiltroColumnaExcel.tsx`) y `Shift+clic` oculto (poco descubrible frente a clics normales + badges numéricos `1`, `2`).
+- **Proyectos:** se descartó duplicar la vista en un Client Modal + API REST por riesgo de regresión de RBAC en 670 líneas de Server Actions ya probadas.
+- **CRM `Ver ficha`:** se descartó Intercepting Route en CRM porque `TablaCrmBecarios` mantiene filtros/multi-orden complejos en cliente y `Gestionar` ya usa `<dialog>` nativo.
+- **CSS `PestañasProyecto`:** se descartó `scrollbar-none` porque oculta el indicador horizontal en móvil sin eliminar el overflow vertical real de `1px`.
+- **Migraciones Vercel + Neon (sin AWS/EC2):** se documenta ejecución manual previa al deploy (`DIRECT_URL` + `prisma migrate status` + `npm run db:deploy`). *Mejora futura opcional:* adaptar un workflow de GitHub Actions que corra `prisma migrate deploy` solo contra el secreto `DIRECT_URL` de Neon al hacer push a `main`.
+
+### 8.7. Gobernanza (`AGENTS.md` §4)
+
+Al aprobarse e implementarse la Fase 6, los cambios de comportamiento quedan documentados aquí (`docs/SDD.md`), en `docs/ROADMAP.md`, `docs/PRD.md` y `CONTEXT.md`. No dejar archivos temporales `.md` de draft o reportes de revisión dentro del repositorio.

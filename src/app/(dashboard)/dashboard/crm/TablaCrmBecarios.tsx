@@ -1,7 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
+  Eye,
   Filter,
   GraduationCap,
   RotateCcw,
@@ -10,11 +12,18 @@ import {
 } from 'lucide-react';
 import { SelectorHorasMeta } from './CeldaAjustableCrm';
 import { GestionBecario } from './GestionBecario';
-import { ModalHitosBecario } from './ModalHitosBecario';
+import { ModalFichaBecario } from './ModalFichaBecario';
+import { FiltroColumnaExcel } from './FiltroColumnaExcel';
 import {
-  FiltroColumnaExcel,
-  type OpcionFiltroColumna,
-} from './FiltroColumnaExcel';
+  actualizarOrdenMultiple,
+  compararTextoONulo,
+  contarOpciones,
+  obtenerEstadoOrden,
+  ordenarPorCriterios,
+  quitarOrdenMultiple,
+  type CriterioOrden,
+  type DireccionOrden,
+} from '@/lib/tabla-orden';
 
 export type FilaBecarioCrm = {
   id: string;
@@ -48,25 +57,21 @@ type ColumnaOrden =
   | 'horasLlevadas'
   | 'dependenciaActiva';
 
-type DireccionOrden = 'asc' | 'desc';
+const ETIQUETA_COLUMNA_ORDEN: Record<ColumnaOrden, string> = {
+  promocion: 'Promoción',
+  documento: 'Documento',
+  nombre: 'Becario',
+  programa: 'Programa',
+  municipio: 'Municipio',
+  nivelIngles: 'Inglés',
+  horasLlevadas: 'Horas',
+  dependenciaActiva: 'Dependencia',
+};
 
 function categoriaProgreso(f: FilaBecarioCrm): string {
   if (f.horasLlevadas <= 0) return 'Sin horas (0 h)';
   if (f.horasLlevadas >= f.horasRequeridas) return 'Meta cumplida (100%)';
   return 'En progreso';
-}
-
-function contarOpciones(
-  valores: string[],
-  ordenNumerico = false,
-): OpcionFiltroColumna[] {
-  const mapa = new Map<string, number>();
-  for (const v of valores) {
-    mapa.set(v, (mapa.get(v) ?? 0) + 1);
-  }
-  return Array.from(mapa.entries())
-    .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: ordenNumerico }))
-    .map(([value, count]) => ({ value, label: value, count }));
 }
 
 export function TablaCrmBecarios({
@@ -76,6 +81,7 @@ export function TablaCrmBecarios({
   filas: FilaBecarioCrm[];
   busquedaInicial?: string;
 }) {
+  const router = useRouter();
   const [busqueda, setBusqueda] = useState(busquedaInicial);
   const [selPromociones, setSelPromociones] = useState<string[]>([]);
   const [selProgramas, setSelProgramas] = useState<string[]>([]);
@@ -85,8 +91,14 @@ export function TablaCrmBecarios({
   const [selCuentas, setSelCuentas] = useState<string[]>([]);
   const [selProgresos, setSelProgresos] = useState<string[]>([]);
 
-  const [columnaOrden, setColumnaOrden] = useState<ColumnaOrden>('nombre');
-  const [direccionOrden, setDireccionOrden] = useState<DireccionOrden>('asc');
+  const [criteriosOrden, setCriteriosOrden] = useState<CriterioOrden<ColumnaOrden>[]>([]);
+  const [fichaSeleccionada, setFichaSeleccionada] = useState<{
+    id: string;
+    nombre: string;
+  } | null>(null);
+
+  const cerrarFicha = useCallback(() => setFichaSeleccionada(null), []);
+  const refrescarTabla = useCallback(() => router.refresh(), [router]);
 
   const opcionesPromocion = useMemo(
     () => contarOpciones(filas.map((f) => f.promocion), true),
@@ -189,7 +201,7 @@ export function TablaCrmBecarios({
   ]);
 
   const hayFiltrosActivos =
-    busqueda.trim() !== '' || chipsActivos.length > 0;
+    busqueda.trim() !== '' || chipsActivos.length > 0 || criteriosOrden.length > 0;
 
   function limpiarTodo() {
     setBusqueda('');
@@ -200,12 +212,26 @@ export function TablaCrmBecarios({
     setSelDependencias([]);
     setSelCuentas([]);
     setSelProgresos([]);
+    setCriteriosOrden([]);
   }
 
   function ordenar(col: ColumnaOrden, dir: DireccionOrden) {
-    setColumnaOrden(col);
-    setDireccionOrden(dir);
+    setCriteriosOrden((prev) => actualizarOrdenMultiple(prev, col, dir));
   }
+
+  function quitarOrden(col: ColumnaOrden) {
+    setCriteriosOrden((prev) => quitarOrdenMultiple(prev, col));
+  }
+
+  const propsOrden = (col: ColumnaOrden) => {
+    const estado = obtenerEstadoOrden(criteriosOrden, col);
+    return {
+      ordenActivo: estado.dir,
+      prioridadOrden: estado.prioridad,
+      onOrdenar: (d: DireccionOrden) => ordenar(col, d),
+      onQuitarOrden: () => quitarOrden(col),
+    };
+  };
 
   const filasFiltradasYOrdenadas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -257,41 +283,32 @@ export function TablaCrmBecarios({
       return true;
     });
 
-    const factor = direccionOrden === 'asc' ? 1 : -1;
-    return [...filtradas].sort((a, b) => {
-      let cmp = 0;
-      switch (columnaOrden) {
-        case 'horasLlevadas':
-          cmp = a.horasLlevadas - b.horasLlevadas;
-          break;
-        case 'documento':
-          cmp = a.documento.localeCompare(b.documento, 'es', { numeric: true });
-          break;
-        case 'promocion':
-          cmp = a.promocion.localeCompare(b.promocion, 'es', { numeric: true });
-          break;
-        case 'programa':
-          cmp = (a.programa || '').localeCompare(b.programa || '', 'es');
-          break;
-        case 'municipio':
-          cmp = a.municipio.localeCompare(b.municipio, 'es');
-          break;
-        case 'nivelIngles':
-          cmp = a.nivelIngles.localeCompare(b.nivelIngles, 'es');
-          break;
-        case 'dependenciaActiva':
-          cmp = a.dependenciaActiva.localeCompare(
-            b.dependenciaActiva,
-            'es',
-          );
-          break;
-        case 'nombre':
-        default:
-          cmp = a.nombre.localeCompare(b.nombre, 'es');
-          break;
-      }
-      return cmp * factor;
-    });
+    return ordenarPorCriterios(
+      filtradas,
+      criteriosOrden,
+      (a, b, col, dir) => {
+        const factor = dir === 'asc' ? 1 : -1;
+        switch (col) {
+          case 'horasLlevadas':
+            return (a.horasLlevadas - b.horasLlevadas) * factor;
+          case 'documento':
+            return compararTextoONulo(a.documento, b.documento, true, dir);
+          case 'promocion':
+            return compararTextoONulo(a.promocion, b.promocion, true, dir);
+          case 'programa':
+            return compararTextoONulo(a.programa || null, b.programa || null, false, dir);
+          case 'municipio':
+            return compararTextoONulo(a.municipio, b.municipio, false, dir);
+          case 'nivelIngles':
+            return compararTextoONulo(a.nivelIngles, b.nivelIngles, false, dir);
+          case 'dependenciaActiva':
+            return compararTextoONulo(a.dependenciaActiva, b.dependenciaActiva, false, dir);
+          case 'nombre':
+            return compararTextoONulo(a.nombre, b.nombre, false, dir);
+        }
+      },
+      (a, b) => a.nombre.localeCompare(b.nombre, 'es'),
+    );
   }, [
     filas,
     busqueda,
@@ -302,8 +319,7 @@ export function TablaCrmBecarios({
     selDependencias,
     selCuentas,
     selProgresos,
-    columnaOrden,
-    direccionOrden,
+    criteriosOrden,
   ]);
 
   return (
@@ -345,27 +361,56 @@ export function TablaCrmBecarios({
           )}
         </div>
 
-        {chipsActivos.length > 0 && (
+        {(chipsActivos.length > 0 || criteriosOrden.length > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#CCCCCC]/50">
-            <span className="text-[11px] font-bold text-[#595959] mr-1">
-              Filtros activos:
-            </span>
-            {chipsActivos.map((c) => (
-              <span
-                key={c.clave}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#A3161A]/10 px-2.5 py-0.5 text-xs font-bold text-[#A3161A]"
-              >
-                <span>{c.texto}</span>
-                <button
-                  type="button"
-                  onClick={c.limpiar}
-                  aria-label={`Quitar filtro ${c.clave}`}
-                  className="rounded-full p-0.5 hover:bg-[#A3161A] hover:text-white cursor-pointer"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
+            {criteriosOrden.length > 0 && (
+              <>
+                <span className="text-[11px] font-bold text-[#595959] mr-1">
+                  Orden activo:
+                </span>
+                {criteriosOrden.map((c, idx) => (
+                  <span
+                    key={`orden-${c.col}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#A3161A]/30 bg-white px-2.5 py-0.5 text-xs font-bold text-[#A3161A]"
+                  >
+                    <span>
+                      {idx + 1}. {ETIQUETA_COLUMNA_ORDEN[c.col]} {c.dir === 'asc' ? '↑' : '↓'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => quitarOrden(c.col)}
+                      aria-label={`Quitar orden ${ETIQUETA_COLUMNA_ORDEN[c.col]}`}
+                      className="rounded-full p-0.5 hover:bg-[#A3161A] hover:text-white cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </>
+            )}
+            {chipsActivos.length > 0 && (
+              <>
+                <span className="text-[11px] font-bold text-[#595959] mr-1 ml-1">
+                  Filtros activos:
+                </span>
+                {chipsActivos.map((c) => (
+                  <span
+                    key={c.clave}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#A3161A]/10 px-2.5 py-0.5 text-xs font-bold text-[#A3161A]"
+                  >
+                    <span>{c.texto}</span>
+                    <button
+                      type="button"
+                      onClick={c.limpiar}
+                      aria-label={`Quitar filtro ${c.clave}`}
+                      className="rounded-full p-0.5 hover:bg-[#A3161A] hover:text-white cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -379,8 +424,7 @@ export function TablaCrmBecarios({
                 <FiltroColumnaExcel
                   titulo="Promoción"
                   numerico
-                  ordenActivo={columnaOrden === 'promocion' ? direccionOrden : null}
-                  onOrdenar={(d) => ordenar('promocion', d)}
+                  {...propsOrden('promocion')}
                   opciones={opcionesPromocion}
                   seleccionados={selPromociones}
                   onAplicarFiltro={setSelPromociones}
@@ -390,15 +434,13 @@ export function TablaCrmBecarios({
                 <FiltroColumnaExcel
                   titulo="Documento"
                   numerico
-                  ordenActivo={columnaOrden === 'documento' ? direccionOrden : null}
-                  onOrdenar={(d) => ordenar('documento', d)}
+                  {...propsOrden('documento')}
                 />
               </th>
               <th className="p-2.5">
                 <FiltroColumnaExcel
                   titulo="Becario"
-                  ordenActivo={columnaOrden === 'nombre' ? direccionOrden : null}
-                  onOrdenar={(d) => ordenar('nombre', d)}
+                  {...propsOrden('nombre')}
                   opciones={opcionesCuenta}
                   seleccionados={selCuentas}
                   onAplicarFiltro={setSelCuentas}
@@ -407,8 +449,7 @@ export function TablaCrmBecarios({
               <th className="p-2.5">
                 <FiltroColumnaExcel
                   titulo="Programa"
-                  ordenActivo={columnaOrden === 'programa' ? direccionOrden : null}
-                  onOrdenar={(d) => ordenar('programa', d)}
+                  {...propsOrden('programa')}
                   opciones={opcionesPrograma}
                   seleccionados={selProgramas}
                   onAplicarFiltro={setSelProgramas}
@@ -417,8 +458,7 @@ export function TablaCrmBecarios({
               <th className="p-2.5">
                 <FiltroColumnaExcel
                   titulo="Municipio"
-                  ordenActivo={columnaOrden === 'municipio' ? direccionOrden : null}
-                  onOrdenar={(d) => ordenar('municipio', d)}
+                  {...propsOrden('municipio')}
                   opciones={opcionesMunicipio}
                   seleccionados={selMunicipios}
                   onAplicarFiltro={setSelMunicipios}
@@ -427,8 +467,7 @@ export function TablaCrmBecarios({
               <th className="p-2.5">
                 <FiltroColumnaExcel
                   titulo="Inglés"
-                  ordenActivo={columnaOrden === 'nivelIngles' ? direccionOrden : null}
-                  onOrdenar={(d) => ordenar('nivelIngles', d)}
+                  {...propsOrden('nivelIngles')}
                   opciones={opcionesIngles}
                   seleccionados={selIngles}
                   onAplicarFiltro={setSelIngles}
@@ -438,10 +477,7 @@ export function TablaCrmBecarios({
                 <FiltroColumnaExcel
                   titulo="Horas de Servicio Social"
                   numerico
-                  ordenActivo={
-                    columnaOrden === 'horasLlevadas' ? direccionOrden : null
-                  }
-                  onOrdenar={(d) => ordenar('horasLlevadas', d)}
+                  {...propsOrden('horasLlevadas')}
                   opciones={opcionesProgreso}
                   seleccionados={selProgresos}
                   onAplicarFiltro={setSelProgresos}
@@ -450,12 +486,7 @@ export function TablaCrmBecarios({
               <th className="p-2.5">
                 <FiltroColumnaExcel
                   titulo="Dependencia"
-                  ordenActivo={
-                    columnaOrden === 'dependenciaActiva'
-                      ? direccionOrden
-                      : null
-                  }
-                  onOrdenar={(d) => ordenar('dependenciaActiva', d)}
+                  {...propsOrden('dependenciaActiva')}
                   opciones={opcionesDependencia}
                   seleccionados={selDependencias}
                   onAplicarFiltro={setSelDependencias}
@@ -550,7 +581,16 @@ export function TablaCrmBecarios({
                         desactivadoEn: b.desactivadoEn,
                       }}
                     />
-                    <ModalHitosBecario becarioId={b.id} becarioNombre={b.nombre} />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFichaSeleccionada({ id: b.id, nombre: b.nombre })
+                      }
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013] whitespace-nowrap cursor-pointer"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Ver ficha
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -566,6 +606,13 @@ export function TablaCrmBecarios({
           </tbody>
         </table>
       </div>
+
+      <ModalFichaBecario
+        becarioId={fichaSeleccionada?.id ?? null}
+        becarioNombre={fichaSeleccionada?.nombre}
+        onCerrar={cerrarFicha}
+        onActualizado={refrescarTabla}
+      />
     </div>
   );
 }

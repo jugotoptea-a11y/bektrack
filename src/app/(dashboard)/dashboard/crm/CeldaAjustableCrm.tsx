@@ -11,10 +11,12 @@ export function SelectorHorasMeta({
   becarioId,
   horasLlevadas,
   horasRequeridas,
+  onActualizado,
 }: {
   becarioId: string;
   horasLlevadas: number;
   horasRequeridas: number;
+  onActualizado?: () => void;
 }) {
   const [meta, setMeta] = useState(String(horasRequeridas));
   const [guardado, setGuardado] = useState(false);
@@ -49,6 +51,7 @@ export function SelectorHorasMeta({
         setGuardado(true);
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = setTimeout(() => setGuardado(false), 1800);
+        onActualizado?.();
       } else {
         setMeta(String(horasRequeridas));
         setErrorMsg('No se pudo guardar');
@@ -118,10 +121,12 @@ export function SelectorPeriodoLectivo({
   becarioId,
   estadoInicial,
   desvinculado = false,
+  onActualizado,
 }: {
   becarioId: string;
   estadoInicial: string;
   desvinculado?: boolean;
+  onActualizado?: () => void;
 }) {
   const [estado, setEstado] = useState(estadoInicial);
   const [abierto, setAbierto] = useState(false);
@@ -133,6 +138,20 @@ export function SelectorPeriodoLectivo({
   useEffect(() => {
     setEstado(estadoInicial);
   }, [estadoInicial]);
+
+  function posicionarMenu() {
+    const rect = btnRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const ancho = 152;
+    let left = rect.left;
+    if (left + ancho > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - ancho - 12);
+    }
+    setCoords({
+      top: Math.min(rect.bottom + 6, window.innerHeight - 210),
+      left,
+    });
+  }
 
   useEffect(() => {
     if (desvinculado || !abierto) return;
@@ -148,17 +167,28 @@ export function SelectorPeriodoLectivo({
       }
     }
     function alTecla(e: KeyboardEvent) {
-      if (e.key === 'Escape') setAbierto(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setAbierto(false);
+      }
     }
-    function alScroll() {
+    function alScroll(e: Event) {
+      if (
+        e.target instanceof Element &&
+        e.target.closest('dialog[open]')
+      ) {
+        posicionarMenu();
+        return;
+      }
       setAbierto(false);
     }
     document.addEventListener('mousedown', alClickFuera);
-    document.addEventListener('keydown', alTecla);
+    document.addEventListener('keydown', alTecla, true);
     window.addEventListener('scroll', alScroll, true);
     return () => {
       document.removeEventListener('mousedown', alClickFuera);
-      document.removeEventListener('keydown', alTecla);
+      document.removeEventListener('keydown', alTecla, true);
       window.removeEventListener('scroll', alScroll, true);
     };
   }, [abierto, desvinculado]);
@@ -179,18 +209,7 @@ export function SelectorPeriodoLectivo({
       setAbierto(false);
       return;
     }
-    const rect = btnRef.current?.getBoundingClientRect();
-    if (rect) {
-      const ancho = 152;
-      let left = rect.left;
-      if (left + ancho > window.innerWidth - 12) {
-        left = Math.max(12, window.innerWidth - ancho - 12);
-      }
-      setCoords({
-        top: Math.min(rect.bottom + 6, window.innerHeight - 210),
-        left,
-      });
-    }
+    posicionarMenu();
     setAbierto(true);
   }
 
@@ -200,7 +219,11 @@ export function SelectorPeriodoLectivo({
     setAbierto(false);
     startTransition(async () => {
       const res = await actualizarServicioPeriodo(becarioId, nuevo);
-      if (res && !res.ok) setEstado(anterior);
+      if (res && !res.ok) {
+        setEstado(anterior);
+      } else {
+        onActualizado?.();
+      }
     });
   }
 

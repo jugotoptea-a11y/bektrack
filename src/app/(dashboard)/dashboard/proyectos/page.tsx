@@ -139,58 +139,60 @@ export default async function ProyectosPage({
               fechaYmdBogota(p.fechaFin) < hoy && !['FINALIZADO', 'CANCELADO'].includes(p.estado);
             const tareasVencidas = vencidasPorProyecto.get(p.id) ?? 0;
             return (
-              <article
+              <Link
                 key={p.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-[#CCCCCC]/70 bg-white p-5 shadow-sm transition-colors hover:border-[#A3161A]/40"
+                href={`/dashboard/proyectos/${p.id}`}
+                prefetch={false}
+                aria-label={`Abrir proyecto ${p.nombre} (${ETIQUETA_ESTADO_PROYECTO[p.estado]}, ${p.progresoOficial}%)`}
+                className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3161A]"
               >
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <Link
-                      href={`/dashboard/proyectos/${p.id}`}
-                      className="text-base font-bold text-[#262626] hover:text-[#A3161A] transition-colors"
-                    >
-                      {p.nombre}
-                    </Link>
-                    <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${CLASE_ESTADO_PROYECTO[p.estado]}`}
-                    >
-                      {ETIQUETA_ESTADO_PROYECTO[p.estado]}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-[#595959]">
-                    {p.periodo ?? 'Sin periodo'} · {formatoFechaCorta(p.fechaInicio)} –{' '}
-                    {formatoFechaCorta(p.fechaFin)}
-                    {p.archivado && ' · Archivado'}
-                  </p>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#595959]">Avance oficial</span>
-                      <span className="font-semibold tabular-nums text-[#262626]">
-                        {p.progresoOficial}%
+                <article className="flex h-full flex-col justify-between gap-4 rounded-xl border border-[#CCCCCC]/70 bg-white p-5 shadow-sm transition-colors group-hover:border-[#A3161A]/40">
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h2 className="text-base font-bold text-[#262626] transition-colors group-hover:text-[#A3161A]">
+                        {p.nombre}
+                      </h2>
+                      <span
+                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${CLASE_ESTADO_PROYECTO[p.estado]}`}
+                      >
+                        {ETIQUETA_ESTADO_PROYECTO[p.estado]}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100">
-                      <div
-                        className={`h-full rounded-full transition-colors ${
-                          p.progresoOficial === 100 ? 'bg-[#078930]' : 'bg-[#A3161A]'
-                        }`}
-                        style={{ width: `${p.progresoOficial}%` }}
-                      />
+
+                    <p className="text-xs text-[#595959]">
+                      {p.periodo ?? 'Sin periodo'} · {formatoFechaCorta(p.fechaInicio)} –{' '}
+                      {formatoFechaCorta(p.fechaFin)}
+                      {p.archivado && ' · Archivado'}
+                    </p>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[#595959]">Avance oficial</span>
+                        <span className="font-semibold tabular-nums text-[#262626]">
+                          {p.progresoOficial}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100">
+                        <div
+                          className={`h-full rounded-full transition-colors ${
+                            p.progresoOficial === 100 ? 'bg-[#078930]' : 'bg-[#A3161A]'
+                          }`}
+                          style={{ width: `${p.progresoOficial}%` }}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-neutral-100 pt-3 text-xs text-[#595959] tabular-nums">
-                  <span>En revisión: {p.enRevision}</span>
-                  <span>Rechazadas: {p.rechazadas}</span>
-                  <span className={tareasVencidas > 0 ? 'font-medium text-[#A3161A]' : ''}>
-                    Tareas vencidas: {tareasVencidas}
-                  </span>
-                  {vencido && <span className="font-medium text-[#A3161A]">Plazo vencido</span>}
-                </div>
-              </article>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-neutral-100 pt-3 text-xs text-[#595959] tabular-nums">
+                    <span>En revisión: {p.enRevision}</span>
+                    <span>Rechazadas: {p.rechazadas}</span>
+                    <span className={tareasVencidas > 0 ? 'font-medium text-[#A3161A]' : ''}>
+                      Tareas vencidas: {tareasVencidas}
+                    </span>
+                    {vencido && <span className="font-medium text-[#A3161A]">Plazo vencido</span>}
+                  </div>
+                </article>
+              </Link>
             );
           })}
         </div>

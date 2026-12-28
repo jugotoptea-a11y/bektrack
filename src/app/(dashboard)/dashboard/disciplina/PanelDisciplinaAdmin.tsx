@@ -24,10 +24,8 @@ import {
 import { SelectorBecario } from '@/components/ui/SelectorBecario';
 import { EstadoMensaje } from '@/components/ui/EstadoMensaje';
 import { hoyBogotaYmd } from '@/lib/fechas';
-import {
-  FiltroColumnaExcel,
-  type OpcionFiltroColumna,
-} from '../crm/FiltroColumnaExcel';
+import { contarOpciones } from '@/lib/tabla-orden';
+import { FiltroColumnaExcel } from '../crm/FiltroColumnaExcel';
 
 export type ExcusaAdminItem = {
   id: string;
@@ -95,14 +93,6 @@ const PLACEHOLDERS_PLANTILLA = [
   '{fechas_llamados}',
   '{motivos_llamados}',
 ] as const;
-
-function contarOpciones(valores: string[]): OpcionFiltroColumna[] {
-  const mapa = new Map<string, number>();
-  for (const v of valores) mapa.set(v, (mapa.get(v) ?? 0) + 1);
-  return Array.from(mapa.entries())
-    .sort(([a], [b]) => a.localeCompare(b, 'es'))
-    .map(([value, count]) => ({ value, label: value, count }));
-}
 
 function ordenarPorEstado<T extends { estado: string }>(
   items: T[],

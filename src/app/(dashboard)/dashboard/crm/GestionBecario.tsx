@@ -33,10 +33,14 @@ export function GestionBecario({
   becario,
   compacto = false,
   redirigirAlEliminar = false,
+  onSuccess,
+  onEliminado,
 }: {
   becario: BecarioEditable;
   compacto?: boolean;
   redirigirAlEliminar?: boolean;
+  onSuccess?: () => void;
+  onEliminado?: () => void;
 }) {
   const router = useRouter();
   const [editando, setEditando] = useState(false);
@@ -47,6 +51,10 @@ export function GestionBecario({
 
   const [abiertoModal, setAbiertoModal] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const onSuccessRef = useRef(onSuccess);
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+  }, [onSuccess]);
 
   useEffect(() => {
     const dlg = dialogRef.current;
@@ -58,10 +66,25 @@ export function GestionBecario({
     }
   }, [abiertoModal]);
 
-  const [mensajeEdicion, accionEdicion, guardandoEdicion] = useActionState(
-    editarBecario.bind(null, becario.id),
-    undefined,
-  );
+  const [estadoEdicion, accionEdicion, guardandoEdicion] = useActionState<
+    { mensaje: string; ok: boolean; seq: number } | undefined,
+    FormData
+  >(async (prev, formData) => {
+    const mensaje = await editarBecario(becario.id, prev?.mensaje, formData);
+    return {
+      mensaje,
+      ok: mensaje.toLowerCase().includes('actualizado'),
+      seq: (prev?.seq ?? 0) + 1,
+    };
+  }, undefined);
+
+  const mensajeEdicion = estadoEdicion?.mensaje;
+
+  useEffect(() => {
+    if (estadoEdicion?.ok) {
+      onSuccessRef.current?.();
+    }
+  }, [estadoEdicion?.ok, estadoEdicion?.seq]);
 
   function onConfirmarDesactivar() {
     setEstadoMsg(null);
@@ -74,6 +97,7 @@ export function GestionBecario({
       setPidiendoMotivo(false);
       setMotivo('');
       setEstadoMsg(res.mensaje);
+      onSuccessRef.current?.();
     });
   }
 
@@ -82,6 +106,7 @@ export function GestionBecario({
     iniciarTransicion(async () => {
       const res = await cambiarEstadoBecario(becario.id, true);
       setEstadoMsg(res.mensaje);
+      if (res.ok) onSuccessRef.current?.();
     });
   }
 
@@ -99,6 +124,8 @@ export function GestionBecario({
       }
       if (redirigirAlEliminar) {
         router.push('/dashboard/crm');
+      } else {
+        onEliminado?.();
       }
     });
   }

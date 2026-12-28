@@ -8,6 +8,11 @@ import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
 import { eliminarObjetoR2 } from '@/lib/r2';
 import { requireModule } from '@/lib/guards';
 import { fechaYmdBogota } from '@/lib/fechas';
+import { resumenHoras } from '@/modules/horas/queries';
+
+function fechaCortaBogota(fecha: Date): string {
+  return fecha.toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
+}
 
 const BecarioSchema = z.object({
   nombre: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres.'),
@@ -374,6 +379,7 @@ export async function agregarSeguimiento(
     };
   }
 
+  revalidatePath('/dashboard/crm');
   revalidatePath(`/dashboard/crm/${becarioId}`);
   return { ok: true, mensaje: 'Seguimiento guardado correctamente.' };
 }
@@ -396,8 +402,61 @@ export type HitoBecario = {
   detalle: string;
 };
 
-export async function obtenerHitosBecario(becarioId: string): Promise<HitoBecario[]> {
-  await requireModule('crm');
+export type FichaBecarioData = {
+  id: string;
+  documento: string;
+  promocion: string | null;
+  programa: string;
+  semestre: number | null;
+  municipio: string | null;
+  nivelIngles: string | null;
+  telefono: string | null;
+  horasRequeridas: number;
+  servicioPeriodoLectivo: string;
+  usuario: {
+    nombre: string;
+    email: string;
+    activo: boolean;
+    motivoDesactivacion: string | null;
+    desactivadoEnIso: string | null;
+    desactivadoEnTexto: string | null;
+  };
+  resumen: {
+    horasRegistro: number;
+    cantidadStaff: number;
+    total: number;
+    requeridas: number;
+    porcentaje: number;
+  };
+  promedioStaff: string | null;
+  solicitudesStaff: {
+    id: string;
+    calificacion: number;
+    observacion: string | null;
+    evaluadoEnTexto: string | null;
+    eventoNombre: string;
+    dependenciaNombre: string;
+  }[];
+  dependenciasAsignadas: {
+    id: string;
+    fechaInicioTexto: string;
+    fechaFinTexto: string | null;
+    motivoCambio: string | null;
+    dependenciaNombre: string;
+    periodoCodigo: string | null;
+    activa: boolean;
+  }[];
+  seguimientos: {
+    id: string;
+    tipo: string;
+    nota: string;
+    fechaTexto: string;
+  }[];
+  hitos: HitoBecario[] | null;
+  hitosError: string | null;
+};
+
+async function consultarHitosBecario(becarioId: string): Promise<HitoBecario[]> {
   const becario = await db.becario.findUnique({
     where: { id: becarioId },
     select: {
@@ -439,4 +498,165 @@ export async function obtenerHitosBecario(becarioId: string): Promise<HitoBecari
   }
   return hitos.sort((a, b) => b.fecha.getTime() - a.fecha.getTime() || a.id.localeCompare(b.id))
     .slice(0, 100).map(h => ({ ...h, fecha: fechaYmdBogota(h.fecha) }));
+}
+
+export async function obtenerHitosBecario(becarioId: string): Promise<HitoBecario[]> {
+  await requireModule('crm');
+  return consultarHitosBecario(becarioId);
+}
+
+export async function obtenerFichaBecario(
+  becarioId: string,
+): Promise<{ ok: true; data: FichaBecarioData } | { ok: false; error: string }> {
+  await requireModule('crm');
+
+  const hitosPromise = consultarHitosBecario(becarioId)
+    .then((hitos) => ({ hitos, hitosError: null as string | null }))
+    .catch(() => ({
+      hitos: null as HitoBecario[] | null,
+      hitosError: 'No se pudieron cargar los hitos del becario.',
+    }));
+
+  try {
+    const [becario, resumen, resultadoHitos] = await Promise.all([
+      db.becario.findUnique({
+        where: { id: becarioId },
+        select: {
+          id: true,
+          documento: true,
+          promocion: true,
+          programa: true,
+          semestre: true,
+          municipio: true,
+          nivelIngles: true,
+          telefono: true,
+          horasRequeridas: true,
+          servicioPeriodoLectivo: true,
+          usuario: {
+            select: {
+              nombre: true,
+              email: true,
+              activo: true,
+              motivoDesactivacion: true,
+              desactivadoEn: true,
+            },
+          },
+          seguimientos: {
+            orderBy: { fecha: 'desc' },
+            take: 100,
+            select: { id: true, tipo: true, nota: true, fecha: true },
+          },
+          dependenciasAsignadas: {
+            orderBy: [{ fechaInicio: 'desc' }, { creadoEn: 'desc' }],
+            take: 50,
+            select: {
+              id: true,
+              fechaInicio: true,
+              fechaFin: true,
+              motivoCambio: true,
+              dependencia: { select: { nombre: true } },
+              periodo: { select: { codigo: true } },
+            },
+          },
+          solicitudesStaff: {
+            where: { calificacion: { not: null } },
+            orderBy: { evaluadoEn: 'desc' },
+            take: 50,
+            select: {
+              id: true,
+              calificacion: true,
+              observacion: true,
+              evaluadoEn: true,
+              solicitud: {
+                select: {
+                  nombreEvento: true,
+                  dependencia: { select: { nombre: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      resumenHoras(becarioId).catch(() => null),
+      hitosPromise,
+    ]);
+
+    if (!becario || !resumen) {
+      return { ok: false, error: 'Becario no encontrado.' };
+    }
+
+    const evaluaciones = becario.solicitudesStaff.filter(
+      (e): e is typeof e & { calificacion: number } => e.calificacion !== null,
+    );
+    const promedioStaff =
+      evaluaciones.length > 0
+        ? (
+            evaluaciones.reduce((acc, e) => acc + e.calificacion, 0) /
+            evaluaciones.length
+          ).toFixed(1)
+        : null;
+
+    return {
+      ok: true,
+      data: {
+        id: becario.id,
+        documento: becario.documento,
+        promocion: becario.promocion,
+        programa: becario.programa,
+        semestre: becario.semestre,
+        municipio: becario.municipio,
+        nivelIngles: becario.nivelIngles,
+        telefono: becario.telefono,
+        horasRequeridas: becario.horasRequeridas,
+        servicioPeriodoLectivo: becario.servicioPeriodoLectivo,
+        usuario: {
+          nombre: becario.usuario.nombre,
+          email: becario.usuario.email ?? '',
+          activo: becario.usuario.activo,
+          motivoDesactivacion: becario.usuario.motivoDesactivacion,
+          desactivadoEnIso: becario.usuario.desactivadoEn
+            ? becario.usuario.desactivadoEn.toISOString()
+            : null,
+          desactivadoEnTexto: becario.usuario.desactivadoEn
+            ? fechaCortaBogota(becario.usuario.desactivadoEn)
+            : null,
+        },
+        resumen: {
+          horasRegistro: resumen.horasRegistro,
+          cantidadStaff: resumen.cantidadStaff,
+          total: resumen.total,
+          requeridas: resumen.requeridas,
+          porcentaje: resumen.porcentaje,
+        },
+        promedioStaff,
+        solicitudesStaff: evaluaciones.map((ev) => ({
+          id: ev.id,
+          calificacion: ev.calificacion,
+          observacion: ev.observacion,
+          evaluadoEnTexto: ev.evaluadoEn ? fechaCortaBogota(ev.evaluadoEn) : null,
+          eventoNombre: ev.solicitud.nombreEvento,
+          dependenciaNombre: ev.solicitud.dependencia.nombre,
+        })),
+        dependenciasAsignadas: becario.dependenciasAsignadas.map((a) => ({
+          id: a.id,
+          fechaInicioTexto: fechaYmdBogota(a.fechaInicio),
+          fechaFinTexto: a.fechaFin ? fechaYmdBogota(a.fechaFin) : null,
+          motivoCambio: a.motivoCambio,
+          dependenciaNombre: a.dependencia.nombre,
+          periodoCodigo: a.periodo?.codigo ?? null,
+          activa: !a.fechaFin,
+        })),
+        seguimientos: becario.seguimientos.map((s) => ({
+          id: s.id,
+          tipo: s.tipo,
+          nota: s.nota,
+          fechaTexto: fechaCortaBogota(s.fecha),
+        })),
+        hitos: resultadoHitos.hitos,
+        hitosError: resultadoHitos.hitosError,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'No se pudo cargar la ficha del becario.' };
+  }
 }

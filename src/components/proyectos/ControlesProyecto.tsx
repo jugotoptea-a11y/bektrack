@@ -125,7 +125,7 @@ export function PestañasProyecto({
       <div
         role="tablist"
         aria-label="Secciones del proyecto"
-        className="flex overflow-x-auto whitespace-nowrap gap-1 border-b border-neutral-200 scrollbar-subtle print:hidden"
+        className="flex overflow-x-auto overflow-y-hidden whitespace-nowrap gap-1 shadow-[inset_0_-1px_0_0_var(--color-neutral-200)] scrollbar-subtle print:hidden"
       >
         {lista.map(([id, nombre]) => (
           <button
@@ -136,7 +136,7 @@ export function PestañasProyecto({
             onClick={() => setPestana(id)}
             aria-selected={pestana === id}
             aria-controls={`panel-proyecto-${id}`}
-            className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+            className={`shrink-0 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer focus-visible:-outline-offset-2 ${
               pestana === id
                 ? 'border-[#A3161A] text-[#A3161A]'
                 : 'border-transparent text-[#595959] hover:text-[#262626]'

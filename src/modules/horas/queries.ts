@@ -53,6 +53,7 @@ export async function resumenHorasListado(usuarioId?: string) {
       select: {
         id: true,
         documento: true,
+        promocion: true,
         programa: true,
         semestre: true,
         horasRequeridas: true,
@@ -77,6 +78,18 @@ export async function resumenHorasListado(usuarioId?: string) {
     }),
   ]);
 
+  const docs = becarios.map((b) => b.documento);
+  const estudiantesPromo =
+    docs.length > 0
+      ? await db.student.findMany({
+          where: { id: { in: docs } },
+          select: { id: true, promo: true },
+        })
+      : [];
+  const mapaPromoEstudiante = new Map(
+    estudiantesPromo.map((e) => [e.id, e.promo]),
+  );
+
   const mapaRegistro = new Map(
     registrosAgrupados.map((r) => [r.becarioId, Number(r._sum.horas ?? 0)]),
   );
@@ -93,7 +106,11 @@ export async function resumenHorasListado(usuarioId?: string) {
       Math.round((horasRegistro / becario.horasRequeridas) * 100),
     );
     return {
-      becario,
+      becario: {
+        ...becario,
+        promocion:
+          becario.promocion ?? mapaPromoEstudiante.get(becario.documento) ?? '—',
+      },
       horasRegistro,
       cantidadStaff,
       total: horasRegistro,

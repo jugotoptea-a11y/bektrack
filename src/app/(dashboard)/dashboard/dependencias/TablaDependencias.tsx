@@ -1,10 +1,18 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { X } from 'lucide-react';
+import { FiltroColumnaExcel } from '@/app/(dashboard)/dashboard/crm/FiltroColumnaExcel';
 import {
-  FiltroColumnaExcel,
-  type OpcionFiltroColumna,
-} from '@/app/(dashboard)/dashboard/crm/FiltroColumnaExcel';
+  actualizarOrdenMultiple,
+  compararTextoONulo,
+  contarOpciones,
+  obtenerEstadoOrden,
+  ordenarPorCriterios,
+  quitarOrdenMultiple,
+  type CriterioOrden,
+  type DireccionOrden,
+} from '@/lib/tabla-orden';
 import {
   AdministrarDependencia,
   BotonEstadoDependencia,
@@ -32,15 +40,13 @@ export type DependenciaFila = {
 
 type ColumnaOrden = 'nombre' | 'responsable' | 'asignados' | 'registros' | 'estado';
 
-function contarOpciones(valores: string[]): OpcionFiltroColumna[] {
-  const mapa = new Map<string, number>();
-  for (const v of valores) {
-    mapa.set(v, (mapa.get(v) ?? 0) + 1);
-  }
-  return Array.from(mapa.entries())
-    .sort(([a], [b]) => a.localeCompare(b, 'es'))
-    .map(([value, count]) => ({ value, label: value, count }));
-}
+const ETIQUETA_COLUMNA: Record<ColumnaOrden, string> = {
+  nombre: 'Nombre',
+  responsable: 'Responsable',
+  asignados: 'Becarios asignados',
+  registros: 'Registros',
+  estado: 'Estado',
+};
 
 export function TablaDependencias({
   dependencias,
@@ -49,10 +55,7 @@ export function TablaDependencias({
   dependencias: DependenciaFila[];
   todosBecarios: BecarioResumen[];
 }) {
-  const [orden, setOrden] = useState<{
-    col: ColumnaOrden;
-    dir: 'asc' | 'desc';
-  } | null>(null);
+  const [criteriosOrden, setCriteriosOrden] = useState<CriterioOrden<ColumnaOrden>[]>([]);
   const [filtroNombre, setFiltroNombre] = useState<string[]>([]);
   const [filtroResponsable, setFiltroResponsable] = useState<string[]>([]);
   const [filtroEstado, setFiltroEstado] = useState<string[]>([]);
@@ -70,6 +73,14 @@ export function TablaDependencias({
     [dependencias],
   );
 
+  function ordenar(col: ColumnaOrden, dir: DireccionOrden) {
+    setCriteriosOrden((prev) => actualizarOrdenMultiple(prev, col, dir));
+  }
+
+  function quitarOrden(col: ColumnaOrden) {
+    setCriteriosOrden((prev) => quitarOrdenMultiple(prev, col));
+  }
+
   const filasVisibles = useMemo(() => {
     const filtradas = dependencias.filter((d) => {
       if (filtroNombre.length > 0 && !filtroNombre.includes(d.nombre)) return false;
@@ -80,46 +91,83 @@ export function TablaDependencias({
       return true;
     });
 
-    if (!orden) return filtradas;
-
-    return [...filtradas].sort((a, b) => {
-      const mul = orden.dir === 'asc' ? 1 : -1;
-      switch (orden.col) {
-        case 'nombre':
-          return a.nombre.localeCompare(b.nombre, 'es') * mul;
-        case 'responsable':
-          return a.responsable.localeCompare(b.responsable, 'es') * mul;
-        case 'asignados':
-          return (a.asignados.length - b.asignados.length) * mul;
-        case 'registros':
-          return (a.registrosCount - b.registrosCount) * mul;
-        case 'estado':
-          return (Number(a.activa) - Number(b.activa)) * mul;
-      }
-    });
-  }, [dependencias, filtroNombre, filtroResponsable, filtroEstado, orden]);
+    return ordenarPorCriterios(
+      filtradas,
+      criteriosOrden,
+      (a, b, col, dir) => {
+        const mul = dir === 'asc' ? 1 : -1;
+        switch (col) {
+          case 'nombre':
+            return compararTextoONulo(a.nombre, b.nombre, false, dir);
+          case 'responsable':
+            return compararTextoONulo(a.responsable, b.responsable, false, dir);
+          case 'asignados':
+            return (a.asignados.length - b.asignados.length) * mul;
+          case 'registros':
+            return (a.registrosCount - b.registrosCount) * mul;
+          case 'estado':
+            return (Number(a.activa) - Number(b.activa)) * mul;
+        }
+      },
+      (a, b) => a.nombre.localeCompare(b.nombre, 'es'),
+    );
+  }, [dependencias, filtroNombre, filtroResponsable, filtroEstado, criteriosOrden]);
 
   const hayFiltros =
     filtroNombre.length > 0 ||
     filtroResponsable.length > 0 ||
     filtroEstado.length > 0 ||
-    orden !== null;
+    criteriosOrden.length > 0;
+
+  const propsOrden = (col: ColumnaOrden) => {
+    const estado = obtenerEstadoOrden(criteriosOrden, col);
+    return {
+      ordenActivo: estado.dir,
+      prioridadOrden: estado.prioridad,
+      onOrdenar: (dir: DireccionOrden) => ordenar(col, dir),
+      onQuitarOrden: () => quitarOrden(col),
+    };
+  };
 
   return (
     <div className="space-y-2">
       {hayFiltros && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CCCCCC]/70 bg-white px-3.5 py-2 text-xs">
-          <span className="text-[#595959]">
-            Mostrando <strong className="text-[#262626]">{filasVisibles.length}</strong> de{' '}
-            {dependencias.length} dependencias
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[#595959]">
+              Mostrando <strong className="text-[#262626]">{filasVisibles.length}</strong> de{' '}
+              {dependencias.length} dependencias
+            </span>
+            {criteriosOrden.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {criteriosOrden.map((c, idx) => (
+                  <span
+                    key={`orden-${c.col}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#A3161A]/30 bg-white px-2 py-0.5 text-[11px] font-bold text-[#A3161A]"
+                  >
+                    <span>
+                      {idx + 1}. {ETIQUETA_COLUMNA[c.col]} {c.dir === 'asc' ? '↑' : '↓'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => quitarOrden(c.col)}
+                      aria-label={`Quitar orden ${ETIQUETA_COLUMNA[c.col]}`}
+                      className="rounded-full p-0.5 hover:bg-[#A3161A] hover:text-white cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
               setFiltroNombre([]);
               setFiltroResponsable([]);
               setFiltroEstado([]);
-              setOrden(null);
+              setCriteriosOrden([]);
             }}
             className="font-bold text-[#A3161A] hover:underline cursor-pointer"
           >
@@ -135,8 +183,7 @@ export function TablaDependencias({
               <th className="p-3.5">
                 <FiltroColumnaExcel
                   titulo="Nombre"
-                  ordenActivo={orden?.col === 'nombre' ? orden.dir : null}
-                  onOrdenar={(dir) => setOrden({ col: 'nombre', dir })}
+                  {...propsOrden('nombre')}
                   opciones={opcionesNombre}
                   seleccionados={filtroNombre}
                   onAplicarFiltro={setFiltroNombre}
@@ -145,8 +192,7 @@ export function TablaDependencias({
               <th className="p-3.5">
                 <FiltroColumnaExcel
                   titulo="Responsable"
-                  ordenActivo={orden?.col === 'responsable' ? orden.dir : null}
-                  onOrdenar={(dir) => setOrden({ col: 'responsable', dir })}
+                  {...propsOrden('responsable')}
                   opciones={opcionesResponsable}
                   seleccionados={filtroResponsable}
                   onAplicarFiltro={setFiltroResponsable}
@@ -157,23 +203,20 @@ export function TablaDependencias({
                 <FiltroColumnaExcel
                   titulo="Becarios asignados"
                   numerico
-                  ordenActivo={orden?.col === 'asignados' ? orden.dir : null}
-                  onOrdenar={(dir) => setOrden({ col: 'asignados', dir })}
+                  {...propsOrden('asignados')}
                 />
               </th>
               <th className="p-3.5">
                 <FiltroColumnaExcel
                   titulo="Registros"
                   numerico
-                  ordenActivo={orden?.col === 'registros' ? orden.dir : null}
-                  onOrdenar={(dir) => setOrden({ col: 'registros', dir })}
+                  {...propsOrden('registros')}
                 />
               </th>
               <th className="p-3.5">
                 <FiltroColumnaExcel
                   titulo="Estado"
-                  ordenActivo={orden?.col === 'estado' ? orden.dir : null}
-                  onOrdenar={(dir) => setOrden({ col: 'estado', dir })}
+                  {...propsOrden('estado')}
                   opciones={opcionesEstado}
                   seleccionados={filtroEstado}
                   onAplicarFiltro={setFiltroEstado}

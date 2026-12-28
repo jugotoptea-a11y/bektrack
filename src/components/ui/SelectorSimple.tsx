@@ -66,16 +66,20 @@ export function SelectorSimple({
       }
     }
     function alTecla(e: KeyboardEvent) {
-      if (e.key === 'Escape') setAbierto(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setAbierto(false);
+      }
     }
     if (abierto) {
       document.addEventListener('mousedown', alClickFuera);
-      document.addEventListener('keydown', alTecla);
+      document.addEventListener('keydown', alTecla, true);
       if (searchable) setTimeout(() => inputRef.current?.focus(), 0);
     }
     return () => {
       document.removeEventListener('mousedown', alClickFuera);
-      document.removeEventListener('keydown', alTecla);
+      document.removeEventListener('keydown', alTecla, true);
     };
   }, [abierto, searchable]);
 

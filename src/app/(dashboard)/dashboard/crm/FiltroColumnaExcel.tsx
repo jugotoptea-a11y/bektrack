@@ -21,6 +21,8 @@ type Props = {
   numerico?: boolean;
   ordenActivo: 'asc' | 'desc' | null;
   onOrdenar: (dir: 'asc' | 'desc') => void;
+  prioridadOrden?: number | null;
+  onQuitarOrden?: () => void;
   opciones?: OpcionFiltroColumna[];
   seleccionados?: string[]; // vacío = todos seleccionados (sin filtro)
   onAplicarFiltro?: (valores: string[]) => void;
@@ -32,6 +34,8 @@ export function FiltroColumnaExcel({
   numerico = false,
   ordenActivo,
   onOrdenar,
+  prioridadOrden = null,
+  onQuitarOrden,
   opciones,
   seleccionados = [],
   onAplicarFiltro,
@@ -176,6 +180,14 @@ export function FiltroColumnaExcel({
         <span>{titulo}</span>
         {ordenActivo === 'asc' && <ArrowDownAZ className="h-3.5 w-3.5 shrink-0" />}
         {ordenActivo === 'desc' && <ArrowUpZA className="h-3.5 w-3.5 shrink-0" />}
+        {ordenActivo !== null && prioridadOrden != null && (
+          <span
+            aria-label={`Orden ${prioridadOrden}, ${ordenActivo === 'asc' ? 'ascendente' : 'descendente'}`}
+            className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#A3161A] px-1 text-[10px] font-extrabold leading-none text-white tabular-nums"
+          >
+            {prioridadOrden}
+          </span>
+        )}
         <span
           className={`inline-flex h-4 w-4 items-center justify-center rounded ${
             tieneFiltro
@@ -240,6 +252,19 @@ export function FiltroColumnaExcel({
               <ArrowUpZA className="h-4 w-4 shrink-0" />
               <span>{numerico ? 'Ordenar mayor a menor' : 'Ordenar Z → A'}</span>
             </button>
+            {ordenActivo !== null && onQuitarOrden && (
+              <button
+                type="button"
+                onClick={() => {
+                  onQuitarOrden();
+                  setAbierto(false);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#595959] transition-colors hover:bg-[#F7F7F7] hover:text-[#A3161A] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5 shrink-0" />
+                <span>Quitar orden de esta columna</span>
+              </button>
+            )}
           </div>
 
           {/* Multi-selección con checkboxes y buscador */}
