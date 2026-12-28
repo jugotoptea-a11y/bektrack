@@ -517,3 +517,88 @@ Diseño consolidado tras 1 iteración `egm-review-loop` (`egm-implementation-rea
 ### 8.7. Gobernanza (`AGENTS.md` §4)
 
 Al aprobarse e implementarse la Fase 6, los cambios de comportamiento quedan documentados aquí (`docs/SDD.md`), en `docs/ROADMAP.md`, `docs/PRD.md` y `CONTEXT.md`. No dejar archivos temporales `.md` de draft o reportes de revisión dentro del repositorio.
+
+---
+
+## 9. Rediseño de Disciplina: Bug 6 Llamados → 3 Actas, Retiro de Plantillas, Actas PDF en R2 y Vistas Excel *(Fase 7 — Planificada y aprobada)*
+
+Diseño técnico consolidado tras **2 iteraciones `/egm-review-loop`** (`egm-design`, `egm-codebase-details`, `egm-implementation-readiness`) y validado por el usuario. Requerimientos funcionales en [PRD.md](PRD.md) §2.10; fases incrementales en [ROADMAP.md](ROADMAP.md) Fase 7.
+
+### 9.1. Diagnóstico y Resolución del Bug #1 (6 Llamados → 3 Actas)
+
+- **Causas raíz verificadas:**
+  1. En `reconciliarActasEnTx` (`src/modules/disciplina/actions.ts:65-96`), las actas legacy `FIRMADA` (previas a migración #13) tienen `fechaGeneracion = null` y 0 filas en `ActaLlamado`; sus 3 llamados seguían contándose como `libres` mientras `pendientes` excluía el acta `FIRMADA`, disparando un borrador extra (1 `FIRMADA` + 2 `PENDIENTE` = 3 actas para 6 llamados).
+  2. `disciplina/page.tsx` entregaba todas las actas (incluidas `ANULADA`, revocadas y borradores sin emitir) a `PanelDisciplinaBecario.tsx` (L266–268) y `PanelDisciplinaAdmin.tsx` (L1074) sin separación ni filtro por defecto.
+  3. Los borradores excedentes preexistentes en Neon requieren saneamiento SQL idempotente.
+- **Módulo puro `src/modules/disciplina/reglas.ts` (sin `'use server'`, exigido por Next.js 15):**
+  - `WHERE_ACTA_EMITIDA_ACTIVA`: `{ estado: { not: 'ANULADA' }, revocadaEn: null, OR: [{ estado: 'FIRMADA' }, { emitidaEn: { not: null }, archivoStorageKey: { not: null } }] }`.
+  - `calcularVersionActa(acta)`: hash SHA-256 truncado (24 hex) de `${acta.archivoStorageKey}:${acta.actualizadoEn.toISOString()}` (token opaco anti-TOCTOU sin exponer `archivoStorageKey`).
+  - `asegurarExtensionPdf(nombre, fallbackBase, maxLen = 120)`: sanitiza, elimina `.pdf` duplicado y garantiza extensión única `.pdf`.
+- **Partición disjunta en `reconciliarActasEnTx`:**
+  - Toda acta `FIRMADA` no revocada con filas en `ActaLlamado` (`v12` o `v13`) descuenta y protege sus llamados vía `WHERE_ACTA_EMITIDA_ACTIVA`.
+  - Toda acta `FIRMADA` no revocada con `0` filas en `ActaLlamado` (`a.estado === 'FIRMADA' && !a.revocadaEn && (a._count?.llamadosVinculados ?? 0) === 0`) descuenta `3` vía `cupoLegacy`.
+  - Borradores puros: `!a.emitidaEn && !a.archivoStorageKey && !a.revocadaEn && a.estado !== 'FIRMADA'`.
+  - `requeridos = Math.floor(Math.max(0, libres - actasLegacyFirmadas.length * 3) / 3)`. Reconcilia únicamente borradores puros (anula excedente en `numeroCiclo DESC` con `visibleBecario: false`; reactiva anulados en `numeroCiclo ASC` antes de crear nuevos con `@default(false)`).
+
+### 9.2. Modelo de Datos, Migración #14 (`CURRENT_SCHEMA_VERSION = 'v13-actas-pdf-r2'`) y Cuota R2
+
+> [!IMPORTANT]
+> **Regla Prisma 6 obligatoria:** `prisma/migrations/20261228000100_actas_pdf_r2/migration.sql` **NO** debe contener `DROP INDEX "AsignacionDependencia_becario_activa_key"`.
+
+- **`prisma/schema.prisma`:**
+  - Eliminar modelo `PlantillaActa`. Conservar `ActaLlamado` (`onDelete: Cascade`).
+  - En `ActaCompromiso`: retirar `plantillaId`, `plantilla`, `textoResueltoSnapshot`, `nombreSnapshot`, `llamadosSnapshot`; añadir `visibleBecario Boolean @default(false)`, `archivoNombre String?`, `archivoMime String?`, `archivoTamano Int?`, `archivoStorageKey String?`, `firmadaEn DateTime?`, `firmadaPorId String?` e índice `@@index([becarioId, estado, revocadaEn])`.
+- **Migración #14 forward-only (`prisma/migrations/20261228000100_actas_pdf_r2/migration.sql`):**
+  1. `DROP CONSTRAINT IF EXISTS "ActaCompromiso_plantillaId_fkey"`, `DROP COLUMN IF EXISTS` de las 4 columnas de plantilla/snapshot y `DROP TABLE IF EXISTS "PlantillaActa"`.
+  2. `ADD COLUMN` de las 7 columnas nuevas + `CREATE INDEX "ActaCompromiso_becarioId_estado_revocadaEn_idx"`.
+  3. **Limpieza de actas `v12` `PENDIENTE` sin PDF:** `DELETE FROM "ActaLlamado"` y `UPDATE "ActaCompromiso"` (reseteando `emitidaEn`, `fechaGeneracion`, `emitidaPorId`, `visibleBecario = false`, `actualizadoEn = CURRENT_TIMESTAMP`) donde `estado = 'PENDIENTE' AND ("emitidaEn" IS NOT NULL OR "fechaGeneracion" IS NOT NULL) AND "archivoStorageKey" IS NULL AND "revocadaEn" IS NULL`.
+  4. **Backfill `FIRMADA`:** `UPDATE "ActaCompromiso" SET "visibleBecario" = true, "firmadaEn" = COALESCE("firmadaEn", "actualizadoEn"), "actualizadoEn" = CURRENT_TIMESTAMP WHERE "estado" = 'FIRMADA' AND "revocadaEn" IS NULL`.
+  5. **Saneamiento CTE del Bug #1:** calcula `llamados_libres` (excluyendo vínculos a `estado <> 'ANULADA' AND revocadaEn IS NULL AND (estado = 'FIRMADA' OR (emitidaEn IS NOT NULL AND archivoStorageKey IS NOT NULL))`), `legacy_firmadas` (`estado = 'FIRMADA' AND revocadaEn IS NULL AND NOT EXISTS (ActaLlamado)`), y `borradores_rank` (`ROW_NUMBER() OVER (PARTITION BY "becarioId", "periodoId" ORDER BY "numeroCiclo" ASC, "creadoEn" ASC, "id" ASC)` vs `GREATEST(0, FLOOR((COALESCE(ll.libres, 0) - COALESCE(lf.total_legacy, 0) * 3) / 3.0))`), anulando `rn > requeridos` con `estado = 'ANULADA'`, `visibleBecario = false`, `motivoAnulacion = 'Ajuste automático de consistencia (3 llamados vigentes = 1 acta).'`, `anuladaEn = CURRENT_TIMESTAMP` y `actualizadoEn = CURRENT_TIMESTAMP`.
+- **Cuota R2 compartida (`src/lib/r2-quota.ts`) y `eliminarBecario`:**
+  - `Excusa` + `ActaCompromiso` comparten la partición de **2 GB** (`MAX_BYTES_EXCUSAS` / alias `MAX_BYTES_DISCIPLINA`, `ParticionCuota = 'EXCUSA' | 'ACTA' | 'PROYECTO'`, lock `(7001, 1)`), manteniendo **7.5 GB** intactos para `PROYECTO` (9.5 GB totales).
+  - Helper `obtenerUsoDisciplinaR2(client)` defensivo (`agg?._sum?.soporteTamano ?? 0` + `agg?._sum?.archivoTamano ?? 0`), reutilizado en `reservarCuotaR2` y en los pre-chequeos de `radicarExcusa` y `emitirActaCompromiso`. El mensaje de error conserva la subcadena `'límite de almacenamiento'`.
+  - **Orden obligatorio de locks (anti-deadlock):** siempre `bloquearActas` → `reservarCuotaR2`, nunca inverso.
+  - En `eliminarBecario` (`src/modules/crm/actions.ts`): consultar `excusas.soporteStorageKey` y `actas.archivoStorageKey` (defensivo `(becario.actas ?? [])`) **dentro** de `db.$transaction` antes de `tx.becario.delete` y borrar en R2 tras el `COMMIT`.
+
+### 9.3. Máquina de Estados, Server Actions y `GET /api/disciplina/actas/[id]/pdf`
+
+| Sub-estado | `estado` | `emitidaEn` | `archivoStorageKey` | `visibleBecario` | `revocadaEn` | Visible Becario |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Borrador sin PDF** | `PENDIENTE` | `null` | `null` | `false` | `null` | No |
+| **Emitida oculta** | `PENDIENTE` | `!= null` | `!= null` | `false` | `null` | No |
+| **Emitida visible** | `PENDIENTE` | `!= null` | `!= null` | `true` | `null` | **Sí** (ver PDF + firmar) |
+| **Firmada (con PDF)** | `FIRMADA` | `!= null` | `!= null` | `true` / `false` | `null` | Sí (si `visibleBecario`) |
+| **Firmada sin PDF (legacy / v12)** | `FIRMADA` | `null` o `!= null` | `null` | `true` / `false` | `null` | Sí (si `visibleBecario`, sin PDF) |
+| **Auto-anulada (borrador)** | `ANULADA` | `null` | `null` | `false` | `null` | No |
+| **Revocada (terminal)** | `ANULADA` | conserva | conserva | `false` | `!= null` | No |
+
+- **Server Actions (`src/modules/disciplina/actions.ts`, todas las mutaciones de actas serializadas bajo `bloquearActas`):**
+  - `emitirActaCompromiso(formData: FormData)` *(solo `ADMIN`, `{ timeout: 20_000 }`)*: valida `actaId`, fecha estricta `/^\d{4}-\d{2}-\d{2}$/` + `parseFechaBogota`, exactamente **3 `llamadoIds` distintos**, `visibleBecario` y `archivo` (`File` obligatorio si `!actaPre.archivoStorageKey`; opcional al editar acta emitida oculta). Pre-valida `estado === 'PENDIENTE'`, `!revocadaEn`, **`!visibleBecario`** (anti-TOCTOU) y los 3 llamados **antes** de subir a R2; valida `r2Configurado()`, `<= 3 MB`, `application/pdf` + magic bytes `%PDF-`, y delta neto `Math.max(0, archivo.size - (acta.archivoTamano ?? 0))`. Captura `subirObjetoR2` devolviendo `{ ok: false, mensaje }`; dentro de `tx`, toda validación fallida lanza `EmisionActaError` (clase privada) para garantizar `if (nuevaKey) await eliminarObjetoR2(nuevaKey)` en `catch`. Tras `COMMIT`, elimina `anteriorKey` (best-effort) y revalida `/dashboard/disciplina` y `/dashboard/crm`.
+  - `cambiarVisibilidadActa(actaId, visible)` *(solo `ADMIN`)*: bloquea `visible = true` si `archivoStorageKey === null && estado !== 'FIRMADA'`; permite ocultar/mostrar actas emitidas y `FIRMADA` sin PDF.
+  - `firmarActaBecario(actaId, aceptacion, versionDocumento)` *(solo `BECARIO`)*: exige `aceptacion === true`, ownership, `estado === 'PENDIENTE'`, `emitidaEn !== null`, `archivoStorageKey !== null`, `visibleBecario === true`, `revocadaEn === null`, `periodo.visibleBecario === true` y `calcularVersionActa(actaActual) === versionDocumento` (anti-TOCTOU); guarda `estado = 'FIRMADA'`, `firmadaEn`, `firmadaPorId` y revalida `/dashboard/disciplina` y `/dashboard/crm`.
+  - `marcarActaFirmada(actaId, observaciones?)` *(solo `ADMIN`)*: rechaza `observaciones > 1000` chars; exige `estado === 'PENDIENTE'`, `emitidaEn != null`, `archivoStorageKey != null`, `revocadaEn == null`; guarda `firmadaEn`, `firmadaPorId` y conserva `visibleBecario`.
+  - `revocarActaCompromiso(actaId, motivo, recrearBorrador = false)` *(solo `ADMIN`)*: permite revocar `revocadaEn == null` donde `estado = 'FIRMADA'` o (`estado = 'PENDIENTE' && emitidaEn != null && archivoStorageKey != null`); fija `estado = 'ANULADA'`, `visibleBecario = false`, conserva PDF en R2.
+  - `comprobarLlamadosLibres`: usa `WHERE_ACTA_EMITIDA_ACTIVA`.
+  - Eliminar `guardarPlantillaActa`, `prepararActaCompromiso`, `plantillas.ts`, `acta-pdf.ts`, `acta-config.ts`, `/api/disciplina/actas/preview`, `src/assets/*`, `pdf-lib`, `@pdf-lib/fontkit`, `outputFileTracingIncludes` en `next.config.ts` (conservando `serverExternalPackages: ['pdf-parse']`), `ACTA_FIRMA_R2_KEY` en `.env.example` y regla de firma en `.gitignore`.
+- **`GET /api/disciplina/actas/[id]/pdf` (`runtime = 'nodejs'`):** `requireApiUser(['ADMIN', 'BECARIO'])`; `403` para `BECARIO` si no es dueño, `!periodo.visibleBecario`, `!visibleBecario`, `revocadaEn != null`, `estado === 'ANULADA'` o `!archivoStorageKey`; `409` para `ADMIN` sin PDF; `502` ante fallo R2; literal `'Content-Type': 'application/pdf'`, `'Content-Security-Policy': "frame-ancestors 'none'"`, `CABECERAS_DESCARGA_PRIVADA`, nombre vía `asegurarExtensionPdf`, e `inline` solo cuando `?modo=ver` (de lo contrario `attachment`).
+
+### 9.4. Consultas Compartidas, Vistas Excel y CRM
+
+- **`src/modules/disciplina/queries.ts` (sin `'use server'`):**
+  - `calcularNumerosAparicion(becarioIds)`: consulta `actaCompromiso` con `becarioId: { in: becarioIds }, estado: { not: 'ANULADA' }, revocadaEn: null` y ordena inmutablemente por `creadoEn ASC, numeroCiclo ASC, id ASC` (reutilizado en Admin, Excel y Becario).
+  - Lookup `db.student.findMany({ where: { id: { in: docs } }, select: { id: true, promo: true, correo: true } })`: `promocion = becario.promocion ?? est?.promo ?? '—'`, `correo = becario.usuario.email ?? est?.correo ?? '—'`.
+  - `obtenerActasAdmin(periodoId, { incluirAnuladas = false })` y `obtenerLlamadosAdmin(periodoId, { incluirAnulados = false })` (`disciplina/page.tsx` los invoca con `true` para contadores y toggles cliente; `/api/disciplina/exportar` usa el parámetro `?incluirAnulados`, default `false`).
+  - `obtenerActasBecario(becarioId, periodoId)`: filtra `visibleBecario: true, revocadaEn: null, estado: { not: 'ANULADA' }`, incluye `llamados` vinculados y `versionDocumento`.
+- **Exportación Excel (`src/modules/disciplina/exportar.ts` + `GET /api/disciplina/exportar`, `runtime = 'nodejs'`):**
+  - `requireApiUser(['ADMIN'])`, `tipo: z.enum(['actas', 'llamados'])` (`400` si inválido), `periodoParam = params.get('periodo')?.trim() || undefined` validado estrictamente contra `obtenerPeriodosVisibles('ADMIN')` (`404` si el código no existe; sin fallback silencioso).
+  - Hoja **`Actas`:** `N° Aparición` (entero o `''`), `Promoción`, `Documento` (texto), `Becario`, `Correo`, `Semestre` (entero o `''`), `Fecha` (`YYYY-MM-DD`), `Estado` (`Firmada` / `No firmada` / `Revocada` / `Anulada`).
+  - Hoja **`Llamados`:** `Promoción`, `Documento` (texto), `Becario`, `Correo`, `Semestre` (entero o `''`), `Fecha` (`YYYY-MM-DD`), `Tipo de evento` (`Reunión` / `Apoyo Staff` / `Institucional / Manual`), `Motivo` (nombre de reunión/jornada o motivo).
+  - Todas las celdas de texto sanitizadas con `textoExcelSeguro()` (`src/lib/excel-seguro.ts`) y cabeceras `CABECERAS_DESCARGA_PRIVADA` desde `@/lib/api-guards`.
+- **UI (`PanelDisciplinaAdmin.tsx` y `PanelDisciplinaBecario.tsx`):**
+  - Tablas estilo Excel con **paridad funcional completa con `TablaCrmBecarios.tsx`** (`Directiva OP-A`): buscador global en vivo, contador `Mostrando X de Y`, `FiltroColumnaExcel` en encabezados con autofiltros (checkboxes + búsqueda interna), multi-orden acumulable vía `src/lib/tabla-orden.ts` (`criteriosOrden = []` inicial, badges numéricos `1`, `2`, ..., `compararTextoONulo` enviando nulos/`'—'` al final), chips removibles de **Orden activo** y **Filtros activos**, botón **"Limpiar todo"**, toggles `"Mostrar anuladas/revocadas"` / `"Mostrar anulados"` apagados por defecto, botones `"Descargar Excel"`, modal de emisión con validación cliente `<= 3 MB` (evita `413` crudo de Vercel a 4.5 MB) + selector de 3 llamados incluyendo propios del acta en edición (`actaActivaId === null || actaActivaId === acta.id`), enlaces PDF con `rel="noopener noreferrer"` y modal `"Firmar acta"` en el portal del becario.
+- **CRM (`src/modules/crm/actions.ts`):** añadir `firmadaEn: true` en `consultarHitosBecario` (L458–460, L475–479) y emitir hito `{ id: 'acta-firmada:' + a.id, tipo: 'ACTA', fecha: a.firmadaEn, titulo: 'Acta firmada', detalle: 'Ciclo ' + a.numeroCiclo }`.
+
+### 9.5. Alternativas Evaluadas y Riesgos Clave
+
+- **Alternativas descartadas:** guardar PDF en PostgreSQL `bytea` (infla Neon frente a R2 ya existente); crear 3.ª partición R2 fija (recorta cupo de Excusas); generar `.xlsx` en navegador (añade ~500 KB al bundle y rompe patrón de `/api/proyectos/exportar`); editar la migración #13 (rompe checksums en `_prisma_migrations`); añadir columna `tipoEvento` redundante en BD (riesgo de drift con `eventoId`/`jornadaStaffId`); relajar `X-Frame-Options: DENY` para `<iframe>` PDF; exportar constantes no-`async` desde `'use server'` (prohibido en Next.js 15).
+- **Riesgos mitigados:** preservación de `"AsignacionDependencia_becario_activa_key"`, anti-TOCTOU (`versionDocumento` + bloqueo de edición en visible + `bloquearActas`), limpieza R2 ante rollback (`EmisionActaError`) y en `eliminarBecario` (lectura dentro de `tx`), límite 4.5 MB de Vercel (validación cliente 3 MB), CSP `frame-ancestors 'none'` en `?modo=ver`, y límite conocido de actas legacy `FIRMADA` sin `ActaLlamado` (aritmética protegida por `cupoLegacy` y revocabilidad habilitada).

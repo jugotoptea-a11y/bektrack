@@ -1,14 +1,18 @@
 import { NextResponse } from 'next/server';
 import { requireApiUser, CABECERAS_DESCARGA_PRIVADA } from '@/lib/api-guards';
 import { db } from '@/lib/db';
-import { sanitizarNombreArchivo } from '@/lib/r2';
-import { generarActaPdf } from '@/modules/disciplina/acta-pdf';
+import { obtenerObjetoR2 } from '@/lib/r2';
+import { asegurarExtensionPdf } from '@/modules/disciplina/reglas';
 
 export const runtime = 'nodejs';
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
   const auth = await requireApiUser(['ADMIN', 'BECARIO']);
   if (!auth.ok) return auth.response;
+
   const { id } = await params;
   const acta = await db.actaCompromiso.findUnique({
     where: { id },
@@ -17,46 +21,58 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       becario: { include: { usuario: { select: { id: true, nombre: true } } } },
     },
   });
+
   if (!acta) {
     return NextResponse.json(
       { error: 'Acta no encontrada.' },
       { status: 404, headers: CABECERAS_DESCARGA_PRIVADA },
     );
   }
+
   if (
     auth.usuario.rol === 'BECARIO' &&
     (acta.becario.usuario.id !== auth.usuario.id ||
       !acta.periodo.visibleBecario ||
-      !acta.fechaGeneracion ||
-      acta.revocadaEn)
+      !acta.visibleBecario ||
+      acta.revocadaEn !== null ||
+      acta.estado === 'ANULADA' ||
+      !acta.archivoStorageKey)
   ) {
     return NextResponse.json(
       { error: 'No autorizado.' },
       { status: 403, headers: CABECERAS_DESCARGA_PRIVADA },
     );
   }
-  if (!acta.textoResueltoSnapshot) {
+
+  if (!acta.archivoStorageKey) {
     return NextResponse.json(
-      { error: 'El acta aún no tiene una emisión.' },
+      { error: 'El acta aún no tiene un archivo PDF cargado.' },
       { status: 409, headers: CABECERAS_DESCARGA_PRIVADA },
     );
   }
-  const nombreActa = acta.nombreSnapshot ?? acta.becario.usuario.nombre;
+
   try {
-    const pdf = await generarActaPdf(acta.textoResueltoSnapshot, nombreActa);
-    const nombre = sanitizarNombreArchivo(`acta-${nombreActa}-${acta.numeroCiclo}.pdf`);
-    return new Response(new Uint8Array(pdf), {
+    const { body } = await obtenerObjetoR2(acta.archivoStorageKey);
+    const modo = new URL(request.url).searchParams.get('modo');
+    const disposicion = modo === 'ver' ? 'inline' : 'attachment';
+    const nombre = asegurarExtensionPdf(
+      acta.archivoNombre,
+      `acta-${acta.becario.usuario.nombre}-${acta.numeroCiclo}`,
+    );
+
+    return new Response(body, {
       headers: {
         ...CABECERAS_DESCARGA_PRIVADA,
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${nombre}"`,
+        'Content-Security-Policy': "frame-ancestors 'none'",
+        'Content-Disposition': `${disposicion}; filename="${nombre}"`,
       },
     });
   } catch (error) {
-    console.error('[actas/pdf] Error interno al generar PDF del acta:', error);
+    console.error('[actas/pdf] Error al obtener PDF desde R2:', error);
     return NextResponse.json(
-      { error: 'No se pudo generar el PDF del acta.' },
-      { status: 500, headers: CABECERAS_DESCARGA_PRIVADA },
+      { error: 'No se pudo obtener el PDF del acta desde almacenamiento.' },
+      { status: 502, headers: CABECERAS_DESCARGA_PRIVADA },
     );
   }
 }

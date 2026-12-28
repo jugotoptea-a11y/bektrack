@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     registroHoras: { create: vi.fn() },
     solicitudStaffJornada: { findUnique: vi.fn() },
     excusa: { findUnique: vi.fn(), update: vi.fn(), aggregate: vi.fn() },
+    actaCompromiso: { aggregate: vi.fn() },
     $transaction: vi.fn(),
   },
   guard: vi.fn(),
@@ -118,6 +119,7 @@ describe('Bloque B', () => {
     expect(await radicarExcusa(undefined, form)).toContain('no coincide');
     form.set('soporte', new File(['%PDF-1.4\n'], 'archivo.pdf', { type: 'application/pdf' }));
     mocks.db.excusa.aggregate.mockResolvedValue({ _sum: { soporteTamano: MAX_BYTES_BUCKET } });
+    mocks.db.actaCompromiso.aggregate.mockResolvedValue({ _sum: { archivoTamano: 0 } });
     expect(await radicarExcusa(undefined, form)).toContain('límite de almacenamiento');
   });
   it('clasifica nuevas, duplicadas e inválidas en la previsualización', async () => {
@@ -183,7 +185,7 @@ describe('Bloque B', () => {
       excusa: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       llamadoAtencion: { updateMany: vi.fn(), count: vi.fn().mockResolvedValue(2) },
       actaCompromiso: {
-        findMany: vi.fn().mockResolvedValue([{ id: 'a', numeroCiclo: 1, estado: 'PENDIENTE', fechaGeneracion: null, revocadaEn: null }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'a', numeroCiclo: 1, estado: 'PENDIENTE', emitidaEn: null, archivoStorageKey: null, revocadaEn: null, _count: { llamadosVinculados: 0 } }]),
         update: vi.fn(),
       },
     };

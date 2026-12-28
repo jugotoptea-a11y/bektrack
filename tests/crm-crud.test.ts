@@ -17,27 +17,31 @@ const {
   seguimientoCreate,
   seguimientoFindFirst,
   executeRaw,
+  eliminarObjetoR2,
   transaction,
 } = vi.hoisted(() => {
+  const becarioFindUnique = vi.fn();
   const becarioDelete = vi.fn();
   const usuarioUpdate = vi.fn();
   const usuarioDelete = vi.fn();
   const seguimientoCreate = vi.fn();
   const seguimientoFindFirst = vi.fn();
   const executeRaw = vi.fn();
+  const eliminarObjetoR2 = vi.fn().mockResolvedValue(undefined);
   return {
     requireModule: vi.fn(),
-    becarioFindUnique: vi.fn(),
+    becarioFindUnique,
     becarioDelete,
     usuarioUpdate,
     usuarioDelete,
     seguimientoCreate,
     seguimientoFindFirst,
     executeRaw,
+    eliminarObjetoR2,
     transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         $executeRaw: executeRaw,
-        becario: { delete: becarioDelete },
+        becario: { findUnique: becarioFindUnique, delete: becarioDelete },
         usuario: { update: usuarioUpdate, delete: usuarioDelete },
         seguimiento: { create: seguimientoCreate, findFirst: seguimientoFindFirst },
       }),
@@ -47,6 +51,7 @@ const {
 
 vi.mock('@/lib/guards', () => ({ requireModule }));
 vi.mock('@/lib/estado-usuario', () => ({ invalidarEstadoUsuarios: vi.fn() }));
+vi.mock('@/lib/r2', () => ({ eliminarObjetoR2 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/db', () => ({
   db: {
@@ -62,29 +67,37 @@ describe('CRUD integral de becarios (Admin)', () => {
     expect(requireModule).toHaveBeenCalledWith('crm');
   });
 
-  it('ordena los hitos fechados sin consultar registros de horas', async () => {
+  it('ordena los hitos fechados sin consultar registros de horas e incluye Acta firmada', async () => {
     const fecha = new Date('2026-04-01T12:00:00Z');
+    const firmada = new Date('2026-04-02T12:00:00Z');
     const revocada = new Date('2026-04-03T12:00:00Z');
     becarioFindUnique.mockResolvedValueOnce({
       id: 'b', creadoEn: fecha, llamados: [], proyectosMiembro: [],
-      actas: [{ id: 'a', numeroCiclo: 1, creadoEn: fecha, emitidaEn: fecha, revocadaEn: revocada, anuladaEn: revocada, motivoRevocacion: 'Corrección' }],
+      actas: [{ id: 'a', numeroCiclo: 1, creadoEn: fecha, emitidaEn: fecha, firmadaEn: firmada, revocadaEn: revocada, anuladaEn: revocada, motivoRevocacion: 'Corrección' }],
       dependenciasAsignadas: [{ id: 'd', fechaInicio: fecha, fechaFin: null, motivoCambio: null, dependencia: { nombre: 'Biblioteca' } }],
     });
     const hitos = await obtenerHitosBecario('b');
     expect(hitos[0]).toEqual(expect.objectContaining({ titulo: 'Acta revocada', fecha: '2026-04-03' }));
+    expect(hitos).toContainEqual(expect.objectContaining({ id: 'acta-firmada:a', titulo: 'Acta firmada', fecha: '2026-04-02' }));
     const consulta = becarioFindUnique.mock.calls.at(-1)?.[0];
     expect(consulta.select).not.toHaveProperty('registros');
     expect(hitos.some(h => h.tipo === 'DEPENDENCIA')).toBe(true);
   });
 
-  it('elimina al becario con llamados vinculados mediante las cascadas del esquema', async () => {
+  it('elimina al becario y borra en R2 soportes de excusas y PDFs de actas tras el COMMIT', async () => {
+    eliminarObjetoR2.mockClear();
     becarioFindUnique.mockResolvedValueOnce({
-      id: 'b', usuarioId: 'u', excusas: [],
-      actas: [{ llamadosVinculados: [{ llamadoId: 'l' }] }],
+      id: 'b',
+      usuarioId: 'u',
+      excusas: [{ soporteStorageKey: 'excusas/2026-1/b/s1.pdf' }],
+      actas: [{ archivoStorageKey: 'actas/2026-1/b/a1.pdf' }, { archivoStorageKey: null }],
     });
     expect((await eliminarBecario('b')).ok).toBe(true);
     expect(becarioDelete).toHaveBeenCalledWith({ where: { id: 'b' } });
     expect(usuarioDelete).toHaveBeenCalledWith({ where: { id: 'u' } });
+    expect(eliminarObjetoR2).toHaveBeenCalledWith('excusas/2026-1/b/s1.pdf');
+    expect(eliminarObjetoR2).toHaveBeenCalledWith('actas/2026-1/b/a1.pdf');
+    expect(eliminarObjetoR2).toHaveBeenCalledTimes(2);
   });
   it('exige motivo de al menos 3 caracteres al desactivar un becario', async () => {
     const res = await cambiarEstadoBecario('bec_1', false, '  ');
