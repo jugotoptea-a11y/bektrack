@@ -2,39 +2,89 @@ name: CI
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [dev, main]
   push:
-    branches: [develop, main]
+    branches: [dev, main]
 
 jobs:
-  lint:
+  prisma-guard:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci # validate no se conecta; solo exige la variable
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard anti-DROP INDEX en índices parciales protegidos
+        run: |
+          FOUND=0
+          for f in $(find apps/web/prisma/migrations -name '*.sql'); do
+            if sed 's/--.*//' "$f" | grep -niE 'DROP[[:space:]]+INDEX.*(AsignacionDependencia_becario_activa_key|ProyectoMiembro|Usuario_admin_activo)'; then
+              echo "ERROR: $f intenta eliminar un índice parcial protegido."
+              FOUND=1
+            fi
+          done
+          exit "$FOUND"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @becatrack/web prisma:validate
+
+  contracts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci
-      - run: npm run lint
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @becatrack/contracts typecheck
+      - run: pnpm --filter @becatrack/contracts lint
+      - run: pnpm --filter @becatrack/contracts test
 
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci
-      - run: npm test
-
-  build:
-    needs: [lint, test]
+  web:
+    needs: [prisma-guard, contracts]
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci # el build no se conecta; solo necesita la variable
       DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
-      AUTH_SECRET: ci-secret
+      AUTH_SECRET: ci-secret-placeholder-minimum-length
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci
-      - run: npm run build
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @becatrack/web exec prisma generate
+      - run: pnpm --filter @becatrack/web typecheck
+      - run: pnpm --filter @becatrack/web lint
+      - run: pnpm --filter @becatrack/web test
+      - run: pnpm --filter @becatrack/web build
+
+  mobile:
+    needs: [contracts]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @becatrack/mobile typecheck
+      - run: pnpm --filter @becatrack/mobile lint
