@@ -37,7 +37,7 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
 ## 3. Diseño Técnico — Bloque A
 
 > [!IMPORTANT]
-> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v12-actas-plantillas'`. Hay **13 migraciones SQL versionadas**: 12 aplicadas en Neon (`20261226000100_asignacion_dependencia_temporal/` incluida) y la migración #13 (`20261227000100_actas_plantillas/`) en `dev`, pendiente de ejecutar `npm run db:deploy`.
+> `src/lib/db.ts` está en `CURRENT_SCHEMA_VERSION = 'v14-mobile-auth-push'`. Hay **16 migraciones SQL versionadas**: 12 aplicadas históricamente en Neon (`20261226000100_asignacion_dependencia_temporal/` incluida) y `#13`–`#16` (`actas_plantillas`, `actas_pdf_r2`, `periodos_backfill_legacy`, `mobile_auth_push_ratelimit`) pendientes de verificar/aplicar vía `npm run db:deploy` en `Gate 0`.
 
 ### 3.1. Calendario (`src/app/(dashboard)/dashboard/eventos/CalendarioEventos.tsx`)
 - **Esquema Prisma (`Evento` + `EventoConvocado`):**
@@ -170,14 +170,14 @@ Para requerimientos funcionales ver [PRD.md](PRD.md). Para fases ver [ROADMAP.md
   - CRM (`TablaCrmBecarios.tsx`, `CeldaAjustableCrm.tsx`, `GestionBecario.tsx`, `crm/[id]/page.tsx`): columna `Dependencia` (reemplazó `Estado` / `Periodo Lectivo` en Fase 4; `SelectorPeriodoLectivo` se mantiene en `crm/[id]/page.tsx` bloqueado cuando `!b.activo`), estilo `Desvinculado` en filas inactivas; `GestionBecario` compacto usa `<dialog>` nativo (`showModal()`, scroll y `Escape`); `SelectorHorasMeta` sincroniza con `useEffect` y muestra error inline.
   - Feedback y modales: `src/components/ui/EstadoMensaje.tsx` unifica mensajes de éxito/error en los 8 formularios principales; `PanelDisciplinaAdmin.tsx` reemplazó `window.prompt` por `<dialog>` nativo validado; `ModalDetalleEvento.tsx` extraído desde `CalendarioEventos.tsx` con `Escape` y `role="dialog"`.
   - `disciplina/page.tsx` y `tareas/page.tsx`: etiquetas en español y badges semánticos compartidos (`proyectos-etiquetas.ts`), `SelectorPeriodoBarra.tsx` reutilizado y `timeZone: 'America/Bogota'` en `tareas/page.tsx`.
-  - `Horario` (`src/modules/horario/components/*.tsx`): en Fase 5 se eliminó `horario.css` y se migró a Tailwind v4 con tokens CUC (ver §7.4 y ajustes pendientes en §7.5).
+  - `Horario` (`src/modules/horario/components/*.tsx`): en Fase 5 se migró a Tailwind v4 con tokens CUC (sin imports a `horario.css`; el archivo huérfano `src/modules/horario/horario.css` queda marcado para borrado en `Gate 0` `G0.3`).
 - **Refactorización y limpieza técnica (implementada en local — sin cambios de esquema):**
   - `src/lib/fechas.ts` (100% puro sin `zod` para cliente y servidor): centraliza `fechaYmdBogota`, `hoyBogotaYmd`, `esFechaCalendarioValida`, `parseFechaBogota` (rollover check y soporte `datetime-local` `-05:00`) y `finDeHoyBogota`.
   - `src/lib/r2.ts`: incluye `sanitizarNombreArchivo(nombre, maxLen = 200)` y pares *magic bytes* OOXML/ZIP corregidos (`0x03 0x04`, `0x05 0x06`, `0x07 0x08`).
   - `src/lib/api-guards.ts`: `requireApiUser(rolesPermitidos?: Rol[])` valida `auth()`, `obtenerEstadoUsuario()` (`activo` + `dependenciaActiva`) y normaliza `401`/`403` con `CABECERAS_DESCARGA_PRIVADA` en los 5 endpoints (`excusas/soporte`, `proyectos/archivos`, `proyectos/exportar`, `eventos/[id]/exportar`, `pusher/autorizar`).
   - Limpieza UI/assets ejecutada: eliminados los 5 SVGs boilerplate de `public/`, reubicado `MisSolicitudesStaff.tsx` en `apoyos-staff/`, y extraído `ModalDetalleEvento.tsx` desde `CalendarioEventos.tsx`. Descartados por YAGNI: dividir `proyectos/actions.ts` y `FormDependencia.tsx`.
   - **Hardening de auditoría técnica (2026-12-26, ver `H1.1–H1.4` / `H2.1–H2.3` en `ROADMAP.md`):**
-    - *Serverless / Vercel:* `estado-usuario.ts` omite `cacheEstado` (60 s) cuando `process.env.VERCEL === '1'`; `limite-intentos.ts` (`Map` local) se mantiene para EC2 de un contenedor (pendiente store compartido si escala a multi-instancia/Vercel).
+    - *Serverless / Vercel:* `estado-usuario.ts` omite `cacheEstado` (60 s) cuando `process.env.VERCEL === '1'`; en Fase 8 (`557e485`), `limite-intentos.ts` fue migrado del `Map` en memoria a persistencia en PostgreSQL (`IntentoLogin`) para soportar despliegues serverless multi-instancia.
     - *Contrato RPC en Proyectos:* validar `obtenerEstadoUsuario` en acciones/ramas `ADMIN` sin invocar `requireModule()` (que lanza `NEXT_REDIRECT` y rompe retornos `{ ok, mensaje }`).
     - *Integridad y R2:* en `eliminarBecario`, borrar objetos R2 **únicamente tras el `COMMIT` SQL**; en `excusas/[id]/soporte`, usar `Content-Disposition: attachment` + `verificarMagicBytes`; bloquear borrado físico de solicitudes Staff `APROBADA` y verificar `_count.solicitudesStaff` en `eliminarPerfil`.
     - *Descartado por YAGNI:* paginación en tablas de ~105 becarios, reescritura a `createMany` de transacciones pequeñas (usar `{ timeout: 20_000 }`), librerías custom de modales/confirmaciones (preferir `<dialog>` nativo), reemplazo masivo de hex existentes a `@theme inline` (solo migración oportunista en archivos tocados) y máquinas ARIA `listbox`/`option` manuales.
@@ -203,7 +203,10 @@ Diseño consolidado tras 2 rondas Goldfish (`egm-design`, `egm-codebase-details`
 
 ---
 
-## 7. Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(Fase 5 — Mergeado en `dev` `b9ce98e`, cierre unificado `F5.7` en curso)*
+## 7. Pulido UI/UX, Reconstrucción de Horario y Rediseño de Disciplina / Actas PDF *(Fase 5 — Completada en `f4de11c` / `f227950`; `PlantillaActa`/`pdf-lib` retirados en Fase 7 §9)*
+
+> [!NOTE]
+> Sección conservada como referencia histórica de Fase 5. El subsistema `PlantillaActa`, la generación PDF server-side con `pdf-lib`/`@pdf-lib/fontkit`, `/api/disciplina/actas/preview`, `src/assets/*` y `ACTA_FIRMA_R2_KEY` fueron **retirados en Fase 7 (§9)**, y `ModalHitosBecario.tsx` fue reemplazado por `ModalFichaBecario.tsx` en Fase 6 (§8.4).
 
 Requerimientos funcionales en [PRD.md](PRD.md) §2.9; tareas archivo por archivo en [ROADMAP.md](ROADMAP.md) (Fase 5). *(Aprobado tras 2 iteraciones `egm-review-loop`, 0 Blockers.)*  
 Activos de referencia: `C:\Users\sebas\OneDrive\Documents\OP-A\2026\ACTAS Y LLAMADOS\ACTAS\3`.
@@ -520,7 +523,7 @@ Al aprobarse e implementarse la Fase 6, los cambios de comportamiento quedan doc
 
 ---
 
-## 9. Rediseño de Disciplina: Bug 6 Llamados → 3 Actas, Retiro de Plantillas, Actas PDF en R2 y Vistas Excel *(Fase 7 — Planificada y aprobada)*
+## 9. Rediseño de Disciplina: Bug 6 Llamados → 3 Actas, Retiro de Plantillas, Actas PDF en R2 y Vistas Excel *(Fase 7 — `F7.1–F7.3` implementadas en `6a84089`/`9fd89ff`; pendiente `F7.4` en Neon)*
 
 Diseño técnico consolidado tras **2 iteraciones `/egm-review-loop`** (`egm-design`, `egm-codebase-details`, `egm-implementation-readiness`) y validado por el usuario. Requerimientos funcionales en [PRD.md](PRD.md) §2.10; fases incrementales en [ROADMAP.md](ROADMAP.md) Fase 7.
 
@@ -621,12 +624,7 @@ Requerimientos funcionales y frontera Web-Only en [PRD.md](PRD.md) §2.11; roadm
   - `actions.ts` web y Route Handlers `/api/v1/**` actúan como adaptadores delgados sobre el mismo `service.ts` sin reescribir la UI web.
   - **Integridad de dominio:** `cerrarJornadaStaffService` y `cerrarAsistenciaYEmitirLlamadosService` se extraen en `src/modules/disciplina/service.ts` (preservando `reconciliarActasEnTx` y `bloquearActas`).
 - **Regla anti-deadlock entre actores:** cada fase (F8–F11) ejecuta un micro-paso secuencial **`Paso X.0`** donde `ACTOR 2` congela y mergea `packages/contracts/**` en `main` antes de abrir las ramas paralelas de `ACTOR 1` y `ACTOR 2`.
-- **Nota de implementación `ACTOR 1` (Fase 8 pre-`Paso 8.0a`):** mientras el corte estructural a `apps/web/` (`Paso 8.0a`) no se haya mergeado en `main`, las rutas `apps/web/...` de §10 se mapean a raíz (`prisma/`, `src/`, `public/`, `tests/`, `next.config.ts`, `.env.example`) con un **bridge temporal mínimo** `src/lib/contracts-bridge.ts` (solo enums, códigos de error, requests y `ClientPolicySchema`; **no** incluye esquemas de respuesta/sobre ni es independiente de `@/lib/permissions` todavía, porque importa `type { Rol }`). **Checklist de retiro tras `Paso 8.0a` + merge `ACTOR2`:**
-  1. Verificar `"@becatrack/contracts": "workspace:*"` en `apps/web/package.json` y `transpilePackages: ['@becatrack/contracts']` en `apps/web/next.config.ts`.
-  2. Verificar paridad de símbolos exportados (`PRISMA_ENUM_REGISTRY`, `utf8ByteLength`, `esTokenExpoValido`, `EXPO_TOKEN_REGEX`, `PaginationQuerySchema`, `ApiMeta`, `FieldErrors`, `ERROR_HTTP_STATUS`, `ClientPolicySchema`, `AuthUser`, `NewPasswordSchema`, `LoginRequestSchema`, compatibilidad del tipo `Rol` con `@/lib/permissions`).
-  3. Reemplazar **tanto** `'@/lib/contracts-bridge'` **como** el import relativo `'./contracts-bridge'` (`src/lib/api-v1.ts:11`) por `'@becatrack/contracts'` en: `src/lib/api-v1.ts`, `src/lib/api-guards.ts`, `src/lib/mobile-auth.ts`, `src/lib/expo-push.ts`, `src/modules/cuenta/service.ts`, las 10 rutas `src/app/api/v1/**` y `tests/contracts-parity.test.ts` (ampliando esta última para validar payloads representativos).
-  4. Eliminar `apps/web/src/lib/contracts-bridge.ts`.
-  5. Validar con `pnpm --filter @becatrack/web typecheck && pnpm --filter @becatrack/web test -- tests/contracts-parity.test.ts`.
+- **Estado tras `Paso 8.0a`, `G0.3` y `F8.7`:** el monorepo `pnpm@9` ya está estructurado en `apps/web/`, `apps/mobile/` y `packages/contracts/` con `eslint.boundaries.mjs`, manifiestos completos y `.github/workflows/ci.yml` actualizado (`[dev, main]`, `pnpm@9`, jobs `prisma-guard`/`contracts`/`web`/`mobile`). El bridge temporal `contracts-bridge.ts` fue eliminado, todos los consumidores de `apps/web` y `apps/web/src/lib/permissions.ts` importan/re-exportan directamente desde `@becatrack/contracts`, `packages/contracts/src/auth.ts` valida `SemverLikeSchema` y `.max(512)`, `apps/mobile` alinea tipos (`PushDevice`, `{ ok: true; desactivados: number }`), fallback `'1.0.0'` y orden de desregistro push en `cambiar-clave.tsx`, y los 10 endpoints `/api/v1/*` registran `setActor(...)` de forma uniforme. Pendiente del usuario: `pnpm install` (generar `pnpm-lock.yaml`), `Gate 0` (`G0.1`/`G0.2`/`G0.4`), verificación monorepo y cutover Vercel (`Root Directory = apps/web`).
 
 ### 10.2. Esquema Prisma de Migración #16 (`CURRENT_SCHEMA_VERSION = 'v14-mobile-auth-push'`)
 
@@ -658,6 +656,6 @@ Requerimientos funcionales y frontera Web-Only en [PRD.md](PRD.md) §2.11; roadm
 ### 10.4. Retiro de `/api/mobile/*`, PWA Instalable en `apps/web` y Dependencias Móviles Fijadas
 
 - Las 5 rutas legacy `src/app/api/mobile/**` se retiran en Fase 8 al activarse `/api/v1/*`.
-- **PWA instalable (Fase 8 — `ACTOR 1`, sin dependencias npm):** `apps/web/src/app/manifest.ts` (`MetadataRoute.Manifest`), `apps/web/public/icons/{icon-192,icon-512,icon-maskable-512}.png`, `apps/web/src/app/offline/page.tsx`, `apps/web/src/components/pwa/PwaRegister.tsx` (montado en `apps/web/src/app/layout.tsx`) y `apps/web/public/sw.js` con cabeceras `Content-Type: application/javascript; charset=utf-8`, `Cache-Control: no-cache, no-store, must-revalidate` y `Service-Worker-Allowed: /` en `apps/web/next.config.ts`.
+- **PWA instalable (Fase 8 — `ACTOR 1`, ubicada en `apps/web/`, sin dependencias npm):** `apps/web/src/app/manifest.ts` (`MetadataRoute.Manifest`), `apps/web/public/icons/{icon-192,icon-512,icon-maskable-512}.png`, `apps/web/src/app/offline/page.tsx`, `apps/web/src/components/pwa/PwaRegister.tsx` (montado en `apps/web/src/app/layout.tsx`) y `apps/web/public/sw.js` con cabeceras `Content-Type: application/javascript; charset=utf-8`, `Cache-Control: no-cache, no-store, must-revalidate` y `Service-Worker-Allowed: /` en `apps/web/next.config.ts`.
   - **Regla de seguridad del Service Worker:** estrictamente `network-only` para `/api/*`, `/dashboard/*` (HTML/RSC) y URLs externas/R2 (no interceptar `mode === 'navigate'` cross-origin con `event.respondWith` para preservar `Content-Disposition`/redirecciones en PDFs firmados). Nunca cachear datos autenticados ni PII en dispositivos compartidos. Solo precarga `/offline`, los 3 íconos PWA y `/logo-opcion-atlantico.png` (usar `caches.match('/offline')` y `caches.match(url.pathname)`).
 - Dependencias cerradas de `apps/mobile`: `expo-router`, `StyleSheet` nativo (sin NativeWind), `@expo-google-fonts/red-hat-display`, `expo-font`, `@tanstack/react-query`, `expo-secure-store`, `expo-network`, `pusher-js`, `expo-notifications`, `expo-constants`, `expo-camera`, `react-native-qrcode-svg`, `react-native-svg`, `expo-image-manipulator`, `expo-document-picker`, `expo-file-system`, `expo-sharing`, `expo-web-browser`, `expo-haptics` y (Fase 10+) `@sentry/react-native`.

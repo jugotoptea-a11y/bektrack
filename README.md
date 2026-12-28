@@ -5,7 +5,7 @@
 **BECATRACK** es la plataforma de gestión de becarios de la **Universidad de la Costa (CUC)** construida en **Next.js 15 (App Router) + React 19 + TypeScript + Prisma 6 + Auth.js v5** sobre **PostgreSQL 16 (Neon)** y almacenamiento privado en **Cloudflare R2**, desplegada en **Vercel** con tres roles (**ADMIN**, **BECARIO**, **DEPENDENCIA**), diseño inspirado en **Atomic CRM** bajo el **Manual Normativo de Marca CUC**, y en evolución hacia un **monorepo `pnpm@9`** (`apps/web` PWA instalable + `apps/mobile` Expo SDK 54 + `packages/contracts` Zod puro).
 
 🌐 **Documentación operativa:**
-- **Producción actual:** **Vercel + Neon + Cloudflare R2** *(el workflow `.github/workflows/deploy.yml` de AWS EC2 es legacy y está marcado para retiro en Gate 0)*.
+- **Producción actual:** **Vercel + Neon + Cloudflare R2** *(monorepo `pnpm@9` con `Root Directory = apps/web` en Vercel)*.
 
 ## Documentación del proyecto
 
@@ -46,7 +46,7 @@ Landing page pública renderizada en el servidor (**React Server Components**) b
 
 #### Autenticación Multicapa y Protección Anti-Fuerza Bruta (`/login`)
 El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.ts`, `src/lib/acceso.ts` y `src/lib/limite-intentos.ts`:
-* **Rate Limiting en Memoria (`MAX_FALLOS = 5`, `BLOQUEO_MS = 15 min`):** Bloquea temporalmente el identificador tras 5 intentos fallidos consecutivos y purga entradas expiradas al alcanzar `MAX_ENTRADAS = 2000` para prevenir agotamiento de memoria (DoS).
+* **Rate Limiting Persistente en PostgreSQL (`MAX_FALLOS = 5`, `BLOQUEO_MS = 15 min`):** Persiste los intentos fallidos en la tabla `IntentoLogin` (`src/lib/limite-intentos.ts`, operaciones `async` transaccionales aptas para despliegues serverless multi-instancia en Vercel), bloqueando temporalmente el identificador tras 5 fallos consecutivos y limpiando ventanas expiradas automáticamente.
 * **Mitigación de enumeración y ataques de tiempo:** `buscarUsuario()` agrupa los hashes únicos de `bcryptjs` y los evalúa en paralelo antes de filtrar candidatos, manteniendo una sesión **JWT firmada de 8 horas** con `AUTH_SECRET`.
 * **Resolución polimórfica de credenciales:** Permite acceso unificado para el administrador único (`login === 'admin'`, garantizado por índice parcial `Usuario_admin_activo` en PostgreSQL), becarios (`Usuario.email`) y las 70 dependencias activas (`Dependencia.email`).
 
@@ -76,7 +76,7 @@ Subsistemas de ingesta documental y consulta de intersección de intervalos en `
 
 #### Asistencia con Código QR Dinámico Firmado con HMAC-SHA256 (`/dashboard/eventos`)
 Implementación de credenciales efímeras anti-suplantación en `src/modules/asistencia/token.ts` y `resumen.ts`:
-* **Firma criptográfica y ventana de validez (`VIGENCIA_TOKEN_MS`):** El código QR del becario no expone únicamente el documento; serializa `<becarioId>.<timestampMs>.<hmacSha256>` firmado con `AUTH_SECRET` y validado con comparación en tiempo constante (`crypto.timingSafeEqual`), rechazando tokens alterados (`motivo: 'firma'`) o capturas de pantalla expiradas (`motivo: 'vencido'`).
+* **Firma criptográfica v2 y ventana de validez (`VIGENCIA_TOKEN_MS = 60 s`):** El código QR del becario no expone el documento; serializa `<becarioId>.<nbfMs>.<expMs>.<hmac>` firmado con `QR_SIGNING_SECRET` (tolerancia de reloj `5 s`, generación en lote de 8 tokens escalonados vía `emitirLoteTokensQr` y verificación de respaldo legacy de 3 partes con `AUTH_SECRET`) y validado con comparación en tiempo constante (`crypto.timingSafeEqual`), rechazando tokens alterados (`motivo: 'firma'`), prematuros (`motivo: 'no_vigente'`) o expirados (`motivo: 'vencido'`).
 * **Idempotencia e integridad referencial:** La restricción única compuesta `@@unique([eventoId, becarioId, tipo])` garantiza a nivel de motor PostgreSQL que cada becario registre como máximo un evento `INICIO` y un evento `FIN` por reunión (y `procesarEscaneoQr` rechaza eventos `CANCELADA`), calculando automáticamente el estado (`COMPLETA`, `PARCIAL`, `AUSENTE`), las horas redondeadas a media hora (`horasEntre()`) y el reporte descargable en `.xlsx` vía `ExcelJS` (`/dashboard/eventos/[id]/exportar`).
 
 ![Módulo de Asistencia y Escáner QR](docs/img/05-asistencia-qr.png)
@@ -137,34 +137,33 @@ Función pura y testeada unitariamente en `src/modules/tareas/semaforo.ts` (`col
 * **Node.js 20 LTS** o superior (verificado en v22), **Git**, **pnpm 9** (para el monorepo `apps/web` + `apps/mobile` + `packages/contracts`) y una cuenta gratuita en **Neon** ([neon.tech](https://neon.tech)) con PostgreSQL 16.
 * Almacenamiento **Cloudflare R2** para soportes privados de `Excusa`, `ActaCompromiso` y `ProyectoArchivo` (cuota compartida de 9.5 GB: 2 GB Disciplina / 7.5 GB Proyectos).
 
-### Instalación paso a paso (layout actual antes de `Paso 8.0a`)
+### Instalación paso a paso (Monorepo `pnpm@9`)
 
 ```bash
 git clone https://github.com/jugotoptea-a11y/bektrack.git
 cd bektrack
-git checkout main         # Gate 0 y Paso 8.0a se ejecutan sobre main (ci.yml actual escucha [develop, main])
-cp .env.example .env      # completar DATABASE_URL, DIRECT_URL (Neon) y AUTH_SECRET
-npm install
-npm run db:migrate
-npm run db:seed
-npm run dev
+cp apps/web/.env.example apps/web/.env   # completar DATABASE_URL, DIRECT_URL (Neon) y AUTH_SECRET
+pnpm install
+pnpm db:migrate
+pnpm db:seed
+pnpm dev:web
 ```
 
-### Arquitectura Monorepo objetivo (`pnpm@9`, Fases 8–12)
+### Arquitectura Monorepo (`pnpm@9`, Fases 8–12)
 
-Una vez ejecutado el corte estructural **`Paso 8.0a`** en `main`, la estructura será:
+El repositorio está organizado como un monorepo `pnpm@9` (`pnpm-workspace.yaml` + `.npmrc` aislado + `eslint.boundaries.mjs`):
 * `apps/web` (`@becatrack/web`): único backend + app web Next.js 15 + **PWA instalable** en Vercel (`Root Directory = apps/web`).
 * `apps/mobile` (`@becatrack/mobile`): app móvil nativa **Expo SDK 54** (Expo Router, `StyleSheet` nativo con tokens CUC, `SecureStore`, `@tanstack/react-query`, `expo-notifications`).
 * `packages/contracts` (`@becatrack/contracts`): esquemas y tipos puros con **`zod@3.24.2`** (16 enums, errores `/api/v1/*`, auth, push, permisos y políticas de versión), sin Prisma, Node ni Tailwind.
 
-> **PWA instalable (Fase 8, `ACTOR 1`):** `apps/web` incluirá `manifest.ts`, `/offline`, `PwaRegister.tsx` y `public/sw.js` estrictamente **`network-only`** para `/api/*`, `/dashboard/*` y URLs prefirmadas de R2 (sin cachear datos autenticados ni PII).
+> **PWA instalable (Fase 8, `ACTOR 1` — en `apps/web/`):** incluye `apps/web/src/app/manifest.ts`, `apps/web/src/app/offline/page.tsx`, `apps/web/src/components/pwa/PwaRegister.tsx`, íconos `apps/web/public/icons/*` y `apps/web/public/sw.js` estrictamente **`network-only`** para `/api/*`, `/dashboard/*` y URLs prefirmadas de R2 (sin cachear datos autenticados ni PII).
 
 ### Pruebas móviles por LAN o túnel (Expo)
 
-Cuando `Paso 8.0a` y la API `/api/v1/*` estén activos *(hoy siguen vigentes las 5 rutas legacy `src/app/api/mobile/**` hasta `F8.4`)*:
-1. Levanta el backend web escuchando en tu red local (`http://<TU_IP_LAN>:3000`).
-2. Configura `EXPO_PUBLIC_API_URL=http://<TU_IP_LAN>:3000` (o la URL HTTPS de un túnel seguro como `cloudflared` / `ngrok` si pruebas fuera de la misma red Wi-Fi).
-3. Para notificaciones push remotas (FCM v1 / APNs), utiliza un **EAS Development Build** (`eas.json` perfil `development`), ya que Expo Go omite el registro remoto de push en SDK 54.
+Las 10 rutas base de la API `/api/v1/*` están implementadas en `apps/web/src/app/api/v1/**` *(y las 5 rutas legacy `api/mobile/**` fueron retiradas)*:
+1. Levanta el backend web escuchando en tu red local (`pnpm dev:web` en `http://<TU_IP_LAN>:3000`).
+2. Configura `EXPO_PUBLIC_API_URL=http://<TU_IP_LAN>:3000` (o la URL HTTPS de un túnel seguro como `cloudflared` / `ngrok` si pruebas fuera de la misma red Wi-Fi) e inicia con `pnpm dev:mobile`.
+3. Para notificaciones push remotas (FCM v1 / APNs), utiliza un **EAS Development Build** (`apps/mobile/eas.json` perfil `development`), ya que Expo Go omite el registro remoto de push en SDK 54.
 
 ### Cuentas y carga de datos
 
@@ -181,10 +180,12 @@ Para ejecutar `npm run db:seed`, configura `DATABASE_URL` con la base de destino
 ## 3. Build, Verificación y Despliegue (Vercel + Neon + Cloudflare R2)
 
 ```bash
-npm run lint     # ESLint (next/core-web-vitals + next/typescript)
-npm test         # Pruebas unitarias Vitest
-npm run build    # prisma generate && next build
-npm run db:deploy # Aplica migraciones pendientes usando DIRECT_URL en Neon
+pnpm prisma:validate  # Valida apps/web/prisma/schema.prisma
+pnpm typecheck        # TypeScript en contracts, web y mobile
+pnpm lint             # ESLint + reglas de frontera monorepo
+pnpm test             # Vitest en @becatrack/contracts y @becatrack/web
+pnpm build:web        # prisma generate && next build en apps/web
+pnpm db:deploy        # Aplica migraciones pendientes usando DIRECT_URL en Neon
 ```
 
 * **Producción:** **Vercel** ejecuta el build y sirve `Next.js 15` (App Router, Server Actions y Route Handlers). Las migraciones de Prisma se aplican manualmente con `DIRECT_URL` (`npx prisma migrate status` y `npm run db:deploy`) preservando índices parciales (`"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`).
@@ -216,7 +217,7 @@ flowchart TD
 | **Tiempo real** | **Pusher Sandbox** | Actualizaciones en vivo del escáner/asistencia QR de `ADMIN` sobre canales `private-*`. |
 | **Push móvil** | **Expo Push (FCM v1 / APNs)** | Notificaciones multi-dispositivo (`DispositivoPush`) ejecutadas fuera del path crítico vía `after()`. |
 | **Cliente móvil** | **Expo SDK 54 (`apps/mobile`)** | App nativa para `BECARIO`, `DEPENDENCIA` y `ADMIN` compartiendo `@becatrack/contracts`. |
-| **CI** | **GitHub Actions (`ci.yml`)** | Actual: `lint`, `test` y `build` con `npm ci` en `[develop, main]`. Objetivo tras `Paso 8.0a`: `pnpm@9`, `typecheck` y jobs `contracts`/`web`/`mobile`. |
+| **CI** | **GitHub Actions (`ci.yml`)** | Monorepo `pnpm@9` en `[dev, main]`: jobs `prisma-guard` (anti-`DROP INDEX` + `prisma validate`), `contracts`, `web` y `mobile`. |
 
 ---
 
@@ -225,83 +226,45 @@ flowchart TD
 ```text
 bektrack/
 ├─ .github/
-│  ├─ workflows/ci.yml              # lint, pruebas y build en cada PR
-│  ├─ workflows/deploy.yml          # workflow legacy EC2 (retirar en Gate 0)
+│  ├─ workflows/ci.yml              # CI monorepo pnpm@9 (prisma-guard, contracts, web, mobile)
 │  └─ CODEOWNERS
 ├─ packages/
-│  └─ contracts/                    # @becatrack/contracts (Paso 8.0b — Zod puro, 16 enums, auth, push, meta)
+│  └─ contracts/                    # @becatrack/contracts (Zod puro, 16 enums, auth, push, meta, permisos + tests)
 ├─ apps/
-│  └─ mobile/                       # @becatrack/mobile (F8.5 — shell Expo Router, tokens CUC, api-client, auth-store, push-client)
-├─ docs/img/                        # capturas de pantalla de la plataforma
-├─ prisma/
-│  ├─ schema.prisma                 # modelo relacional PostgreSQL 16 (27 modelos y 12 enums; 16 enums tras Migración #16)
-│  ├─ migrations/                   # 15 migraciones SQL incrementales versionadas
-│  └─ seed.ts                       # sincronización idempotente de padrón, horarios y dependencias
-├─ public/                          # estáticos: logo institucional CUC / Opción Atlántico
-├─ src/
-│  ├─ app/
-│  │  ├─ layout.tsx                 # componente raíz (html, body, fuente local Red Hat Display)
-│  │  ├─ globals.css                # Tailwind v4 y tokens del Manual de Marca CUC (#A3161A)
-│  │  ├─ page.tsx                   # landing page pública
-│  │  ├─ login/                     # formulario de acceso + Server Action
-│  │  ├─ api/                       # NextAuth, rutas móviles legacy (retirar en F8), soportes R2, actas PDF/Excel, archivos/exportación proyectos y Pusher
-│  │  └─ (dashboard)/
-│  │     ├─ layout.tsx              # Sidebar + verificación de sesión en servidor
-│  │     └─ dashboard/
-│  │        ├─ page.tsx             # panel principal filtrado según el rol
-│  │        ├─ cuenta/              # cambio seguro de contraseña personal
-│  │        ├─ metricas/            # métricas ejecutivas (ADMIN)
-│  │        ├─ crm/                 # directorio CRM, ModalFichaBecario.tsx + ficha individual [id]/page.tsx
-│  │        ├─ horario/             # motor de disponibilidad + carga CSV/PDF (/gestion)
-│  │        ├─ eventos/             # calendario unificado, reuniones, escáner QR y exportación Excel (.xlsx)
-│  │        ├─ apoyos-staff/        # turnos Staff asignados al becario
-│  │        ├─ conteo-horas/        # progreso acumulado sin consultas N+1
-│  │        ├─ registro-horas/      # registro directo de horas sociales (tope 500 h) + ModalRegistroHoras.tsx
-│  │        ├─ dependencias/        # administración, importador CSV/Excel y asignación temporal
-│  │        ├─ solicitudes-staff/   # solicitudes multijornada, valoración 1–5 y cierre de jornadas
-│  │        ├─ disciplina/          # excusas con soporte R2, llamados de atención y actas PDF
-│  │        ├─ periodos/            # periodos académicos y matriz de visibilidad por rol
-│  │        ├─ proyectos/           # proyectos MVP + v1.1, tareas y vista de carga (/carga)
-│  │        ├─ staff/               # redirección legacy a /dashboard/eventos
-│  │        ├─ asistencia/          # redirección legacy a /dashboard/eventos
-│  │        └─ tareas/              # tablero de compromisos con semáforo automático
-│  ├─ components/
-│  │  ├─ calendario/                # tipos y utilidades compartidas de calendario
-│  │  ├─ proyectos/                 # controles y formularios de proyectos
-│  │  ├─ ui/                        # BarraProgreso, CucLogo, EstadoMensaje y selectores
-│  │  └─ layout/                    # Sidebar.tsx y SidebarShell.tsx
-│  ├─ modules/                      # lógica de negocio, consultas y Server Actions por módulo
-│  │  ├─ crm/actions.ts
-│  │  ├─ cuenta/actions.ts
-│  │  ├─ dependencias/              # actions.ts + importar.ts
-│  │  ├─ disciplina/              # actions.ts, exportar.ts, queries.ts y reglas.ts
-│  │  ├─ horario/                   # actions.ts, constants.ts y 7 componentes Tailwind v4 (horario.css huérfano pendiente G0.3)
-│  │  ├─ asistencia/                # token.ts (HMAC), resumen.ts, queries.ts, actions.ts y 5 componentes
-│  │  ├─ horas/                     # actions.ts + queries.ts (agregación groupBy)
-│  │  ├─ periodos/actions.ts
-│  │  ├─ proyectos/                 # actions.ts, auth.ts, queries.ts y tareas.ts
-│  │  ├─ solicitudes-staff/         # actions.ts, queries.ts, evaluacion.ts y becario.ts
-│  │  └─ tareas/                    # actions.ts + semaforo.ts
-│  ├─ lib/
-│  │  ├─ db.ts                      # singleton PrismaClient
-│  │  ├─ permissions.ts             # matriz única de verdad rol -> 13 módulos (duplicada temporalmente en packages/contracts/src/permissions.ts hasta F8.3)
-│  │  ├─ guards.ts                  # requireModule() con validación de estado
-│  │  ├─ api-guards.ts              # requireApiUser() y cabeceras privadas de descarga
-│  │  ├─ acceso.ts                  # verificación polimórfica de credenciales
-│  │  ├─ estado-usuario.ts          # caché TTL 60s fuera de Vercel con deduplicación en vuelo
-│  │  ├─ limite-intentos.ts         # protección anti-fuerza bruta en memoria
-│  │  ├─ fechas.ts                  # utilidades puras America/Bogota
-│  │  ├─ periodo.ts                 # helpers de periodos académicos
-│  │  ├─ r2.ts / r2-quota.ts        # cliente Cloudflare R2 y cuota atómica (2 GB / 7.5 GB)
-│  │  ├─ pusher.ts / expo-push.ts   # tiempo real (canales privados) y notificaciones push
-│  │  └─ proyectos-etiquetas.ts     # etiquetas y clases semánticas compartidas
-│  ├─ auth.config.ts                # configuración Auth.js compatible con Edge
-│  ├─ auth.ts                       # proveedor Credentials con Prisma y bcrypt
-│  └─ middleware.ts                 # protección Edge en /dashboard/:path*
-├─ tests/                           # 16 suites de pruebas unitarias Vitest (+ packages/contracts/tests)
-├─ .env.example                     # plantilla de variables de entorno
-├─ next.config.ts                   # cabeceras HTTP, serverExternalPackages y bodySizeLimit 10MB
-├─ vitest.config.ts                 # configuración del runner de pruebas unitarias
+│  ├─ mobile/                       # @becatrack/mobile (Expo SDK 54, Expo Router, tokens CUC, api-client, auth-store, push-client)
+│  └─ web/                          # @becatrack/web (Next.js 15 App Router + PWA + API /api/v1/*)
+│     ├─ prisma/
+│     │  ├─ schema.prisma           # modelo relacional PostgreSQL 16 (31 modelos y 16 enums)
+│     │  ├─ migrations/             # 16 migraciones SQL incrementales versionadas (#13–#16 por verificar/aplicar en Neon)
+│     │  └─ seed.ts                 # sincronización idempotente de padrón, horarios y dependencias
+│     ├─ public/                    # estáticos: logo institucional CUC / Opción Atlántico, sw.js e íconos PWA (public/icons/*)
+│     ├─ src/
+│     │  ├─ app/
+│     │  │  ├─ layout.tsx           # componente raíz (html, body, fuente local Red Hat Display, themeColor y PwaRegister)
+│     │  │  ├─ globals.css          # Tailwind v4 y tokens del Manual de Marca CUC (#A3161A)
+│     │  │  ├─ manifest.ts          # Web App Manifest (PWA instalable)
+│     │  │  ├─ offline/             # página de respaldo sin conexión (/offline)
+│     │  │  ├─ page.tsx             # landing page pública
+│     │  │  ├─ login/               # formulario de acceso + Server Action
+│     │  │  ├─ api/                 # NextAuth, API móvil /api/v1/* (10 rutas), soportes R2, actas PDF/Excel, archivos/exportación proyectos y Pusher
+│     │  │  └─ (dashboard)/
+│     │  │     ├─ layout.tsx        # Sidebar + verificación de sesión en servidor
+│     │  │     └─ dashboard/        # paneles por rol (metricas, crm, horario, eventos, apoyos-staff, conteo-horas, registro-horas, dependencias, solicitudes-staff, disciplina, periodos, proyectos, tareas, cuenta)
+│     │  ├─ components/             # calendario/, proyectos/, pwa/PwaRegister.tsx, ui/, layout/
+│     │  ├─ modules/                # lógica de negocio, consultas, servicios y Server Actions por módulo
+│     │  ├─ lib/                    # db.ts (v14-mobile-auth-push), permissions.ts (re-exporta @becatrack/contracts), guards.ts, api-guards.ts, api-v1.ts, service-result.ts, mobile-auth.ts, acceso.ts, estado-usuario.ts, limite-intentos.ts, logger.ts, post-response.ts, fechas.ts, proyecto-fechas.ts, periodo.ts, excel-seguro.ts, tabla-orden.ts, r2.ts, r2-quota.ts, pusher.ts, pusher-auth.ts, expo-push.ts, push-transport.ts, proyectos-etiquetas.ts
+│     │  ├─ auth.config.ts          # configuración Auth.js compatible con Edge
+│     │  ├─ auth.ts                 # proveedor Credentials con Prisma y bcrypt
+│     │  └─ middleware.ts           # protección Edge en /dashboard/:path*
+│     ├─ tests/                     # 18 suites de pruebas unitarias Vitest
+│     ├─ .env.example               # plantilla de variables de entorno
+│     ├─ next.config.ts             # cabeceras HTTP, transpilePackages, serverExternalPackages y bodySizeLimit 10MB
+│     └─ vitest.config.ts           # configuración del runner de pruebas unitarias
+├─ docs/                            # PRD.md, SDD.md, ROADMAP.md e img/
+├─ eslint.boundaries.mjs            # fronteras de importación entre contracts, web y mobile
+├─ pnpm-workspace.yaml              # definición de workspaces pnpm@9
+├─ .npmrc                           # node-linker=isolated, shamefully-hoist=false
+├─ package.json                     # scripts raíz del monorepo
 └─ README.md
 ```
 
@@ -329,18 +292,20 @@ bektrack/
 
 ### 6.1. Esquema Relacional (`prisma/schema.prisma`)
 
-El esquema relacional sobre PostgreSQL 16 + Prisma 6 cuenta con **27 modelos**, **12 enumeraciones** *(16 tras la Migración #16 en Fase 8)* y **15 migraciones SQL versionadas** (`#13/#14/#15` por verificar/aplicar en Neon en Gate 0) organizados por dominio (`Usuario`, `Becario`, `Dependencia`, `AsignacionDependencia`, `Seguimiento`, `PromedioAcademico`, `PeriodoAcademico`, `RegistroHoras`, `SolicitudStaff`, `SolicitudStaffJornada`, `SolicitudStaffBecario`, `Evento`, `EventoConvocado`, `Escaneo`, `Excusa`, `LlamadoAtencion`, `ActaCompromiso`, `ActaLlamado`, `Tarea`, `Proyecto`, `ProyectoMiembro`, `ProyectoEtapa`, `ProyectoArchivo`, `ProyectoTarea`, `Student`, `Schedule`, y `AsignacionStaff` legacy).
+El esquema relacional sobre PostgreSQL 16 + Prisma 6 cuenta con **31 modelos**, **16 enumeraciones** y **16 migraciones SQL versionadas** (`#13/#14/#15/#16` por verificar/aplicar en Neon en `Gate 0`) organizados por dominio (`Usuario`, `Becario`, `Dependencia`, `AsignacionDependencia`, `Seguimiento`, `PromedioAcademico`, `PeriodoAcademico`, `RegistroHoras`, `SolicitudStaff`, `SolicitudStaffJornada`, `SolicitudStaffBecario`, `Evento`, `EventoConvocado`, `Escaneo`, `Excusa`, `LlamadoAtencion`, `ActaCompromiso`, `ActaLlamado`, `Tarea`, `Proyecto`, `ProyectoMiembro`, `ProyectoEtapa`, `ProyectoArchivo`, `ProyectoTarea`, `Student`, `Schedule`, `AsignacionStaff` legacy, y los 4 modelos de Fase 8: `SesionMovil`, `DispositivoPush`, `IntentoLogin` y `UploadIntentR2`).
 
 ### 6.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
 
-La suite automatizada en `tests/` consta de **16 archivos de prueba** (incluyendo `permissions`, `limite-intentos`, `dependencias`, `semaforo`, `asistencia`, `cierre-tecnico`, `auditoria-hallazgos`, `tabla-orden`, `proyectos` y `disciplina-actas`), ejecutados actualmente en el job `CI` (`.github/workflows/ci.yml` vía `npm test` y `vitest.config.ts`). Adicionalmente existe `packages/contracts/tests/contracts.test.ts` (`Paso 8.0b`), pendiente de cablearse en `CI` cuando se ejecute `Paso 8.0a` (`pnpm@9`).
+La suite automatizada consta de **18 archivos de prueba** en `apps/web/tests/` (incluyendo `permissions`, `limite-intentos`, `dependencias`, `semaforo`, `asistencia`, `cierre-tecnico`, `auditoria-hallazgos`, `tabla-orden`, `proyectos`, `disciplina-actas`, `api-v1-auth-push` y `contracts-parity`) más `packages/contracts/tests/contracts.test.ts`, ejecutados vía `pnpm test` y en el pipeline `CI` (`.github/workflows/ci.yml`).
 
-Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en todas las rutas (`/:path*`):
-* `X-Frame-Options: DENY` (mitigación de Clickjacking)
-* `X-Content-Type-Options: nosniff` (prevención de MIME-sniffing)
-* `Referrer-Policy: strict-origin-when-cross-origin`
-* `Permissions-Policy: camera=(self), microphone=(), geolocation=()` (habilita cámara exclusivamente en el propio origen para el lector QR de asistencia)
-* `poweredByHeader: false` (oculta la huella `X-Powered-By: Next.js`)
+Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP:
+* En `/sw.js`: `Content-Type: application/javascript; charset=utf-8`, `Cache-Control: no-cache, no-store, must-revalidate` y `Service-Worker-Allowed: /`.
+* En todas las rutas (`/:path*`):
+  * `X-Frame-Options: DENY` (mitigación de Clickjacking)
+  * `X-Content-Type-Options: nosniff` (prevención de MIME-sniffing)
+  * `Referrer-Policy: strict-origin-when-cross-origin`
+  * `Permissions-Policy: camera=(self), microphone=(), geolocation=()` (habilita cámara exclusivamente en el propio origen para el lector QR de asistencia)
+  * `poweredByHeader: false` (oculta la huella `X-Powered-By: Next.js`)
 
 ---
 

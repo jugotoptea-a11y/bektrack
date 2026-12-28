@@ -13,7 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 1. Verification & Checks
 
 - Never run linting, typechecking, schema validation, build, or test commands directly or through wrappers (e.g., `npm run`, `make`, format checks, or e2e runners)—the user executes all checks manually. Database migrations and schema mutations are governed by Section 5.
-- After code changes, summarize the modified files and list relevant verification commands in plain text (omit for pure Q&A or non-code edits).
+- After code changes, summarize the modified files and list relevant verification commands in plain text for Git Bash (concatenated with `&&` when possible; omit for pure Q&A or non-code edits).
 
 ## 2. Commit Message Proposal
 
@@ -33,6 +33,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## 4. Documentation & Generated Blocks
 
+- Canonical project docs:
+  - `README.md` — overview, how to run the project, and links to `docs/`.
+  - `CONTEXT.md` — live log: current state, blockers, and next step.
+  - `CHANGELOG.md` — short history of completed work.
+  - `docs/PRD.md` — requirements, use cases, and scope.
+  - `docs/SDD.md` — detailed architecture and technical design.
+  - `docs/ROADMAP.md` — phases and major tasks.
 - Keep documentation factual, concise, and synchronized with the code. Do not reference removed files, unverified behavior, or speculative features as implemented.
 - Adopt approved designs and specs directly into the canonical project docs (`CONTEXT.md`, `docs/PRD.md`, `docs/SDD.md`, `docs/ROADMAP.md`). Delete temporary, draft, or intermediate `.md` files (such as `docs/designs/*.md`, `design_draft.md`, `concepts_brief.md`, or review reports) once their content has been adopted.
 - Treat auto-generated or tool-maintained regions (such as `<!-- BEGIN:... -->` / `<!-- END:... -->` blocks) as read-only.
