@@ -58,9 +58,20 @@ export async function detalleEvento(eventoId: string) {
   return { evento, filas, conteo: contarAsistencia(filas.map((f) => f.estado)) };
 }
 
-export async function historialBecarioPorId(becarioId: string) {
+const PERIODO_VACIO = '__sin_periodo__';
+
+function wherePeriodo(periodoId?: string | null) {
+  if (periodoId === undefined) return {};
+  return { periodoId: periodoId ?? PERIODO_VACIO };
+}
+
+export async function historialBecarioPorId(
+  becarioId: string,
+  periodoId?: string | null,
+) {
   const eventos = await db.evento.findMany({
     where: {
+      ...wherePeriodo(periodoId),
       OR: [
         { convocados: { none: {} }, criterioConvocatoria: null },
         { convocados: { some: { becarioId } } },
@@ -88,19 +99,31 @@ export async function historialBecarioPorId(becarioId: string) {
   }));
 }
 
-export async function historialBecario(usuarioId: string) {
+export async function historialBecario(
+  usuarioId: string,
+  periodoId?: string | null,
+) {
   const becario = await db.becario.findUnique({
     where: { usuarioId },
     select: { id: true },
   });
   if (!becario) return [];
-  return historialBecarioPorId(becario.id);
+  return historialBecarioPorId(becario.id, periodoId);
 }
 
 /** Solo jornadas aprobadas de la dependencia activa del usuario. */
-export async function itemsCalendarioDependencia(usuarioId: string): Promise<ItemCalendario[]> {
+export async function itemsCalendarioDependencia(
+  usuarioId: string,
+  periodoId?: string | null,
+): Promise<ItemCalendario[]> {
   const jornadas = await db.solicitudStaffJornada.findMany({
-    where: { solicitud: { estado: 'APROBADA', dependencia: { usuarioId, activa: true } } },
+    where: {
+      solicitud: {
+        estado: 'APROBADA',
+        ...wherePeriodo(periodoId),
+        dependencia: { usuarioId, activa: true },
+      },
+    },
     orderBy: { fecha: 'asc' },
     select: {
       id: true, fecha: true, horaInicio: true, horaFin: true, orden: true,
@@ -114,10 +137,20 @@ export async function itemsCalendarioDependencia(usuarioId: string): Promise<Ite
   }));
 }
 
-/** Fechas de proyectos visibles para el calendario según la membresía vigente. */
-async function fechasProyectos(usuarioId?: string): Promise<ItemCalendario[]> {
+/** Fechas de proyectos visibles para el calendario según la membresía vigente y periodo. */
+async function fechasProyectos(
+  usuarioId?: string,
+  periodoId?: string | null,
+): Promise<ItemCalendario[]> {
+  const filtroPeriodo = wherePeriodo(periodoId);
   const proyectos = await db.proyecto.findMany({
-    where: usuarioId ? { archivado: false, miembros: { some: { activo: true, becario: { usuarioId } } } } : {},
+    where: usuarioId
+      ? {
+          archivado: false,
+          ...filtroPeriodo,
+          miembros: { some: { activo: true, becario: { usuarioId } } },
+        }
+      : filtroPeriodo,
     select: {
       id: true, nombre: true, fechaInicio: true, fechaFin: true,
       etapas: { select: { id: true, titulo: true, fechaLimite: true } },
@@ -140,17 +173,21 @@ async function fechasProyectos(usuarioId?: string): Promise<ItemCalendario[]> {
   });
 }
 
-/** Feed unificado para calendario de Directiva OP-A: todos los eventos + jornadas Staff aprobadas. */
-export async function itemsCalendarioAdmin(): Promise<ItemCalendario[]> {
+/** Feed unificado para calendario de Directiva OP-A: eventos + jornadas Staff aprobadas + proyectos del periodo. */
+export async function itemsCalendarioAdmin(
+  periodoId?: string | null,
+): Promise<ItemCalendario[]> {
+  const filtroPeriodo = wherePeriodo(periodoId);
   const [eventos, jornadasStaff, proyectos] = await Promise.all([
     db.evento.findMany({
+      where: filtroPeriodo,
       orderBy: { fecha: 'asc' },
       include: {
         _count: { select: { convocados: true, escaneos: true } },
       },
     }),
     db.solicitudStaffJornada.findMany({
-      where: { solicitud: { estado: 'APROBADA' } },
+      where: { solicitud: { estado: 'APROBADA', ...filtroPeriodo } },
       orderBy: { fecha: 'asc' },
       include: {
         solicitud: {
@@ -163,7 +200,7 @@ export async function itemsCalendarioAdmin(): Promise<ItemCalendario[]> {
         _count: { select: { becarios: true } },
       },
     }),
-    fechasProyectos(),
+    fechasProyectos(undefined, periodoId),
   ]);
 
   const itemsEventos: ItemCalendario[] = eventos.map((e) => ({
@@ -199,17 +236,22 @@ export async function itemsCalendarioAdmin(): Promise<ItemCalendario[]> {
   );
 }
 
-/** Feed unificado para calendario de Becario: sus reuniones convocadas + sus apoyos Staff con dependencia. */
-export async function itemsCalendarioBecario(usuarioId: string): Promise<ItemCalendario[]> {
+/** Feed unificado para calendario de Becario: sus reuniones convocadas + apoyos Staff + proyectos del periodo. */
+export async function itemsCalendarioBecario(
+  usuarioId: string,
+  periodoId?: string | null,
+): Promise<ItemCalendario[]> {
   const becario = await db.becario.findUnique({
     where: { usuarioId },
     select: { id: true },
   });
   if (!becario) return [];
 
+  const filtroPeriodo = wherePeriodo(periodoId);
   const [eventos, solicitudes, proyectos] = await Promise.all([
     db.evento.findMany({
       where: {
+        ...filtroPeriodo,
         OR: [
           { convocados: { none: {} }, criterioConvocatoria: null },
           { convocados: { some: { becarioId: becario.id } } },
@@ -227,8 +269,8 @@ export async function itemsCalendarioBecario(usuarioId: string): Promise<ItemCal
         estado: true,
       },
     }),
-    solicitudesAsignadasBecario(usuarioId),
-    fechasProyectos(usuarioId),
+    solicitudesAsignadasBecario(usuarioId, periodoId),
+    fechasProyectos(usuarioId, periodoId),
   ]);
 
   const itemsEventos: ItemCalendario[] = eventos.map((e) => ({

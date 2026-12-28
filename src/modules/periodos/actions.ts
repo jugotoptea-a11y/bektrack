@@ -5,7 +5,25 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
 
-const RUTA = '/dashboard/periodos';
+const RUTAS_PERIODO = [
+  '/dashboard',
+  '/dashboard/periodos',
+  '/dashboard/disciplina',
+  '/dashboard/eventos',
+  '/dashboard/conteo-horas',
+  '/dashboard/registro-horas',
+  '/dashboard/solicitudes-staff',
+  '/dashboard/apoyos-staff',
+  '/dashboard/proyectos',
+  '/dashboard/crm',
+  '/dashboard/metricas',
+] as const;
+
+function revalidarModulosPeriodo() {
+  for (const ruta of RUTAS_PERIODO) {
+    revalidatePath(ruta);
+  }
+}
 
 async function soloAdminPeriodos() {
   const usuario = await requireModule('periodos');
@@ -67,9 +85,7 @@ export async function crearPeriodoAcademico(
     throw e;
   }
 
-  revalidatePath(RUTA);
-  revalidatePath('/dashboard/disciplina');
-  revalidatePath('/dashboard/eventos');
+  revalidarModulosPeriodo();
   return { ok: true, mensaje: `Periodo ${parsed.data.codigo} creado.` };
 }
 
@@ -85,9 +101,7 @@ export async function activarPeriodoAcademico(periodoId: string) {
       data: { activo: true, visibleAdmin: true },
     }),
   ]);
-  revalidatePath(RUTA);
-  revalidatePath('/dashboard/disciplina');
-  revalidatePath('/dashboard/eventos');
+  revalidarModulosPeriodo();
 }
 
 export async function actualizarVisibilidadPeriodo(
@@ -100,6 +114,5 @@ export async function actualizarVisibilidadPeriodo(
     where: { id: periodoId },
     data: { [campo]: valor },
   });
-  revalidatePath(RUTA);
-  revalidatePath('/dashboard/disciplina');
+  revalidarModulosPeriodo();
 }

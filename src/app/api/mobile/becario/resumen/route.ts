@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireMobileUser } from '@/lib/mobile-auth';
+import { obtenerPeriodoActivoOpcional } from '@/lib/periodo';
 import { resumenHoras } from '@/modules/horas/queries';
 import { solicitudesAsignadasBecario } from '@/modules/solicitudes-staff/becario';
 
@@ -37,13 +38,20 @@ export async function GET(request: Request) {
     );
   }
 
+  const periodoActivo = await obtenerPeriodoActivoOpcional();
+  const periodoId = periodoActivo?.id ?? null;
+
   const [resumen, pendientesAgg, turnosStaff] = await Promise.all([
-    resumenHoras(becario.id),
+    resumenHoras(becario.id, periodoId),
     db.registroHoras.aggregate({
-      where: { becarioId: becario.id, estado: 'PENDIENTE' },
+      where: {
+        becarioId: becario.id,
+        estado: 'PENDIENTE',
+        periodoId: periodoId ?? '__sin_periodo__',
+      },
       _sum: { horas: true },
     }),
-    solicitudesAsignadasBecario(user.id),
+    solicitudesAsignadasBecario(user.id, periodoId),
   ]);
 
   return NextResponse.json({

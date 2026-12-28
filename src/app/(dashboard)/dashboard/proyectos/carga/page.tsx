@@ -4,14 +4,27 @@ import { ArrowLeft, FolderKanban } from 'lucide-react';
 import { requireModule } from '@/lib/guards';
 import { db } from '@/lib/db';
 import { fechaYmdBogota, hoyBogotaYmd } from '@/lib/fechas';
+import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CargaProyectosPage() {
+export default async function CargaProyectosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periodo?: string }>;
+}) {
   const usuario = await requireModule('proyectos');
   if (usuario.rol !== 'ADMIN') redirect('/dashboard/proyectos');
+  const { periodo: codigoSolicitado } = await searchParams;
+  const { visibles, seleccionado } = await resolverPeriodoConsulta(
+    usuario.rol,
+    codigoSolicitado,
+  );
+  const wherePeriodo = filtroPeriodoPrisma(seleccionado);
+
   const miembros = await db.proyectoMiembro.findMany({
-    where: { activo: true, proyecto: { archivado: false } },
+    where: { activo: true, proyecto: { archivado: false, ...wherePeriodo } },
     select: {
       becarioId: true,
       proyectoId: true,
@@ -19,7 +32,10 @@ export default async function CargaProyectosPage() {
     },
   });
   const tareas = await db.proyectoTarea.findMany({
-    where: { proyecto: { archivado: false }, estado: { not: 'COMPLETADA' } },
+    where: {
+      proyecto: { archivado: false, ...wherePeriodo },
+      estado: { not: 'COMPLETADA' },
+    },
     select: { asignadoAId: true, proyectoId: true, fechaLimite: true },
   });
   const hoy = hoyBogotaYmd();
@@ -56,14 +72,22 @@ export default async function CargaProyectosPage() {
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Volver a proyectos</span>
         </Link>
-        <div>
-          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-            <FolderKanban className="h-7 w-7 text-[#A3161A]" aria-hidden="true" />
-            <span>Carga de proyectos por becario</span>
-          </h1>
-          <p className="mt-1 text-sm text-[#595959]">
-            Participación en proyectos activos y tareas abiertas asignadas por becario.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+              <FolderKanban className="h-7 w-7 text-[#A3161A]" aria-hidden="true" />
+              <span>Carga de proyectos por becario</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#595959]">
+              Participación en proyectos activos y tareas abiertas asignadas por becario
+              {seleccionado ? ` (${seleccionado.codigo})` : ''}.
+            </p>
+          </div>
+          <SelectorPeriodoBarra
+            rutaBase="/dashboard/proyectos/carga"
+            visibles={visibles}
+            seleccionadoId={seleccionado?.id}
+          />
         </div>
       </div>
 

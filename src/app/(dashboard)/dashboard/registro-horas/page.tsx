@@ -1,11 +1,12 @@
-import { FilePlus2, PlusCircle, Star, Trash2 } from 'lucide-react';
+import { FilePlus2, PlusCircle, Star } from 'lucide-react';
 import { db } from '@/lib/db';
+import { fechaYmdBogota } from '@/lib/fechas';
 import { requireModule } from '@/lib/guards';
 import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
 import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
-import { eliminarRegistroHoras } from '@/modules/horas/actions';
 import { FormRegistro } from './FormRegistro';
 import { ModalRegistroHoras } from './ModalRegistroHoras';
+import { TablaRegistroHoras } from './TablaRegistroHoras';
 
 export default async function RegistroHorasPage({
   searchParams,
@@ -103,18 +104,36 @@ export default async function RegistroHorasPage({
         programa: a.becario.programa,
       }));
 
-  const tablaRegistros = (
+  const filasAdmin = esAdmin
+    ? registros.map((r, idx) => ({
+        id: r.id,
+        ordenOriginal: idx,
+        becarioNombre: r.becario.usuario.nombre,
+        becarioDocumento: r.becario.documento,
+        dependenciaNombre: r.dependencia.nombre,
+        responsable: r.responsable || r.dependencia.responsable,
+        fechaIso: fechaYmdBogota(r.fecha),
+        fechaTexto: r.fecha.toLocaleDateString('es-CO', {
+          timeZone: 'America/Bogota',
+        }),
+        actividad: r.actividad,
+        diasSemana: r.diasSemana,
+        calificacion: r.calificacion,
+        comentario: r.comentario,
+        horas: Number(r.horas),
+      }))
+    : [];
+
+  const tablaRegistrosDependencia = (
     <div className="rounded-xl bg-white shadow-sm border border-[#CCCCCC]/70 overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-[#F7F7F7] border-b border-[#CCCCCC]/70 text-xs font-bold uppercase text-[#595959]">
           <tr>
             <th className="p-3.5">Becario</th>
-            {esAdmin && <th className="p-3.5">Dependencia</th>}
             <th className="p-3.5">Fecha</th>
             <th className="p-3.5">Actividad y Días</th>
             <th className="p-3.5">Valoración</th>
             <th className="p-3.5">Horas</th>
-            {esAdmin && <th className="p-3.5 text-right">Acción</th>}
           </tr>
         </thead>
         <tbody>
@@ -129,14 +148,6 @@ export default async function RegistroHorasPage({
                 </p>
                 <p className="text-xs text-[#595959]">Doc: {r.becario.documento}</p>
               </td>
-              {esAdmin && (
-                <td className="p-3.5">
-                  <p className="font-medium text-[#262626]">{r.dependencia.nombre}</p>
-                  <p className="text-[11px] text-[#595959]">
-                    Resp: {r.responsable || r.dependencia.responsable}
-                  </p>
-                </td>
-              )}
               <td className="p-3.5 text-xs text-[#595959] whitespace-nowrap">
                 {r.fecha.toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })}
               </td>
@@ -147,7 +158,7 @@ export default async function RegistroHorasPage({
                     Días: {r.diasSemana}
                   </p>
                 )}
-                {!esAdmin && r.responsable && (
+                {r.responsable && (
                   <p className="text-[11px] text-[#595959]">
                     Resp: {r.responsable}
                   </p>
@@ -169,26 +180,12 @@ export default async function RegistroHorasPage({
               <td className="p-3.5 font-bold text-[#078930] whitespace-nowrap">
                 {Number(r.horas)} h
               </td>
-              {esAdmin && (
-                <td className="p-3.5 text-right whitespace-nowrap">
-                  <form action={eliminarRegistroHoras.bind(null, r.id)}>
-                    <button
-                      type="submit"
-                      title="Eliminar registro"
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#CCCCCC] px-2.5 py-1 text-xs font-bold text-[#595959] hover:border-[#A3161A] hover:text-[#A3161A] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Eliminar</span>
-                    </button>
-                  </form>
-                </td>
-              )}
             </tr>
           ))}
           {registros.length === 0 && (
             <tr>
               <td
-                colSpan={esAdmin ? 7 : 5}
+                colSpan={5}
                 className="p-6 text-center text-sm text-[#595959]"
               >
                 Aún no hay horas registradas.
@@ -224,7 +221,7 @@ export default async function RegistroHorasPage({
       {!esAdmin ? (
         <>
           <ModalRegistroHoras becarios={becariosSeleccionables} />
-          {tablaRegistros}
+          {tablaRegistrosDependencia}
         </>
       ) : (
         <>
@@ -241,7 +238,7 @@ export default async function RegistroHorasPage({
               />
             </div>
           </details>
-          {tablaRegistros}
+          <TablaRegistroHoras filas={filasAdmin} />
         </>
       )}
     </section>

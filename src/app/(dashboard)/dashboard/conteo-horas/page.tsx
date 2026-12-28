@@ -1,27 +1,55 @@
 import { CheckCircle2, Clock } from 'lucide-react';
 import { requireModule } from '@/lib/guards';
+import { resolverPeriodoConsulta } from '@/lib/periodo';
 import { resumenHorasListado } from '@/modules/horas/queries';
 import { BarraProgreso } from '@/components/ui/BarraProgreso';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import { TablaConteoHoras, type FilaConteoHoras } from './TablaConteoHoras';
 
-export default async function ConteoHorasPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function ConteoHorasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periodo?: string }>;
+}) {
   const usuario = await requireModule('conteoHoras');
   const esBecario = usuario.rol === 'BECARIO';
+  const { periodo: codigoSolicitado } = await searchParams;
+  const { visibles, seleccionado } = await resolverPeriodoConsulta(
+    usuario.rol,
+    codigoSolicitado,
+  );
 
-  const resumenes = await resumenHorasListado(esBecario ? usuario.id : undefined);
+  const selectorPeriodos = (
+    <SelectorPeriodoBarra
+      rutaBase="/dashboard/conteo-horas"
+      visibles={visibles}
+      seleccionadoId={seleccionado?.id}
+    />
+  );
+
+  const resumenes = await resumenHorasListado(
+    esBecario ? usuario.id : undefined,
+    seleccionado?.id ?? null,
+  );
 
   if (esBecario) {
     const mio = resumenes[0];
     return (
       <section className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-            <Clock className="h-7 w-7 text-[#A3161A]" />
-            <span>Conteo de horas</span>
-          </h1>
-          <p className="mt-1 text-sm text-[#595959]">
-            Seguimiento personal de tus horas de servicio social registradas frente a tu meta.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+              <Clock className="h-7 w-7 text-[#A3161A]" />
+              <span>Conteo de horas</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#595959]">
+              Seguimiento personal de tus horas de servicio social registradas frente a tu meta
+              {seleccionado ? ` en el periodo ${seleccionado.codigo}` : ''}.
+            </p>
+          </div>
+          {selectorPeriodos}
         </div>
 
         {!mio ? (
@@ -101,14 +129,18 @@ export default async function ConteoHorasPage() {
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-          <Clock className="h-7 w-7 text-[#A3161A]" />
-          <span>Conteo de horas</span>
-        </h1>
-        <p className="mt-1 text-sm text-[#595959]">
-          Avance consolidado de horas de servicio social registradas por becario.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+            <Clock className="h-7 w-7 text-[#A3161A]" />
+            <span>Conteo de horas</span>
+          </h1>
+          <p className="mt-1 text-sm text-[#595959]">
+            Avance consolidado de horas de servicio social registradas por becario
+            {seleccionado ? ` en el periodo ${seleccionado.codigo}` : ''}.
+          </p>
+        </div>
+        {selectorPeriodos}
       </div>
 
       {filas.length === 0 ? (

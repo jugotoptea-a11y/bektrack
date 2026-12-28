@@ -4,6 +4,8 @@ import { Download, FolderKanban, Plus, Users } from 'lucide-react';
 import { EstadoProyecto } from '@prisma/client';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
+import { resolverPeriodoConsulta } from '@/lib/periodo';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import { listarProyectos } from '@/modules/proyectos/queries';
 import { crearProyecto } from '@/modules/proyectos/actions';
 import { FormularioProyecto, ImprimirProyecto } from '@/components/proyectos/ControlesProyecto';
@@ -25,12 +27,17 @@ export default async function ProyectosPage({
   const usuario = await requireModule('proyectos');
   if (usuario.rol !== 'ADMIN' && usuario.rol !== 'BECARIO') redirect('/dashboard');
   const filtros = await searchParams;
-  const todos = await listarProyectos(usuario.rol, usuario.id);
-  const periodos = [...new Set(todos.map((p) => p.periodo).filter((p): p is string => !!p))].sort();
+  const { visibles, seleccionado } = await resolverPeriodoConsulta(
+    usuario.rol,
+    filtros.periodo,
+  );
+  const todos = await listarProyectos(
+    usuario.rol,
+    usuario.id,
+    seleccionado?.id ?? null,
+  );
   const proyectos = todos.filter(
-    (p) =>
-      (!filtros.estado || p.estado === filtros.estado) &&
-      (!filtros.periodo || p.periodo === filtros.periodo),
+    (p) => !filtros.estado || p.estado === filtros.estado,
   );
   const hoy = hoyBogotaYmd();
   const vencidas = await db.proyectoTarea.groupBy({
@@ -57,9 +64,15 @@ export default async function ProyectosPage({
           </h1>
           <p className="mt-1 text-sm text-[#595959]">
             Seguimiento de etapas, evidencias y avance oficial por proyecto
+            {seleccionado ? ` (${seleccionado.codigo})` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <SelectorPeriodoBarra
+            rutaBase="/dashboard/proyectos"
+            visibles={visibles}
+            seleccionadoId={seleccionado?.id}
+          />
           <ImprimirProyecto />
           {usuario.rol === 'ADMIN' && (
             <Link
@@ -71,7 +84,11 @@ export default async function ProyectosPage({
             </Link>
           )}
           <a
-            href="/api/proyectos/exportar"
+            href={
+              seleccionado
+                ? `/api/proyectos/exportar?periodo=${encodeURIComponent(seleccionado.codigo)}`
+                : '/api/proyectos/exportar'
+            }
             className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-[#262626] transition-colors hover:bg-neutral-50"
           >
             <Download className="h-4 w-4 text-[#078930]" />
@@ -81,6 +98,9 @@ export default async function ProyectosPage({
       </header>
 
       <form className="flex flex-wrap items-center gap-3 rounded-xl border border-[#CCCCCC]/70 bg-white p-4 shadow-sm print:hidden">
+        {seleccionado && (
+          <input type="hidden" name="periodo" value={seleccionado.codigo} />
+        )}
         <select
           name="estado"
           defaultValue={filtros.estado ?? ''}
@@ -91,19 +111,6 @@ export default async function ProyectosPage({
           {Object.values(EstadoProyecto).map((e) => (
             <option key={e} value={e}>
               {ETIQUETA_ESTADO_PROYECTO[e]}
-            </option>
-          ))}
-        </select>
-        <select
-          name="periodo"
-          defaultValue={filtros.periodo ?? ''}
-          aria-label="Periodo"
-          className={selectClase}
-        >
-          <option value="">Todos los periodos</option>
-          {periodos.map((p) => (
-            <option key={p} value={p}>
-              {p}
             </option>
           ))}
         </select>

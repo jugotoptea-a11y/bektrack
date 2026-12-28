@@ -93,6 +93,7 @@ export default async function DisciplinaPage({
         db.evento.findMany({
           where: {
             estado: 'ACTIVA',
+            periodoId: seleccionado.id,
             OR: [
               { convocados: { none: {} }, criterioConvocatoria: null },
               { convocados: { some: { becarioId: becario.id } } },
@@ -104,7 +105,7 @@ export default async function DisciplinaPage({
         }),
         db.solicitudStaffJornada.findMany({
           where: {
-            solicitud: { estado: 'APROBADA' },
+            solicitud: { estado: 'APROBADA', periodoId: seleccionado.id },
             becarios: { some: { becarioId: becario.id } },
           },
           orderBy: { fecha: 'desc' },

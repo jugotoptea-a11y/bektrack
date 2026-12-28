@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { auth } from '@/auth';
 import { db } from '@/lib/db';
+import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
 import {
   ETIQUETA_ROL,
   MODULOS,
@@ -27,6 +28,9 @@ import { resumenHorasListado } from '@/modules/horas/queries';
 import { MiQr } from '@/modules/asistencia/components/MiQr';
 import { BarraProgreso } from '@/components/ui/BarraProgreso';
 import { CucLogo } from '@/components/ui/CucLogo';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
+
+export const dynamic = 'force-dynamic';
 
 const DESCRIPCIONES_MODULO: Record<Modulo, string> = {
   proyectos: 'Consulta proyectos, equipos, etapas y evidencias.',
@@ -70,19 +74,32 @@ const ICONOS_TARJETA: Record<Modulo, React.ReactNode> = {
   tareas: <ListTodo className="h-6 w-6 text-[#A3161A]" />,
 };
 
-export default async function InicioPage() {
+export default async function InicioPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periodo?: string }>;
+}) {
   const session = await auth();
   const usuario = session!.user;
   const modulosPermitidos = PERMISOS[usuario.rol];
+  const { periodo: codigoSolicitado } = await searchParams;
+  const { visibles, seleccionado } = await resolverPeriodoConsulta(
+    usuario.rol,
+    codigoSolicitado,
+  );
+  const wherePeriodo = filtroPeriodoPrisma(seleccionado);
+  const periodoId = seleccionado?.id ?? null;
 
-  // Datos personalizados por rol para la franja superior
+  // Datos personalizados por rol para la franja superior (aislados al periodo seleccionado)
   const [resumenAdmin, resumenBecario, resumenDep] = await Promise.all([
     usuario.rol === 'ADMIN'
       ? Promise.all([
           db.becario.count({ where: { usuario: { activo: true } } }),
-          db.solicitudStaff.count({ where: { estado: 'PENDIENTE' } }),
+          db.solicitudStaff.count({
+            where: { estado: 'PENDIENTE', ...wherePeriodo },
+          }),
           db.registroHoras.aggregate({
-            where: { estado: { not: 'RECHAZADO' } },
+            where: { estado: { not: 'RECHAZADO' }, ...wherePeriodo },
             _sum: { horas: true },
           }),
           db.tarea.count({ where: { estado: { not: 'COMPLETADA' } } }),
@@ -90,7 +107,9 @@ export default async function InicioPage() {
       : Promise.resolve(null),
     usuario.rol === 'BECARIO'
       ? Promise.all([
-          resumenHorasListado(usuario.id).then((list) => list[0] ?? null),
+          resumenHorasListado(usuario.id, periodoId).then(
+            (list) => list[0] ?? null,
+          ),
           db.becario.findUnique({
             where: { usuarioId: usuario.id },
             select: { documento: true },
@@ -106,10 +125,14 @@ export default async function InicioPage() {
             where: {
               dependencia: { usuarioId: usuario.id },
               estado: { not: 'RECHAZADO' },
+              ...wherePeriodo,
             },
           }),
           db.solicitudStaff.count({
-            where: { dependencia: { usuarioId: usuario.id } },
+            where: {
+              dependencia: { usuarioId: usuario.id },
+              ...wherePeriodo,
+            },
           }),
         ])
       : Promise.resolve(null),
@@ -119,13 +142,18 @@ export default async function InicioPage() {
     <section className="space-y-6">
       {/* Banner superior institucional */}
       <div className="rounded-2xl bg-white p-6 shadow-sm border border-black/[0.08] flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <div className="space-y-2">
           <span className="inline-block rounded-full bg-[#A3161A]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#A3161A]">
             Panel Institucional · {ETIQUETA_ROL[usuario.rol]}
           </span>
-          <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-[#262626]">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-[#262626]">
             Hola, {usuario.name}
           </h1>
+          <SelectorPeriodoBarra
+            rutaBase="/dashboard"
+            visibles={visibles}
+            seleccionadoId={seleccionado?.id}
+          />
         </div>
         <div className="bg-white px-4 py-2 rounded-xl border border-[#CCCCCC]/50">
           <CucLogo variant="auburn" className="h-10" />

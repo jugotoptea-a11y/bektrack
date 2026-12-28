@@ -98,9 +98,10 @@ describe('Bloque A', () => {
 });
 
 describe('Bloque B', () => {
-  it('separa los registros históricos y los legacy del periodo activo', () => {
-    expect(filtroPeriodoPrisma({ id: 'p1', activo: true })).toEqual({ OR: [{ periodoId: 'p1' }, { periodoId: null }] });
+  it('aísla estrictamente cada periodo sin arrastrar registros legacy nulos al periodo activo', () => {
+    expect(filtroPeriodoPrisma({ id: 'p1', activo: true })).toEqual({ periodoId: 'p1' });
     expect(filtroPeriodoPrisma({ id: 'p0', activo: false })).toEqual({ periodoId: 'p0' });
+    expect(filtroPeriodoPrisma(null)).toEqual({ periodoId: '__sin_periodo__' });
   });
   it('limita los soportes y sus tipos', () => {
     expect(MAX_BYTES_ARCHIVO).toBe(3 * 1024 * 1024);

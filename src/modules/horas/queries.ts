@@ -1,6 +1,17 @@
 import { db } from '@/lib/db';
 
-export async function resumenHoras(becarioId: string) {
+const PERIODO_VACIO = '__sin_periodo__';
+
+function wherePeriodoOpcional(periodoId?: string | null) {
+  if (periodoId === undefined) return {};
+  return { periodoId: periodoId ?? PERIODO_VACIO };
+}
+
+export async function resumenHoras(
+  becarioId: string,
+  periodoId?: string | null,
+) {
+  const filtroPeriodo = wherePeriodoOpcional(periodoId);
   const [becario, registro, cantidadStaff] = await Promise.all([
     db.becario.findUniqueOrThrow({
       where: { id: becarioId },
@@ -14,13 +25,13 @@ export async function resumenHoras(becarioId: string) {
       },
     }),
     db.registroHoras.aggregate({
-      where: { becarioId, estado: { not: 'RECHAZADO' } },
+      where: { becarioId, estado: { not: 'RECHAZADO' }, ...filtroPeriodo },
       _sum: { horas: true },
     }),
     db.solicitudStaffBecario.count({
       where: {
         becarioId,
-        solicitud: { estado: 'APROBADA' },
+        solicitud: { estado: 'APROBADA', ...filtroPeriodo },
       },
     }),
   ]);
@@ -43,9 +54,14 @@ export async function resumenHoras(becarioId: string) {
 /**
  * Obtiene el resumen de horas sociales y cantidad de apoyos Staff de todos los becarios
  * (o de un usuario específico) en solo 3 consultas agregadas en paralelo.
+ * Cuando se indica `periodoId`, aísla estrictamente los registros y apoyos a ese periodo.
  */
-export async function resumenHorasListado(usuarioId?: string) {
+export async function resumenHorasListado(
+  usuarioId?: string,
+  periodoId?: string | null,
+) {
   const filtroBecario = usuarioId ? { usuarioId } : undefined;
+  const filtroPeriodo = wherePeriodoOpcional(periodoId);
   const [becarios, registrosAgrupados, staffAgrupado] = await Promise.all([
     db.becario.findMany({
       where: filtroBecario,
@@ -64,6 +80,7 @@ export async function resumenHorasListado(usuarioId?: string) {
       by: ['becarioId'],
       where: {
         estado: { not: 'RECHAZADO' },
+        ...filtroPeriodo,
         ...(usuarioId ? { becario: { usuarioId } } : {}),
       },
       _sum: { horas: true },
@@ -71,7 +88,7 @@ export async function resumenHorasListado(usuarioId?: string) {
     db.solicitudStaffBecario.groupBy({
       by: ['becarioId'],
       where: {
-        solicitud: { estado: 'APROBADA' },
+        solicitud: { estado: 'APROBADA', ...filtroPeriodo },
         ...(usuarioId ? { becario: { usuarioId } } : {}),
       },
       _count: { id: true },

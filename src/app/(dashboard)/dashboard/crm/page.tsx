@@ -1,17 +1,26 @@
 import { Users } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
+import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import { FormBecario } from './FormBecario';
 import { TablaCrmBecarios, type FilaBecarioCrm } from './TablaCrmBecarios';
+
+export const dynamic = 'force-dynamic';
 
 export default async function CrmPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; periodo?: string }>;
 }) {
-  await requireModule('crm');
-  const { q = '' } = await searchParams;
+  const usuario = await requireModule('crm');
+  const { q = '', periodo: codigoSolicitado } = await searchParams;
   const termino = q.trim();
+  const { visibles, seleccionado } = await resolverPeriodoConsulta(
+    usuario.rol,
+    codigoSolicitado,
+  );
+  const wherePeriodo = filtroPeriodoPrisma(seleccionado);
 
   const [becarios, registrosAgrupados, estudiantesHorario] = await Promise.all([
     db.becario.findMany({
@@ -45,7 +54,7 @@ export default async function CrmPage({
     }),
     db.registroHoras.groupBy({
       by: ['becarioId'],
-      where: { estado: { not: 'RECHAZADO' } },
+      where: { estado: { not: 'RECHAZADO' }, ...wherePeriodo },
       _sum: { horas: true },
     }),
     db.student.findMany({
@@ -87,15 +96,22 @@ export default async function CrmPage({
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-          <Users className="h-7 w-7 text-[#A3161A]" />
-          <span>CRM</span>
-        </h1>
-        <p className="mt-1 text-sm text-[#595959]">
-          Ficha académica, municipio, nivel de inglés e historial de seguimiento. Filtra por
-          columna y ordena haciendo clic en cualquier encabezado.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+            <Users className="h-7 w-7 text-[#A3161A]" />
+            <span>CRM</span>
+          </h1>
+          <p className="mt-1 text-sm text-[#595959]">
+            Ficha académica, municipio, nivel de inglés e historial de seguimiento. Filtra por
+            columna y ordena haciendo clic en cualquier encabezado.
+          </p>
+        </div>
+        <SelectorPeriodoBarra
+          rutaBase="/dashboard/crm"
+          visibles={visibles}
+          seleccionadoId={seleccionado?.id}
+        />
       </div>
 
       <FormBecario />

@@ -2,15 +2,25 @@ import { db } from '@/lib/db';
 import { diaSemanaDeFecha } from './queries';
 
 /** Solicitudes de staff aprobadas por el Admin donde el becario quedó asignado. */
-export async function solicitudesAsignadasBecario(usuarioId: string) {
+export async function solicitudesAsignadasBecario(
+  usuarioId: string,
+  periodoId?: string | null,
+) {
   const becario = await db.becario.findUnique({
     where: { usuarioId },
     select: { id: true },
   });
   if (!becario) return [];
 
+  const filtroPeriodo =
+    periodoId === undefined ? {} : { periodoId: periodoId ?? '__sin_periodo__' };
+
   const solicitudes = await db.solicitudStaff.findMany({
-    where: { estado: 'APROBADA', becarios: { some: { becarioId: becario.id } } },
+    where: {
+      estado: 'APROBADA',
+      ...filtroPeriodo,
+      becarios: { some: { becarioId: becario.id } },
+    },
     select: {
       id: true,
       nombreEvento: true,

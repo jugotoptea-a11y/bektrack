@@ -3,7 +3,7 @@
 **Última actualización:** 2026-12-28  
 **Repositorio:** `C:\Users\sebas\Downloads\crm-op\bektrack` (`jugotoptea-a11y/bektrack`, rama `refactor/disciplina` sobre `d5da468` — Fase 7 `F7.1–F7.3` implementada y verificada; pendiente `F7.4` en Neon)  
 **Infraestructura real:** **Vercel + Neon** *(no se usa AWS/EC2; `.github/workflows/deploy.yml` es un workflow legacy y no aplica migraciones en Neon)*.  
-**Estado actual:** Fases 0–6 y `F7.1–F7.3` implementadas y verificadas (`CURRENT_SCHEMA_VERSION = 'v13-actas-pdf-r2'`, **27 modelos, 12 enums, 14 migraciones**, `16/16` suites y `142/142` tests en verde, `next build` OK). Pendiente despliegue de migración #14 (`F7.4`) en Neon.
+**Estado actual:** Fases 0–6, `F7.1–F7.3`, tabla filtrable de Registro de horas (`ADMIN`) y aislamiento estricto por periodo académico implementados (`CURRENT_SCHEMA_VERSION = 'v13-actas-pdf-r2'`, **27 modelos, 12 enums, 15 migraciones**). Pendiente verificación manual y `npm run db:deploy` en Neon (migración #15 `20261228000200_periodos_backfill_legacy`).
 
 ---
 

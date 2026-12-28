@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { db } from '@/lib/db';
 import { CABECERAS_DESCARGA_PRIVADA, requireApiUser } from '@/lib/api-guards';
 import { textoExcelSeguro } from '@/lib/excel-seguro';
+import { resolverPeriodoConsulta } from '@/lib/periodo';
 import { listarProyectos } from '@/modules/proyectos/queries';
 
 export async function GET(req: Request) {
@@ -12,7 +13,11 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const proyectoId = params.get('proyectoId');
   const becarioId = params.get('becarioId');
-  let proyectos = await listarProyectos(rol, user.id);
+  const codigoPeriodo = params.get('periodo')?.trim() || undefined;
+  const periodoId = proyectoId
+    ? undefined
+    : (await resolverPeriodoConsulta(rol, codigoPeriodo)).seleccionado?.id ?? null;
+  let proyectos = await listarProyectos(rol, user.id, periodoId);
   if (proyectoId) {
     proyectos = proyectos.filter((p) => p.id === proyectoId);
     if (!proyectos.length) return Response.json({ error: 'Proyecto no disponible' }, { status: 403, headers: CABECERAS_DESCARGA_PRIVADA });

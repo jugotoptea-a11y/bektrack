@@ -50,11 +50,29 @@ export default async function EventosPage({
   const usuario = await requireModule('eventos');
   const { periodo: codigoSolicitado, proyecto } = await searchParams;
   if (usuario.rol === 'DEPENDENCIA') {
-    const items = await itemsCalendarioDependencia(usuario.id);
+    const { visibles: visDep, seleccionado: selDep } =
+      await resolverPeriodoConsulta('DEPENDENCIA', codigoSolicitado);
+    const items = await itemsCalendarioDependencia(
+      usuario.id,
+      selDep?.id ?? null,
+    );
     return (
       <section className="space-y-4">
-        <h1 className="text-2xl font-extrabold text-[#262626]">Calendario de Staff</h1>
-        <p className="text-sm text-[#595959]">Consulta las jornadas aprobadas de tu dependencia.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#262626]">
+              Calendario de Staff
+            </h1>
+            <p className="text-sm text-[#595959]">
+              Consulta las jornadas aprobadas de tu dependencia.
+            </p>
+          </div>
+          <SelectorPeriodoBarra
+            rutaBase="/dashboard/eventos"
+            visibles={visDep}
+            seleccionadoId={selDep?.id}
+          />
+        </div>
         <CalendarioEventos items={items} esAdmin={false} esDependencia />
       </section>
     );
@@ -71,6 +89,7 @@ export default async function EventosPage({
     codigoSolicitado,
   );
   const wherePeriodo = filtroPeriodoPrisma(seleccionado);
+  const periodoId = seleccionado?.id ?? null;
 
   if (usuario.rol === 'BECARIO') {
     const [becario, historial, itemsCalendario] = await Promise.all([
@@ -78,8 +97,8 @@ export default async function EventosPage({
         where: { usuarioId: usuario.id },
         select: { id: true, documento: true },
       }),
-      historialBecario(usuario.id),
-      itemsCalendarioBecario(usuario.id),
+      historialBecario(usuario.id, periodoId),
+      itemsCalendarioBecario(usuario.id, periodoId),
     ]);
 
     return (
@@ -92,16 +111,28 @@ export default async function EventosPage({
             </h1>
             <p className="mt-1 text-sm text-[#595959]">
               Consulta tu calendario de reuniones y apoyos Staff aprobados, o revisa tu
-              código QR e historial de asistencia.
+              código QR e historial de asistencia
+              {seleccionado ? ` (${seleccionado.codigo})` : ''}.
             </p>
           </div>
-          <Link
-            href="/dashboard/apoyos-staff"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#A3161A] bg-white px-3.5 py-2 text-xs font-bold text-[#A3161A] hover:bg-[#A3161A] hover:text-white transition-colors"
-          >
-            <CalendarCheck2 className="h-4 w-4" />
-            <span>Ver mis Apoyos Staff</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <SelectorPeriodoBarra
+              rutaBase="/dashboard/eventos"
+              visibles={visibles}
+              seleccionadoId={seleccionado?.id}
+            />
+            <Link
+              href={
+                seleccionado
+                  ? `/dashboard/apoyos-staff?periodo=${encodeURIComponent(seleccionado.codigo)}`
+                  : '/dashboard/apoyos-staff'
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#A3161A] bg-white px-3.5 py-2 text-xs font-bold text-[#A3161A] hover:bg-[#A3161A] hover:text-white transition-colors"
+            >
+              <CalendarCheck2 className="h-4 w-4" />
+              <span>Ver mis Apoyos Staff</span>
+            </Link>
+          </div>
         </div>
 
         <VistaEventosBecario
@@ -204,7 +235,7 @@ export default async function EventosPage({
         _count: { select: { escaneos: true, convocados: true } },
       },
     }),
-    itemsCalendarioAdmin(),
+    itemsCalendarioAdmin(periodoId),
     db.becario.findMany({
       where: { usuario: { activo: true } },
       orderBy: { usuario: { nombre: 'asc' } },

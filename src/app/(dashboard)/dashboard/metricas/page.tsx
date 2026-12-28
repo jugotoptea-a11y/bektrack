@@ -11,12 +11,24 @@ import {
 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
+import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
+import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import { hoyBogotaYmd } from '@/components/calendario/fechas';
 
 export const dynamic = 'force-dynamic';
 
-export default async function DashboardMetricasPage() {
-  await requireModule('dashboardMetricas');
+export default async function DashboardMetricasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periodo?: string }>;
+}) {
+  const usuario = await requireModule('dashboardMetricas');
+  const { periodo: codigoSolicitado } = await searchParams;
+  const { visibles, seleccionado } = await resolverPeriodoConsulta(
+    usuario.rol,
+    codigoSolicitado,
+  );
+  const wherePeriodo = filtroPeriodoPrisma(seleccionado);
 
   const [
     becariosActivos,
@@ -36,26 +48,47 @@ export default async function DashboardMetricasPage() {
     db.becario.count({ where: { usuario: { activo: true } } }),
     db.becario.count({ where: { usuario: { activo: false } } }),
     db.registroHoras.aggregate({
-      where: { estado: { not: 'RECHAZADO' } },
+      where: { estado: { not: 'RECHAZADO' }, ...wherePeriodo },
       _sum: { horas: true },
       _count: { id: true },
     }),
     db.dependencia.count({ where: { activa: true } }),
-    db.solicitudStaff.count({ where: { estado: 'PENDIENTE' } }),
-    db.solicitudStaff.count({ where: { estado: 'APROBADA' } }),
+    db.solicitudStaff.count({
+      where: { estado: 'PENDIENTE', ...wherePeriodo },
+    }),
+    db.solicitudStaff.count({
+      where: { estado: 'APROBADA', ...wherePeriodo },
+    }),
     db.solicitudStaffBecario.count({
-      where: { solicitud: { estado: 'APROBADA' } },
+      where: { solicitud: { estado: 'APROBADA', ...wherePeriodo } },
     }),
     db.solicitudStaffBecario.aggregate({
-      where: { calificacion: { not: null } },
+      where: { calificacion: { not: null }, solicitud: wherePeriodo },
       _avg: { calificacion: true },
       _count: { calificacion: true },
     }),
-    db.evento.count(),
+    db.evento.count({ where: wherePeriodo }),
     db.tarea.count({ where: { estado: { not: 'COMPLETADA' } } }),
-    db.proyecto.count({ where: { archivado: false, estado: { notIn: ['FINALIZADO', 'CANCELADO'] } } }),
-    db.proyectoEtapa.count({ where: { estado: 'EN_REVISION', proyecto: { archivado: false } } }),
-    db.proyectoTarea.count({ where: { estado: { not: 'COMPLETADA' }, proyecto: { archivado: false }, fechaLimite: { lt: new Date(`${hoyBogotaYmd()}T00:00:00-05:00`) } } }),
+    db.proyecto.count({
+      where: {
+        archivado: false,
+        estado: { notIn: ['FINALIZADO', 'CANCELADO'] },
+        ...wherePeriodo,
+      },
+    }),
+    db.proyectoEtapa.count({
+      where: {
+        estado: 'EN_REVISION',
+        proyecto: { archivado: false, ...wherePeriodo },
+      },
+    }),
+    db.proyectoTarea.count({
+      where: {
+        estado: { not: 'COMPLETADA' },
+        proyecto: { archivado: false, ...wherePeriodo },
+        fechaLimite: { lt: new Date(`${hoyBogotaYmd()}T00:00:00-05:00`) },
+      },
+    }),
   ]);
 
   const totalHoras = Number(horasAgg._sum.horas ?? 0);
@@ -110,15 +143,23 @@ export default async function DashboardMetricasPage() {
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
-          <BarChart3 className="h-7 w-7 text-[#A3161A]" />
-          <span>Métricas</span>
-        </h1>
-        <p className="mt-1 text-sm text-[#595959]">
-          Resumen ejecutivo en tiempo real del programa de becarios CUC. Base lista para
-          incorporar gráficas, tendencias y reportes avanzados.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[#262626] flex items-center gap-2.5">
+            <BarChart3 className="h-7 w-7 text-[#A3161A]" />
+            <span>Métricas</span>
+          </h1>
+          <p className="mt-1 text-sm text-[#595959]">
+            Resumen ejecutivo en tiempo real del programa de becarios CUC
+            {seleccionado ? ` (${seleccionado.codigo})` : ''}. Base lista para incorporar
+            gráficas, tendencias y reportes avanzados.
+          </p>
+        </div>
+        <SelectorPeriodoBarra
+          rutaBase="/dashboard/metricas"
+          visibles={visibles}
+          seleccionadoId={seleccionado?.id}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

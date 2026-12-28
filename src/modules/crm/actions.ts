@@ -8,6 +8,7 @@ import { invalidarEstadoUsuarios } from '@/lib/estado-usuario';
 import { eliminarObjetoR2 } from '@/lib/r2';
 import { requireModule } from '@/lib/guards';
 import { fechaYmdBogota } from '@/lib/fechas';
+import { obtenerPeriodoActivoOpcional } from '@/lib/periodo';
 import { resumenHoras } from '@/modules/horas/queries';
 
 function fechaCortaBogota(fecha: Date): string {
@@ -527,6 +528,7 @@ export async function obtenerFichaBecario(
     }));
 
   try {
+    const periodoActivo = await obtenerPeriodoActivoOpcional();
     const [becario, resumen, resultadoHitos] = await Promise.all([
       db.becario.findUnique({
         where: { id: becarioId },
@@ -586,7 +588,7 @@ export async function obtenerFichaBecario(
           },
         },
       }),
-      resumenHoras(becarioId).catch(() => null),
+      resumenHoras(becarioId, periodoActivo?.id ?? null).catch(() => null),
       hitosPromise,
     ]);
 

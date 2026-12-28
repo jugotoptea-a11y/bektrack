@@ -43,13 +43,20 @@ export async function detalleProyecto(proyectoId: string) {
   };
 }
 
-/** Listado según rol: `ADMIN` ve todos (incluidos archivados); `BECARIO` solo sus activos. */
-export async function listarProyectos(rol: 'ADMIN' | 'BECARIO', usuarioId: string) {
+/** Listado según rol y periodo: `ADMIN` ve todos (incluidos archivados); `BECARIO` solo sus activos. */
+export async function listarProyectos(
+  rol: 'ADMIN' | 'BECARIO',
+  usuarioId: string,
+  periodoId?: string | null,
+) {
+  const filtroPeriodo =
+    periodoId === undefined ? {} : { periodoId: periodoId ?? '__sin_periodo__' };
   const where =
     rol === 'ADMIN'
-      ? {}
+      ? filtroPeriodo
       : {
           archivado: false,
+          ...filtroPeriodo,
           miembros: { some: { becario: { usuarioId }, activo: true } },
         };
 

@@ -51,18 +51,12 @@ export async function resolverPeriodoConsulta(
 }
 
 /**
- * Devuelve la cláusula Prisma `where` para aislar registros por periodo.
- * En el periodo activo incluye registros legacy con `periodoId: null`.
- * En periodos históricos filtra estrictamente por `periodoId`.
+ * Devuelve la cláusula Prisma `where` para aislar estrictamente registros por periodo.
+ * Si no hay periodo seleccionado visible, devuelve un filtro imposible para evitar fugas históricas.
  */
 export function filtroPeriodoPrisma(
-  seleccionado: { id: string; activo: boolean } | null,
+  seleccionado: { id: string; activo?: boolean } | null,
 ) {
-  if (!seleccionado) return {};
-  if (seleccionado.activo) {
-    return {
-      OR: [{ periodoId: seleccionado.id }, { periodoId: null }],
-    };
-  }
+  if (!seleccionado) return { periodoId: '__sin_periodo__' };
   return { periodoId: seleccionado.id };
 }
