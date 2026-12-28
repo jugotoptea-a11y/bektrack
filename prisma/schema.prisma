@@ -374,44 +374,35 @@ model LlamadoAtencion {
 }
 
 model ActaCompromiso {
-  id              String           @id @default(cuid())
-  becarioId       String
-  becario         Becario          @relation(fields: [becarioId], references: [id], onDelete: Cascade)
-  periodoId       String
-  periodo         PeriodoAcademico @relation(fields: [periodoId], references: [id])
-  numeroCiclo     Int              @default(1)
-  estado          EstadoActa       @default(PENDIENTE)
-  observaciones   String?
-  motivoAnulacion String?
-  anuladaEn       DateTime?
-  plantillaId     String?
-  plantilla       PlantillaActa?   @relation(fields: [plantillaId], references: [id], onDelete: SetNull)
-  fechaGeneracion DateTime?
-  emitidaEn       DateTime?
-  emitidaPorId    String?
-  textoResueltoSnapshot String?
-  nombreSnapshot  String?
-  llamadosSnapshot Json?
-  revocadaEn      DateTime?
-  motivoRevocacion String?
+  id                 String           @id @default(cuid())
+  becarioId          String
+  becario            Becario          @relation(fields: [becarioId], references: [id], onDelete: Cascade)
+  periodoId          String
+  periodo            PeriodoAcademico @relation(fields: [periodoId], references: [id])
+  numeroCiclo        Int              @default(1)
+  estado             EstadoActa       @default(PENDIENTE)
+  observaciones      String?
+  motivoAnulacion    String?
+  anuladaEn          DateTime?
+  fechaGeneracion    DateTime?
+  emitidaEn          DateTime?
+  emitidaPorId       String?
+  visibleBecario     Boolean          @default(false)
+  archivoNombre      String?
+  archivoMime        String?
+  archivoTamano      Int?
+  archivoStorageKey  String?
+  firmadaEn          DateTime?
+  firmadaPorId       String?
+  revocadaEn         DateTime?
+  motivoRevocacion   String?
   llamadosVinculados ActaLlamado[]
-  creadoEn        DateTime         @default(now())
-  actualizadoEn   DateTime         @updatedAt
+  creadoEn           DateTime         @default(now())
+  actualizadoEn      DateTime         @updatedAt
 
   @@unique([becarioId, periodoId, numeroCiclo])
   @@index([becarioId, periodoId, estado])
-}
-
-model PlantillaActa {
-  id            String           @id @default(cuid())
-  nombre        String           @unique
-  descripcion   String?
-  cuerpoTexto   String
-  activa        Boolean          @default(true)
-  creadoPorId   String?
-  creadoEn      DateTime         @default(now())
-  actualizadoEn DateTime        @updatedAt
-  actas         ActaCompromiso[]
+  @@index([becarioId, estado, revocadaEn])
 }
 
 model ActaLlamado {

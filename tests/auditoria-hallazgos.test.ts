@@ -137,7 +137,7 @@ describe('Disciplina y permisos', () => {
     mocks.db.llamadoAtencion.findUnique.mockResolvedValue({ id: 'l1', becarioId: 'b1', periodoId: 'p1' });
     mocks.db.llamadoAtencion.updateMany.mockResolvedValue({ count: 1 });
     mocks.db.llamadoAtencion.count.mockResolvedValue(2);
-    mocks.db.actaCompromiso.findMany.mockResolvedValue([{ id: 'a1', numeroCiclo: 1, estado: 'PENDIENTE', fechaGeneracion: null, revocadaEn: null }]);
+    mocks.db.actaCompromiso.findMany.mockResolvedValue([{ id: 'a1', numeroCiclo: 1, estado: 'PENDIENTE', emitidaEn: null, archivoStorageKey: null, revocadaEn: null, _count: { llamadosVinculados: 0 } }]);
     expect((await levantarLlamado('l1', 'Corrección de registro')).ok).toBe(true);
     expect(mocks.db.llamadoAtencion.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: 'l1', estado: 'VIGENTE' },
@@ -145,12 +145,24 @@ describe('Disciplina y permisos', () => {
     }));
     expect(mocks.db.actaCompromiso.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ estado: 'ANULADA' }) }));
   });
-  it('marca acta firmada solo desde PENDIENTE', async () => {
+  it('marca acta firmada solo desde PENDIENTE emitida con PDF', async () => {
+    mocks.db.actaCompromiso.findUnique.mockResolvedValue({ id: 'a1', becarioId: 'b1', periodoId: 'p1' });
     mocks.db.actaCompromiso.updateMany.mockResolvedValue({ count: 1 });
     expect((await marcarActaFirmada('a1', 'Firmada en sede')).ok).toBe(true);
     expect(mocks.db.actaCompromiso.updateMany).toHaveBeenCalledWith({
-      where: { id: 'a1', estado: 'PENDIENTE', fechaGeneracion: { not: null }, revocadaEn: null },
-      data: { estado: 'FIRMADA', observaciones: 'Firmada en sede' },
+      where: {
+        id: 'a1',
+        estado: 'PENDIENTE',
+        emitidaEn: { not: null },
+        archivoStorageKey: { not: null },
+        revocadaEn: null,
+      },
+      data: expect.objectContaining({
+        estado: 'FIRMADA',
+        firmadaPorId: 'admin',
+        firmadaEn: expect.any(Date),
+        observaciones: 'Firmada en sede',
+      }),
     });
   });
 });

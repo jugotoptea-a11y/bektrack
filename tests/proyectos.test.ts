@@ -195,17 +195,26 @@ describe('archivos, cuota y exportación', () => {
     form.set('archivo', new File([Buffer.from('%PDF-1.7')], 'doc.pdf', { type: 'application/pdf' }));
     expect(await subirEvidencia(undefined, form)).toMatch(/7\.5 GB/i);
   });
-  it('aplica particiones independientes bajo bloqueo transaccional', async () => {
+  it('aplica particiones independientes bajo bloqueo transaccional y comparte 2 GB entre excusas y actas', async () => {
+    const excusaAgg = vi.fn().mockResolvedValue({ _sum: { soporteTamano: MAX_BYTES_EXCUSAS } });
+    const actaAgg = vi.fn().mockResolvedValue({ _sum: { archivoTamano: 0 } });
     const tx = {
       $queryRaw: vi.fn(),
-      excusa: { aggregate: vi.fn().mockResolvedValue({ _sum: { soporteTamano: MAX_BYTES_EXCUSAS } }) },
+      excusa: { aggregate: excusaAgg },
+      actaCompromiso: { aggregate: actaAgg },
       proyectoArchivo: { aggregate: vi.fn().mockResolvedValue({ _sum: { tamano: MAX_BYTES_PROYECTOS - 10 } }) },
     };
     type Tx = Parameters<typeof reservarCuotaR2>[0];
     await expect(reservarCuotaR2(tx as unknown as Tx, 'EXCUSA', 1)).rejects.toBeInstanceOf(CuotaR2ExcedidaError);
     await expect(reservarCuotaR2(tx as unknown as Tx, 'PROYECTO', 10)).resolves.toBeUndefined();
     await expect(reservarCuotaR2(tx as unknown as Tx, 'PROYECTO', 11)).rejects.toBeInstanceOf(CuotaR2ExcedidaError);
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
+
+    // Compartido EXCUSA + ACTA dentro de 2 GB
+    excusaAgg.mockResolvedValue({ _sum: { soporteTamano: MAX_BYTES_EXCUSAS - 100 } });
+    actaAgg.mockResolvedValue({ _sum: { archivoTamano: 60 } });
+    await expect(reservarCuotaR2(tx as unknown as Tx, 'ACTA', 40)).resolves.toBeUndefined();
+    await expect(reservarCuotaR2(tx as unknown as Tx, 'ACTA', 41)).rejects.toThrow(/límite de almacenamiento/i);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
   });
   it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\ttexto', '\rtexto', '  =1'])('neutraliza fórmula %j', (valor) => {
     expect(textoExcelSeguro(valor)).toBe(`'${valor}`);

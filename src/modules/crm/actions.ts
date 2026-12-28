@@ -252,22 +252,28 @@ export async function eliminarBecario(
   becarioId: string,
 ): Promise<{ ok: boolean; mensaje: string }> {
   await requireModule('crm');
-  const becario = await db.becario.findUnique({
-    where: { id: becarioId },
-    select: {
-      id: true,
-      usuarioId: true,
-      excusas: { select: { soporteStorageKey: true } },
-    },
-  });
-  if (!becario) return { ok: false, mensaje: 'Becario no encontrado.' };
 
-  const clavesR2 = becario.excusas
-    .map((e) => e.soporteStorageKey)
-    .filter((k): k is string => Boolean(k));
+  let clavesR2: string[] = [];
+  let encontrado = false;
 
   try {
     await db.$transaction(async (tx) => {
+      const becario = await tx.becario.findUnique({
+        where: { id: becarioId },
+        select: {
+          id: true,
+          usuarioId: true,
+          excusas: { select: { soporteStorageKey: true } },
+          actas: { select: { archivoStorageKey: true } },
+        },
+      });
+      if (!becario) return;
+      encontrado = true;
+      clavesR2 = [
+        ...(becario.excusas ?? []).map((e) => e.soporteStorageKey),
+        ...(becario.actas ?? []).map((a) => a.archivoStorageKey),
+      ].filter((k): k is string => Boolean(k));
+
       await tx.becario.delete({ where: { id: becario.id } });
       await tx.usuario.delete({ where: { id: becario.usuarioId } });
     });
@@ -282,7 +288,9 @@ export async function eliminarBecario(
     throw e;
   }
 
-  // Solo tras el COMMIT SQL exitoso eliminamos los soportes en R2 (best-effort).
+  if (!encontrado) return { ok: false, mensaje: 'Becario no encontrado.' };
+
+  // Solo tras el COMMIT SQL exitoso eliminamos los archivos en R2 (best-effort).
   if (clavesR2.length > 0) {
     await Promise.allSettled(clavesR2.map((key) => eliminarObjetoR2(key)));
   }
@@ -465,7 +473,7 @@ async function consultarHitosBecario(becarioId: string): Promise<HitoBecario[]> 
         select: { id: true, creadoEn: true, motivo: true, anuladoEn: true, motivoAnulacion: true },
       },
       actas: {
-        select: { id: true, numeroCiclo: true, creadoEn: true, emitidaEn: true, revocadaEn: true, anuladaEn: true, motivoRevocacion: true },
+        select: { id: true, numeroCiclo: true, creadoEn: true, emitidaEn: true, firmadaEn: true, revocadaEn: true, anuladaEn: true, motivoRevocacion: true },
       },
       proyectosMiembro: {
         select: { id: true, fechaVinculacion: true, fechaDesvinculacion: true, rol: true, proyecto: { select: { nombre: true } } },
@@ -485,6 +493,7 @@ async function consultarHitosBecario(becarioId: string): Promise<HitoBecario[]> 
   }
   for (const a of becario.actas) {
     hitos.push({ id: 'acta:' + a.id, tipo: 'ACTA', fecha: a.emitidaEn ?? a.creadoEn, titulo: a.emitidaEn ? 'Acta emitida' : 'Acta creada', detalle: 'Ciclo ' + a.numeroCiclo });
+    if (a.firmadaEn) hitos.push({ id: 'acta-firmada:' + a.id, tipo: 'ACTA', fecha: a.firmadaEn, titulo: 'Acta firmada', detalle: 'Ciclo ' + a.numeroCiclo });
     if (a.revocadaEn) hitos.push({ id: 'acta-revocada:' + a.id, tipo: 'ACTA', fecha: a.revocadaEn, titulo: 'Acta revocada', detalle: a.motivoRevocacion ?? 'Ciclo ' + a.numeroCiclo });
     else if (a.anuladaEn) hitos.push({ id: 'acta-anulada:' + a.id, tipo: 'ACTA', fecha: a.anuladaEn, titulo: 'Acta anulada', detalle: 'Ciclo ' + a.numeroCiclo });
   }

@@ -3,6 +3,11 @@ import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
 import { resolverPeriodoConsulta } from '@/lib/periodo';
 import { r2Configurado } from '@/lib/r2';
+import {
+  obtenerActasAdmin,
+  obtenerActasBecario,
+  obtenerLlamadosAdmin,
+} from '@/modules/disciplina/queries';
 import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import { PanelDisciplinaBecario } from './PanelDisciplinaBecario';
 import { PanelDisciplinaAdmin } from './PanelDisciplinaAdmin';
@@ -84,10 +89,7 @@ export default async function DisciplinaPage({
             },
           },
         }),
-        db.actaCompromiso.findMany({
-          where: { becarioId: becario.id, periodoId: seleccionado.id },
-          orderBy: { numeroCiclo: 'desc' },
-        }),
+        obtenerActasBecario(becario.id, seleccionado.id),
         db.evento.findMany({
           where: {
             estado: 'ACTIVA',
@@ -178,21 +180,14 @@ export default async function DisciplinaPage({
             estado: l.estado,
             motivoAnulacion: l.motivoAnulacion,
           }))}
-          actas={actas.map((a) => ({
-            id: a.id,
-            numeroCiclo: a.numeroCiclo,
-            estado: a.estado,
-            observaciones: a.observaciones,
-            motivoAnulacion: a.motivoAnulacion,
-            emisionDisponible: Boolean(a.fechaGeneracion && !a.revocadaEn),
-          }))}
+          actas={actas}
         />
       </section>
     );
   }
 
   // Vista Directiva OP-A
-  const [excusas, llamados, actas, becariosActivos, plantillas] = await Promise.all([
+  const [excusas, llamados, actas, becariosActivos] = await Promise.all([
     db.excusa.findMany({
       where: { periodoId: seleccionado.id },
       orderBy: [{ estado: 'asc' }, { creadoEn: 'desc' }],
@@ -207,32 +202,8 @@ export default async function DisciplinaPage({
         },
       },
     }),
-    db.llamadoAtencion.findMany({
-      where: { periodoId: seleccionado.id },
-      orderBy: { creadoEn: 'desc' },
-      include: {
-        becario: { select: { documento: true, usuario: { select: { nombre: true } } } },
-        evento: { select: { nombre: true } },
-        jornadaStaff: {
-          select: {
-            orden: true,
-            solicitud: { select: { nombreEvento: true } },
-          },
-        },
-        actasVinculadas: {
-          select: {
-            acta: { select: { fechaGeneracion: true, revocadaEn: true } },
-          },
-        },
-      },
-    }),
-    db.actaCompromiso.findMany({
-      where: { periodoId: seleccionado.id },
-      orderBy: { creadoEn: 'desc' },
-      include: {
-        becario: { select: { documento: true, usuario: { select: { nombre: true } } } },
-      },
-    }),
+    obtenerLlamadosAdmin(seleccionado.id, { incluirAnulados: true }),
+    obtenerActasAdmin(seleccionado.id, { incluirAnuladas: true }),
     db.becario.findMany({
       where: { usuario: { activo: true } },
       orderBy: { usuario: { nombre: 'asc' } },
@@ -241,16 +212,6 @@ export default async function DisciplinaPage({
         documento: true,
         programa: true,
         usuario: { select: { nombre: true } },
-      },
-    }),
-    db.plantillaActa.findMany({
-      orderBy: { nombre: 'asc' },
-      select: {
-        id: true,
-        nombre: true,
-        descripcion: true,
-        cuerpoTexto: true,
-        activa: true,
       },
     }),
   ]);
@@ -272,6 +233,8 @@ export default async function DisciplinaPage({
       </div>
 
       <PanelDisciplinaAdmin
+        periodoCodigo={seleccionado.codigo}
+        r2Listo={r2Configurado()}
         excusas={excusas.map((ex) => ({
           id: ex.id,
           becarioNombre: ex.becario.usuario.nombre,
@@ -288,47 +251,14 @@ export default async function DisciplinaPage({
             timeZone: 'America/Bogota',
           }),
         }))}
-        llamados={llamados.map((l) => ({
-          id: l.id,
-          becarioId: l.becarioId,
-          becarioNombre: l.becario.usuario.nombre,
-          becarioDocumento: l.becario.documento,
-          eventoNombre: l.evento?.nombre ?? null,
-          jornadaStaffNombre: l.jornadaStaff
-            ? `${l.jornadaStaff.solicitud.nombreEvento} (J${l.jornadaStaff.orden})`
-            : null,
-          motivo: l.motivo,
-          estado: l.estado,
-          motivoAnulacion: l.motivoAnulacion,
-          vinculadoActaActiva: l.actasVinculadas.some((v) =>
-            Boolean(v.acta.fechaGeneracion && !v.acta.revocadaEn),
-          ),
-          creadoEnTexto: l.creadoEn.toLocaleDateString('es-CO', {
-            timeZone: 'America/Bogota',
-          }),
-        }))}
-        actas={actas.map((a) => ({
-          id: a.id,
-          becarioId: a.becarioId,
-          becarioNombre: a.becario.usuario.nombre,
-          becarioDocumento: a.becario.documento,
-          numeroCiclo: a.numeroCiclo,
-          estado: a.estado,
-          observaciones: a.observaciones,
-          motivoAnulacion: a.motivoAnulacion,
-          emitida: Boolean(a.fechaGeneracion),
-          revocada: Boolean(a.revocadaEn),
-          creadoEnTexto: a.creadoEn.toLocaleDateString('es-CO', {
-            timeZone: 'America/Bogota',
-          }),
-        }))}
+        llamados={llamados}
+        actas={actas}
         becarios={becariosActivos.map((b) => ({
           id: b.id,
           nombre: b.usuario.nombre,
           documento: b.documento,
           programa: b.programa,
         }))}
-        plantillas={plantillas}
       />
     </section>
   );

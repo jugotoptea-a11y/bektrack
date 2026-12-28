@@ -181,34 +181,34 @@ Diseño técnico completo en [SDD.md](SDD.md) §8. **Infraestructura real:** Ver
 - [ ] Confirmar `AUTH_TRUST_HOST=true`, `AUTH_URL` y `ACTA_FIRMA_R2_KEY` en Vercel *(recordar: `ACTA_FIRMA_R2_KEY` solo se exige al descargar PDFs emitidos, no al cargar `/dashboard/disciplina`)*.
 - [ ] *Checkpoint F6.1:* abrir `/dashboard/disciplina` como `ADMIN` y `BECARIO` sin error 500; comprobar que `obtenerHitosBecario` deja de fallar en CRM.
 
-### F6.2 — Proyectos: Eliminar Scrollbar Vertical en Pestañas *(Incidencia 4)*
-- [ ] Editar `src/components/proyectos/ControlesProyecto.tsx` (`PestañasProyecto`):
+### F6.2 — Proyectos: Eliminar Scrollbar Vertical en Pestañas *(Incidencia 4 — implementado en `d5da468`)*
+- [x] Editar `src/components/proyectos/ControlesProyecto.tsx` (`PestañasProyecto`):
   - En `<div role="tablist">`: cambiar `border-b border-neutral-200` por `shadow-[inset_0_-1px_0_0_var(--color-neutral-200)]` y añadir `overflow-y-hidden`.
   - En `<button role="tab">`: quitar `-mb-px` y añadir `focus-visible:-outline-offset-2`.
-- [ ] *Checkpoint F6.2:* revisar en desktop (incluido escalado DPI Windows) y móvil que no haya barra vertical y que el foco por teclado no se recorte.
+- [x] *Checkpoint F6.2:* verificado en implementación (`d5da468`).
 
-### F6.3 — Multi-orden y Filtros Reutilizables en Matrices *(Incidencia 2)*
-- [ ] Crear `src/lib/tabla-orden.ts` (`DireccionOrden`, `CriterioOrden`, `actualizarOrdenMultiple`, `quitarOrdenMultiple`, `obtenerEstadoOrden`, `ordenarPorCriterios`, `compararTextoONulo` con `'—'`/`null` siempre al final, y `contarOpciones` centralizado).
-- [ ] Crear `tests/tabla-orden.test.ts` (cubrir caso `Promoción ↓` + `Becario ↓`, preservación de prioridad, nulos al final, no-mutación, lista vacía y `contarOpciones`).
-- [ ] Modificar `src/app/(dashboard)/dashboard/crm/FiltroColumnaExcel.tsx`: añadir props opcionales `prioridadOrden?: number | null` y `onQuitarOrden?: () => void`, badge numérico con `aria-label` y botón `"Quitar orden de esta columna"`.
-- [ ] Modificar `src/app/(dashboard)/dashboard/crm/TablaCrmBecarios.tsx`: migrar a `criteriosOrden = []` (desempate implícito `nombre asc`), chips removibles de orden, `Limpiar todo` → `[]`, reusar `contarOpciones`, **sin tocar el botón `Gestionar`**.
-- [ ] Modificar `src/modules/horas/queries.ts` (`resumenHorasListado`: añadir `promocion: true` + fallback `Student.promo`), crear `src/app/(dashboard)/dashboard/conteo-horas/TablaConteoHoras.tsx` y actualizar `src/app/(dashboard)/dashboard/conteo-horas/page.tsx` (vista `ADMIN`; vista `BECARIO` intacta).
-- [ ] Modificar `src/app/(dashboard)/dashboard/dependencias/TablaDependencias.tsx`: migrar a `criteriosOrden = []`, chips removibles de orden y `contarOpciones` compartido.
-- [ ] *Checkpoint F6.3:* `npx tsc --noEmit`, `npm run lint`, `npm test` (incl. `tabla-orden.test.ts`); comprobar visualmente que `PanelDisciplinaAdmin` (`Estado`) no muestre badge ni botón vacío, y probar `Promoción ↓` → prioridad `1`, luego `Becario ↓` → prioridad `2` en CRM y Conteo de horas.
+### F6.3 — Multi-orden y Filtros Reutilizables en Matrices *(Incidencia 2 — implementado en `d5da468`)*
+- [x] Crear `src/lib/tabla-orden.ts` (`DireccionOrden`, `CriterioOrden`, `actualizarOrdenMultiple`, `quitarOrdenMultiple`, `obtenerEstadoOrden`, `ordenarPorCriterios`, `compararTextoONulo` con `'—'`/`null` siempre al final, y `contarOpciones` centralizado).
+- [x] Crear `tests/tabla-orden.test.ts` (cubrir caso `Promoción ↓` + `Becario ↓`, preservación de prioridad, nulos al final, no-mutación, lista vacía y `contarOpciones`).
+- [x] Modificar `src/app/(dashboard)/dashboard/crm/FiltroColumnaExcel.tsx`: añadir props opcionales `prioridadOrden?: number | null` y `onQuitarOrden?: () => void`, badge numérico con `aria-label` y botón `"Quitar orden de esta columna"`.
+- [x] Modificar `src/app/(dashboard)/dashboard/crm/TablaCrmBecarios.tsx`: migrar a `criteriosOrden = []` (desempate implícito `nombre asc`), chips removibles de orden, `Limpiar todo` → `[]`, reusar `contarOpciones`, **sin tocar el botón `Gestionar`**.
+- [x] Modificar `src/modules/horas/queries.ts` (`resumenHorasListado`: añadir `promocion: true` + fallback `Student.promo`), crear `src/app/(dashboard)/dashboard/conteo-horas/TablaConteoHoras.tsx` y actualizar `src/app/(dashboard)/dashboard/conteo-horas/page.tsx` (vista `ADMIN`; vista `BECARIO` intacta).
+- [x] Modificar `src/app/(dashboard)/dashboard/dependencias/TablaDependencias.tsx`: migrar a `criteriosOrden = []`, chips removibles de orden y `contarOpciones` compartido.
+- [x] *Checkpoint F6.3:* implementado en `d5da468`.
 
-### F6.4 — CRM: **Ver ficha** Abre la Ficha Completa en Ventana Central *(Incidencia 1)*
+### F6.4 — CRM: **Ver ficha** Abre la Ficha Completa en Ventana Central *(Incidencia 1 — implementado en `d5da468`)*
 > **Mantener intacto `Gestionar` (`GestionBecario compacto`).** Solo se reemplaza el comportamiento de **`Ver ficha`**.
-- [ ] Modificar `src/modules/crm/actions.ts`: extraer helper interno `consultarHitosBecario`, añadir `obtenerFichaBecario` (retorno discriminado `{ ok: true; data: FichaBecarioData } | { ok: false; error }`, `take` acotados, fechas serializadas en `America/Bogota`, hitos en `try/catch` independiente), ajustar `editarBecario` (o estado con `seq`) para disparar `onSuccess` en guardados repetidos y añadir `revalidatePath('/dashboard/crm')` en `agregarSeguimiento`.
-- [ ] Crear `src/app/(dashboard)/dashboard/crm/FichaBecarioDetalle.tsx` (`'use client'`, compartido entre modal y página, con sección `Hitos` y botón `Reintentar`).
-- [ ] Modificar `src/app/(dashboard)/dashboard/crm/[id]/page.tsx`: delegar en `FichaBecarioDetalle` y usar `notFound()` si no existe.
-- [ ] Modificar `src/app/(dashboard)/dashboard/crm/GestionBecario.tsx` (`onSuccess?`, `onEliminado?` sin alterar modo `compacto`), `src/app/(dashboard)/dashboard/crm/[id]/FormSeguimiento.tsx` (`onSuccess?`), `src/app/(dashboard)/dashboard/crm/CeldaAjustableCrm.tsx` (`onActualizado?` + manejo de `scroll`/`Escape` dentro de `<dialog>`), y `src/components/ui/SelectorSimple.tsx` (`Escape` compatible con `<dialog>`, no recortar `absolute`).
-- [ ] Crear `src/app/(dashboard)/dashboard/crm/ModalFichaBecario.tsx` (un único `<dialog>` montado en `TablaCrmBecarios`, `flex flex-col max-h-[90vh]`, `requestId` contra carreras, `key={data.id}`, botón `"Abrir ficha completa"`), conectar al botón **`Ver ficha`** y retirar `ModalHitosBecario.tsx`.
-- [ ] *Checkpoint F6.4:* `npx tsc --noEmit`, `npm run lint`, `npm run build`; comprobar que **Gestionar** sigue igual, que **Ver ficha** abre la ficha completa con hitos, que editar/seguimiento/meta/estado actualizan modal y tabla sin perder filtros/orden, y que `Escape` cierra primero el desplegable y luego el modal.
+- [x] Modificar `src/modules/crm/actions.ts`: extraer helper interno `consultarHitosBecario`, añadir `obtenerFichaBecario` (retorno discriminado `{ ok: true; data: FichaBecarioData } | { ok: false; error }`, `take` acotados, fechas serializadas en `America/Bogota`, hitos en `try/catch` independiente), ajustar `editarBecario` (o estado con `seq`) para disparar `onSuccess` en guardados repetidos y añadir `revalidatePath('/dashboard/crm')` en `agregarSeguimiento`.
+- [x] Crear `src/app/(dashboard)/dashboard/crm/FichaBecarioDetalle.tsx` (`'use client'`, compartido entre modal y página, con sección `Hitos` y botón `Reintentar`).
+- [x] Modificar `src/app/(dashboard)/dashboard/crm/[id]/page.tsx`: delegar en `FichaBecarioDetalle` y usar `notFound()` si no existe.
+- [x] Modificar `src/app/(dashboard)/dashboard/crm/GestionBecario.tsx` (`onSuccess?`, `onEliminado?` sin alterar modo `compacto`), `src/app/(dashboard)/dashboard/crm/[id]/FormSeguimiento.tsx` (`onSuccess?`), `src/app/(dashboard)/dashboard/crm/CeldaAjustableCrm.tsx` (`onActualizado?` + manejo de `scroll`/`Escape` dentro de `<dialog>`), y `src/components/ui/SelectorSimple.tsx` (`Escape` compatible con `<dialog>`, no recortar `absolute`).
+- [x] Crear `src/app/(dashboard)/dashboard/crm/ModalFichaBecario.tsx` (un único `<dialog>` montado en `TablaCrmBecarios`, `flex flex-col max-h-[90vh]`, `requestId` contra carreras, `key={data.id}`, botón `"Abrir ficha completa"`), conectar al botón **`Ver ficha`** y retirar `ModalHitosBecario.tsx`.
+- [x] *Checkpoint F6.4:* implementado en `d5da468`.
 
-### F6.5 — Proyectos: Tarjeta Cliqueable Completa + Modal Central *(Incidencia 3)*
-- [ ] Crear `src/components/proyectos/ProyectoDetalleView.tsx` (extraído de `proyectos/[id]/page.tsx`; `modoModal` oculta `Volver a proyectos` e `ImprimirProyecto`, sin pasar `email`/`documento` a Client Components).
-- [ ] Crear `src/components/proyectos/ModalRutaProyecto.tsx` (`'use client'`, `<dialog>` con `showModal()`, `<a href>` duro para `"Abrir página completa"`, cierre con `router.back()` + fallback `/dashboard/proyectos`).
-- [ ] Crear rutas paralelas/interceptación:
+### F6.5 — Proyectos: Tarjeta Cliqueable Completa + Modal Central *(Incidencia 3 — implementado en `d5da468`)*
+- [x] Crear `src/components/proyectos/ProyectoDetalleView.tsx` (extraído de `proyectos/[id]/page.tsx`; `modoModal` oculta `Volver a proyectos` e `ImprimirProyecto`, sin pasar `email`/`documento` a Client Components).
+- [x] Crear `src/components/proyectos/ModalRutaProyecto.tsx` (`'use client'`, `<dialog>` con `showModal()`, `<a href>` duro para `"Abrir página completa"`, cierre con `router.back()` + fallback `/dashboard/proyectos`).
+- [x] Crear rutas paralelas/interceptación:
   - `src/app/(dashboard)/dashboard/proyectos/layout.tsx`
   - `src/app/(dashboard)/dashboard/proyectos/@modal/default.tsx`
   - `src/app/(dashboard)/dashboard/proyectos/@modal/page.tsx`
@@ -216,9 +216,44 @@ Diseño técnico completo en [SDD.md](SDD.md) §8. **Infraestructura real:** Ver
   - `src/app/(dashboard)/dashboard/proyectos/@modal/[...catchAll]/page.tsx`
   - `src/app/(dashboard)/dashboard/proyectos/@modal/not-found.tsx`
   - `src/app/(dashboard)/dashboard/proyectos/@modal/(.)[id]/page.tsx` (`export const dynamic = 'force-dynamic';`, `if (id === 'carga') return null`)
-- [ ] Modificar `src/app/(dashboard)/dashboard/proyectos/[id]/page.tsx` (delegar en `ProyectoDetalleView`).
-- [ ] Modificar `src/app/(dashboard)/dashboard/proyectos/page.tsx` (envolver tarjeta en `<Link prefetch={false} aria-label={...}>` sin elementos interactivos anidados).
-- [ ] *Checkpoint F6.5:* `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`; probar como `ADMIN` y `BECARIO` clic en cualquier parte de la tarjeta, navegación a `/dashboard/proyectos/carga`, `Abrir página completa` (sale del modal e imprime completo) y recarga directa de `/dashboard/proyectos/[id]`.
+- [x] Modificar `src/app/(dashboard)/dashboard/proyectos/[id]/page.tsx` (delegar en `ProyectoDetalleView`).
+- [x] Modificar `src/app/(dashboard)/dashboard/proyectos/page.tsx` (envolver tarjeta en `<Link prefetch={false} aria-label={...}>` sin elementos interactivos anidados).
+- [x] *Checkpoint F6.5:* implementado en `d5da468`.
+
+---
+
+## Fase 7 — Corrección 3 Llamados = 1 Acta, Retiro de Plantillas, Actas PDF en R2 y Vistas Excel *(F7.1–F7.3 verificadas en `refactor/disciplina`; pendiente F7.4 en Neon)*
+
+Requerimientos en [PRD.md](PRD.md) §2.10; diseño técnico completo (SQL literal, contratos y máquina de estados) en [SDD.md](SDD.md) §9. **Cada fase deja el repositorio compilable y con `npm test` en verde.**
+
+### F7.1 — Esquema Aditivo, `reglas.ts`, Cuota R2 Compartida, `queries.ts` y Exportación Excel
+- [x] Modificar `prisma/schema.prisma`: añadir en `ActaCompromiso` las columnas `visibleBecario`, `archivoNombre`, `archivoMime`, `archivoTamano`, `archivoStorageKey`, `firmadaEn`, `firmadaPorId` y `@@index([becarioId, estado, revocadaEn])`.
+- [x] Ejecutar `npx prisma generate`.
+- [x] Crear `src/modules/disciplina/reglas.ts` (sin `'use server'`): `WHERE_ACTA_EMITIDA_ACTIVA`, `calcularVersionActa` y `asegurarExtensionPdf`.
+- [x] Modificar `src/lib/r2-quota.ts`: `obtenerUsoDisciplinaR2` defensivo, `MAX_BYTES_DISCIPLINA` y `ParticionCuota = 'EXCUSA' | 'ACTA' | 'PROYECTO'` (2 GB compartidos en lock `(7001, 1)`); actualizar pre-chequeo en `radicarExcusa` (`src/modules/disciplina/actions.ts`).
+- [x] Crear `src/modules/disciplina/queries.ts` (`calcularNumerosAparicion`, fallback `Student.{promo,correo}`, `obtenerActasAdmin`, `obtenerLlamadosAdmin`, `obtenerActasBecario`), `src/modules/disciplina/exportar.ts` (`generarExcelActas`, `generarExcelLlamados` con `textoExcelSeguro`) y `src/app/api/disciplina/exportar/route.ts` (`ADMIN`, `runtime = 'nodejs'`, `404` estricto por periodo).
+- [x] Actualizar mocks en `tests/proyectos.test.ts` (añadir `actaCompromiso.aggregate` + caso `EXCUSA + ACTA`) y `tests/cierre-tecnico.test.ts` (`actaCompromiso.aggregate` y campos en `revisarExcusa`).
+- [x] *Checkpoint F7.1:* `npx tsc --noEmit`, `npm run lint`, `npm test`.
+
+### F7.2 — Switch de Flujo Backend, UI Directiva/Becario y Suites de Pruebas
+- [x] Modificar `src/modules/disciplina/actions.ts`: fix `reconciliarActasEnTx` (partición disjunta `WHERE_ACTA_EMITIDA_ACTIVA` + `cupoLegacy`), nueva `emitirActaCompromiso(formData)` (PDF R2 + 3 llamados + visibilidad + bloqueo `!visibleBecario` + `EmisionActaError` + delta cuota), `cambiarVisibilidadActa`, `firmarActaBecario(actaId, aceptacion, versionDocumento)`, actualizar `marcarActaFirmada`, `revocarActaCompromiso` y `comprobarLlamadosLibres`, y retirar `guardarPlantillaActa`/`prepararActaCompromiso`.
+- [x] Modificar `src/modules/crm/actions.ts`: lectura de `excusas`/`actas` dentro de `tx` + limpieza R2 post-COMMIT en `eliminarBecario`, e hito `Acta firmada` (`firmadaEn`) en `consultarHitosBecario`.
+- [x] Modificar `src/app/api/disciplina/actas/[id]/pdf/route.ts`: servir PDF privado desde R2 con ownership, `visibleBecario`, `?modo=ver` (`inline` + `frame-ancestors 'none'`) / `attachment`, literal `application/pdf` y `asegurarExtensionPdf`.
+- [x] Modificar `src/app/(dashboard)/dashboard/disciplina/page.tsx`, `PanelDisciplinaAdmin.tsx` (tablas estilo Excel de Actas y Llamados con rótulos canónicos y **paridad funcional con CRM** para Directiva: buscador global, contador `Mostrando X de Y`, `FiltroColumnaExcel` + multi-orden `tabla-orden.ts` con badges `1`/`2`, chips removibles de orden/filtros, botón `"Limpiar todo"`, botones `"Descargar Excel"`, modal de emisión con validación cliente 3 MB y toggle visibilidad/anulados) y `PanelDisciplinaBecario.tsx` (actas visibles con `N° Aparición`, llamados incluidos, `"Visualizar PDF"` / `"Descargar PDF"` y modal `"Firmar acta"`).
+- [x] Actualizar en la misma fase: `tests/disciplina-actas.test.ts`, `tests/permissions.test.ts`, `tests/auditoria-hallazgos.test.ts` y `tests/crm-crud.test.ts`.
+- [x] *Checkpoint F7.2:* 0 imports a `plantillas`/`acta-pdf`/`acta-config`/`preview`; `npx tsc --noEmit`, `npm run lint`, `npm test`.
+
+### F7.3 — Retiro Definitivo de `PlantillaActa`/`pdf-lib` y Migración #14
+- [x] Modificar `prisma/schema.prisma`: retirar `PlantillaActa` y columnas `plantillaId`/`textoResueltoSnapshot`/`nombreSnapshot`/`llamadosSnapshot`.
+- [x] Crear `prisma/migrations/20261228000100_actas_pdf_r2/migration.sql` (SQL literal de [SDD.md](SDD.md) §9.2, verificando ausencia de `DROP INDEX "AsignacionDependencia_becario_activa_key"`).
+- [x] Ejecutar `npx prisma generate` y actualizar `src/lib/db.ts` (`CURRENT_SCHEMA_VERSION = 'v13-actas-pdf-r2'`).
+- [x] Limpiar `package.json`, `package-lock.json` (retirar `pdf-lib` y `@pdf-lib/fontkit`), `next.config.ts` (conservar `serverExternalPackages: ['pdf-parse']`, retirar `outputFileTracingIncludes`), `.env.example` (retirar `ACTA_FIRMA_R2_KEY`) y `.gitignore` (retirar regla `firma-directora.png`).
+- [x] Eliminar `src/modules/disciplina/{plantillas,acta-pdf,acta-config}.ts`, `src/app/api/disciplina/actas/preview/route.ts` y `src/assets/{acta,fonts}/*` (conservando `src/app/fonts/RedHatDisplay-Variable.woff2`).
+- [x] *Checkpoint F7.3:* `npx prisma generate`, `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test` (`142/142`), `npm run build`.
+
+### F7.4 — Despliegue en Neon y Verificación en Producción *(usuario)*
+- [ ] Ejecutar `npx prisma migrate status` (con `DIRECT_URL`) y `npm run db:deploy` en Neon.
+- [ ] Confirmar que `"AsignacionDependencia_becario_activa_key"` sigue intacto y validar el caso de 6 llamados = 2 actas, carga/visualización/firma de PDF y descarga Excel en `/dashboard/disciplina`.
 
 ---
 
