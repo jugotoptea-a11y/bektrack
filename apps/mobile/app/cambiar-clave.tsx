@@ -23,6 +23,7 @@ import {
 } from '../src/lib/auth-store';
 import {
   getLastRegisteredPushToken,
+  registerPushDeviceIfSupported,
   unregisterCurrentPushDevice,
 } from '../src/lib/push-client';
 import { clearQueryCache } from '../src/lib/query-client';
@@ -53,19 +54,28 @@ export default function CambiarClaveScreen() {
     }
 
     setSubmitting(true);
+    const hadPushToken = getLastRegisteredPushToken();
     try {
+      // SDD §10.3: desregistrar antes de cambiar clave para evitar 401 tras incrementar `tokenVersion`.
+      if (hadPushToken) {
+        await unregisterCurrentPushDevice();
+      }
       const response = await apiV1.changePassword(parsed.data);
       if (response.data.session) {
         await saveSessionFromAuth(response.data.session);
+        if (hadPushToken) {
+          void registerPushDeviceIfSupported();
+        }
         router.replace('/(app)/cuenta');
       } else {
-        // SDD §10.3: cambiar clave incrementa `tokenVersion` y revoca `SesionMovil`.
-        await unregisterCurrentPushDevice();
         await clearSession();
         clearQueryCache();
         router.replace('/login');
       }
     } catch (err) {
+      if (hadPushToken) {
+        void registerPushDeviceIfSupported();
+      }
       if (err instanceof ApiClientError) {
         setError(err.message);
       } else {

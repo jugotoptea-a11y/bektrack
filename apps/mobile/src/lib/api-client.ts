@@ -12,6 +12,7 @@ import type {
   LoginResponse,
   LogoutRequest,
   MeResponse,
+  PushDevice,
   PushTestRequest,
   PushTestResponse,
   RefreshResponse,
@@ -36,7 +37,7 @@ export function getApiBaseUrl(): string {
 }
 
 export function getAppVersion(): string {
-  return Constants.expoConfig?.version ?? '0.1.0';
+  return Constants.expoConfig?.version ?? '1.0.0';
 }
 
 export class ApiClientError extends Error {
@@ -317,13 +318,13 @@ export const apiV1 = {
     });
   },
   registerPushDevice(input: RegisterPushDeviceRequest) {
-    return apiRequest<{ ok: true }>('/api/v1/push/dispositivos', {
+    return apiRequest<PushDevice>('/api/v1/push/dispositivos', {
       method: 'POST',
       body: input,
     });
   },
   unregisterPushDevice(token: string) {
-    return apiRequest<{ ok: true }>('/api/v1/push/dispositivos', {
+    return apiRequest<{ ok: true; desactivados: number }>('/api/v1/push/dispositivos', {
       method: 'DELETE',
       body: { token },
       retryOn401: false,

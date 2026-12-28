@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "BecaTrack",
+    "slug": "becatrack",
+    "scheme": "becatrack",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "co.edu.cuc.becatrack"
+    },
+    "android": {
+      "package": "co.edu.cuc.becatrack",
+      "adaptiveIcon": {
+        "backgroundColor": "#A3161A"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-notifications"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
