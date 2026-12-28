@@ -42,3 +42,6 @@ yarn-error.log*
 next-env.d.ts
 
 /.local-db/
+
+# Firma privada (se lee desde Cloudflare R2 en producción vía ACTA_FIRMA_R2_KEY)
+/src/assets/acta/firma-directora.png
