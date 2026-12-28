@@ -51,16 +51,16 @@ export default async function SolicitudesStaffPage({
         />
       </div>
 
-      {/* Vista personalizada por rol: Dependencia ve el formulario arriba; Directiva OP-A prioriza la bandeja */}
+      {/* Vista personalizada por rol: Dependencia ve formulario (40%) y bandeja (60%) */}
       {!esAdmin ? (
-        <>
-          <FormSolicitudStaff />
+        <div className="grid gap-6 lg:grid-cols-[minmax(360px,2fr)_3fr] xl:grid-cols-[2fr_3fr] items-start">
+          <FormSolicitudStaff compacto />
           <BandejaSolicitudesStaff
             solicitudes={solicitudes}
             esAdmin={false}
             catalogoBecarios={[]}
           />
-        </>
+        </div>
       ) : (
         <>
           <BandejaSolicitudesStaff

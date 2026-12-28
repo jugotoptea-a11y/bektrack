@@ -6,15 +6,21 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
-### Fase 4 (2026-12-26, rama `desing`, working tree) — Ajustes UX, operativos y `AsignacionDependencia` temporal
-- Implementadas **Etapas 1–4** en el working tree local (**14/14 suites, 113/113 pruebas en verde**):
+### Fase 5 (`b9ce98e`, rama `dev` — integración inicial mergeada; cierre `F5.7` pendiente)
+- Mergeados `ACTOR1` (`86477cc`) y `ACTOR2` (`001c22e`) en `dev` sobre `main` (`08347b3`):
+  - **Esquema y migración #13 (versionada, pendiente de aplicar en Neon):** `prisma/migrations/20261227000100_actas_plantillas/migration.sql` (`PlantillaActa`, `ActaLlamado`, columnas de emisión/snapshot/revocación incl. `nombreSnapshot` en `ActaCompromiso`, seed idempotente de 2 plantillas base) y `CURRENT_SCHEMA_VERSION = 'v12-actas-plantillas'`.
+  - **Motor PDF y backend:** `pdf-lib` + `@pdf-lib/fontkit`, `src/assets/{acta,fonts}/`, `src/modules/disciplina/{acta-config,plantillas,acta-pdf}.ts`, `src/app/api/disciplina/actas/{preview,[id]/pdf}/route.ts`, locking y bloqueo retroactivo en `disciplina/actions.ts`, bloqueo de `PromedioAcademico` + `obtenerHitosBecario` en `crm/actions.ts`, y `tests/disciplina-actas.test.ts`.
+  - **Frontend / UX:** rediseño de `disciplina/` (3 pestañas y modales), `ModalHitosBecario.tsx` y retiro de promedios en `crm/`, `ModalRegistroHoras.tsx`, layout 40%/60% en `solicitudes-staff/`, `MiQr` a la izquierda en Inicio, limpieza de `conteo-horas/`, y reconstrucción de los 7 componentes de `horario/` con Tailwind v4 (eliminado `src/modules/horario/horario.css`).
+  - **Pendiente para cerrar Fase 5 (`F5.7`):** correcciones de integración, UI de plantillas, CRLF/sanitización, a11y/tokens en Horario y pruebas de endpoints PDF documentadas en `docs/SDD.md` §7.5 y `docs/ROADMAP.md`.
+
+### `b615e44` — Fase 4 mergeada en `main` (Ajustes UX, operativos y `AsignacionDependencia` temporal)
+- Implementadas y mergeadas en `main` **Etapas 1–4 + pulidos menores** (**14/14 suites, 113/113 pruebas en verde**):
   - **Etapa 1:** migración `20261226000100_asignacion_dependencia_temporal` (`periodoId`, `fechaInicio`, `fechaFin`, `motivoCambio`, índice único parcial + `CHECK`), `CURRENT_SCHEMA_VERSION = 'v11-asignacion-dependencia-temporal'`, `trasladarBecarioDependencia`, filtros `fechaFin: null`, `FormSeguimiento.tsx` + `agregarSeguimiento` con lock `pg_advisory_xact_lock`, y columna `Dependencia` reemplazando `Estado` en `TablaCrmBecarios.tsx`.
   - **Etapa 2:** `MiQr` en Inicio (`/dashboard`), retiro de métricas Staff en `/dashboard/conteo-horas`, `PanelDisciplinaBecario.tsx` con desmontaje condicional de `FormExcusa.tsx`, y `VistaEventosBecario.tsx` en `/dashboard/eventos`.
   - **Etapa 3:** botón `"Hoy"` y label `"Cantidad de horas realizadas"` en `FormRegistro.tsx`; `calcularValoracionPendiente` y layout asimétrico con `<dialog>` ancho `1–5` en `BandejaSolicitudesStaff.tsx`.
   - **Etapa 4:** orden `Crear → Calendario → Reuniones activas` en `eventos/page.tsx`, `TablaDependencias.tsx` con `FiltroColumnaExcel.tsx`, armonización visual de `proyectos/*` y `HorarioWorkspace.tsx`, y nuevas pruebas en `tests/dependencias.test.ts` + `tests/crm-crud.test.ts`.
 - Aplicada en Neon la migración `20261226000100_asignacion_dependencia_temporal` (**12/12 migraciones al día**) y regenerado Prisma Client.
 - Completados los pulidos menores de Fase 4 (`FormDependencia.tsx`, títulos `<h1>` en `crm`, `metricas`, `periodos` y `registro-horas`, `PanelDisciplinaBecario.tsx`, selector 2 pasos en `FormExcusa.tsx`, limpieza de `"(máx. 500)"` en `FormRegistro.tsx` y badge `"Valoración pendiente"` en `BandejaSolicitudesStaff.tsx`).
-- Revisión `/egm-drift-report` registrada en `2026-12-26_DRIFT_REPORT.md`.
 
 ### `b004e16` (`f525591` → `141fc47`) — Proyectos MVP + v1.1, pulido UI/UX, Pusher privado y hardening `R1/R2` + `H1/H2`
 - Implementados Proyectos MVP + v1.1 (`P1.1–P1.5` y `P2.1–P2.5`), Pusher canales privados (`P2.7`), métricas ampliadas/`README.md` (`P2.8`), `src/lib/proyectos-etiquetas.ts`, `reordenarEtapa` (Subir/Bajar) y correcciones de auditoría de Proyectos (`vincularMiembro` historial real, `validarUrlExterna` IPv6, pre-chequeo de cuota en `subirEvidencia`, pertenencia en `crearProyectoTarea`).

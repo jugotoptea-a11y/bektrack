@@ -5,6 +5,7 @@ import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
 import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
 import { eliminarRegistroHoras } from '@/modules/horas/actions';
 import { FormRegistro } from './FormRegistro';
+import { ModalRegistroHoras } from './ModalRegistroHoras';
 
 export default async function RegistroHorasPage({
   searchParams,
@@ -222,7 +223,7 @@ export default async function RegistroHorasPage({
 
       {!esAdmin ? (
         <>
-          <FormRegistro becarios={becariosSeleccionables} esAdmin={false} />
+          <ModalRegistroHoras becarios={becariosSeleccionables} />
           {tablaRegistros}
         </>
       ) : (

@@ -1,7 +1,7 @@
 # BECATRACK: SaaS de Gestión de Becarios CUC
 
-![CI](https://github.com/SearchGabx/bektrack/actions/workflows/ci.yml/badge.svg)
-![Deploy](https://github.com/SearchGabx/bektrack/actions/workflows/deploy.yml/badge.svg)
+![CI](https://github.com/jugotoptea-a11y/bektrack/actions/workflows/ci.yml/badge.svg)
+![Deploy](https://github.com/jugotoptea-a11y/bektrack/actions/workflows/deploy.yml/badge.svg)
 
 **BECATRACK** es un SaaS de gestión de becarios de la **Universidad de la Costa (CUC)** construido en **Next.js 15 (App Router) + React 19 + TypeScript + Prisma 6 + Auth.js v5** sobre **PostgreSQL 16** (Neon en desarrollo local y Amazon RDS en producción), con tres roles (**ADMIN**, **BECARIO**, **DEPENDENCIA**), diseño inspirado en **Atomic CRM** aplicando el **Manual Normativo de Marca CUC**, y desplegado en **AWS Academy (EC2 + RDS)** con **Node.js 20, PM2, Nginx/Certbot** y **CI/CD en GitHub Actions** .
 
@@ -139,9 +139,9 @@ Función pura y testeada unitariamente en `src/modules/tareas/semaforo.ts` (`col
 ### Instalación paso a paso
 
 ```bash
-git clone https://github.com/SearchGabx/bektrack.git
+git clone https://github.com/jugotoptea-a11y/bektrack.git
 cd bektrack
-git checkout develop
+git checkout dev
 cp .env.example .env      # completar DATABASE_URL (Neon, ?sslmode=require) y AUTH_SECRET
 npm install
 npm run db:migrate
@@ -215,36 +215,36 @@ bektrack/
 ├─ .github/
 │  ├─ workflows/ci.yml              # lint, pruebas y build en cada PR
 │  ├─ workflows/deploy.yml          # despliegue a AWS al hacer merge a main
-│  ├─ pull_request_template.md
 │  └─ CODEOWNERS
 ├─ docs/img/                        # capturas de pantalla de la plataforma
 ├─ prisma/
-│  ├─ schema.prisma                 # modelo relacional PostgreSQL 16 (26 modelos y 12 enums)
-│  ├─ migrations/                   # 12 migraciones SQL incrementales versionadas
+│  ├─ schema.prisma                 # modelo relacional PostgreSQL 16 (28 modelos y 12 enums)
+│  ├─ migrations/                   # 13 migraciones SQL incrementales versionadas (12 aplicadas en Neon)
 │  └─ seed.ts                       # sincronización idempotente de padrón, horarios y dependencias
 ├─ public/                          # estáticos: logo institucional CUC / Opción Atlántico
 ├─ src/
+│  ├─ assets/                       # recursos solo-servidor para actas PDF (banner/pie/firma y TTF Red Hat Display)
 │  ├─ app/
 │  │  ├─ layout.tsx                 # componente raíz (html, body, fuente local Red Hat Display)
 │  │  ├─ globals.css                # Tailwind v4 y tokens del Manual de Marca CUC (#A3161A)
 │  │  ├─ page.tsx                   # landing page pública
 │  │  ├─ login/                     # formulario de acceso + Server Action
-│  │  ├─ api/                       # NextAuth, rutas móviles, soportes R2, archivos/exportación proyectos y Pusher
+│  │  ├─ api/                       # NextAuth, rutas móviles, soportes R2, actas PDF (preview/descarga), archivos/exportación proyectos y Pusher
 │  │  └─ (dashboard)/
 │  │     ├─ layout.tsx              # Sidebar + verificación de sesión en servidor
 │  │     └─ dashboard/
 │  │        ├─ page.tsx             # panel principal filtrado según el rol
 │  │        ├─ cuenta/              # cambio seguro de contraseña personal
 │  │        ├─ metricas/            # métricas ejecutivas (ADMIN)
-│  │        ├─ crm/                 # directorio CRM + ficha individual [id]/page.tsx
+│  │        ├─ crm/                 # directorio CRM, ModalHitosBecario.tsx + ficha individual [id]/page.tsx
 │  │        ├─ horario/             # motor de disponibilidad + carga CSV/PDF (/gestion)
 │  │        ├─ eventos/             # calendario unificado, reuniones, escáner QR y exportación Excel (.xlsx)
 │  │        ├─ apoyos-staff/        # turnos Staff asignados al becario
 │  │        ├─ conteo-horas/        # progreso acumulado sin consultas N+1
-│  │        ├─ registro-horas/      # registro directo de horas sociales (tope 500 h)
+│  │        ├─ registro-horas/      # registro directo de horas sociales (tope 500 h) + ModalRegistroHoras.tsx
 │  │        ├─ dependencias/        # administración, importador CSV/Excel y asignación temporal
 │  │        ├─ solicitudes-staff/   # solicitudes multijornada, valoración 1–5 y cierre de jornadas
-│  │        ├─ disciplina/          # excusas con soporte R2, llamados de atención y actas
+│  │        ├─ disciplina/          # excusas con soporte R2, llamados de atención y actas PDF
 │  │        ├─ periodos/            # periodos académicos y matriz de visibilidad por rol
 │  │        ├─ proyectos/           # proyectos MVP + v1.1, tareas y vista de carga (/carga)
 │  │        ├─ staff/               # redirección legacy a /dashboard/eventos
@@ -259,8 +259,8 @@ bektrack/
 │  │  ├─ crm/actions.ts
 │  │  ├─ cuenta/actions.ts
 │  │  ├─ dependencias/              # actions.ts + importar.ts
-│  │  ├─ disciplina/actions.ts
-│  │  ├─ horario/                   # actions.ts, constants.ts, horario.css y 7 componentes
+│  │  ├─ disciplina/              # actions.ts, acta-config.ts, plantillas.ts y acta-pdf.ts
+│  │  ├─ horario/                   # actions.ts, constants.ts y 7 componentes (Tailwind v4)
 │  │  ├─ asistencia/                # token.ts (HMAC), resumen.ts, queries.ts, actions.ts y 5 componentes
 │  │  ├─ horas/                     # actions.ts + queries.ts (agregación groupBy)
 │  │  ├─ periodos/actions.ts
@@ -283,9 +283,9 @@ bektrack/
 │  ├─ auth.config.ts                # configuración Auth.js compatible con Edge
 │  ├─ auth.ts                       # proveedor Credentials con Prisma y bcrypt
 │  └─ middleware.ts                 # protección Edge en /dashboard/:path*
-├─ tests/                           # 14 suites de pruebas unitarias Vitest (113 tests)
+├─ tests/                           # 15 suites de pruebas unitarias Vitest
 ├─ .env.example                     # plantilla de variables de entorno
-├─ next.config.ts                   # cabeceras de seguridad HTTP y bodySizeLimit 10MB
+├─ next.config.ts                   # cabeceras HTTP, serverExternalPackages, outputFileTracingIncludes y bodySizeLimit 10MB
 ├─ vitest.config.ts                 # configuración del runner de pruebas unitarias
 └─ README.md
 ```
@@ -314,11 +314,11 @@ bektrack/
 
 ### 6.1. Esquema Relacional (`prisma/schema.prisma`)
 
-El esquema relacional sobre PostgreSQL 16 + Prisma 6 cuenta con **26 modelos**, **12 enumeraciones** y **12 migraciones SQL versionadas** (11 aplicadas en Neon; `20261226000100_asignacion_dependencia_temporal` en working tree) organizados por dominio (`Usuario`, `Becario`, `Dependencia`, `AsignacionDependencia`, `Seguimiento`, `PromedioAcademico`, `PeriodoAcademico`, `RegistroHoras`, `SolicitudStaff`, `SolicitudStaffJornada`, `SolicitudStaffBecario`, `Evento`, `EventoConvocado`, `Escaneo`, `Excusa`, `LlamadoAtencion`, `ActaCompromiso`, `Tarea`, `Proyecto`, `ProyectoMiembro`, `ProyectoEtapa`, `ProyectoArchivo`, `ProyectoTarea`, `Student`, `Schedule`, y `AsignacionStaff` legacy).
+El esquema relacional sobre PostgreSQL 16 + Prisma 6 cuenta con **28 modelos**, **12 enumeraciones** y **13 migraciones SQL versionadas** (12 aplicadas en Neon; `20261227000100_actas_plantillas` versionada en `dev` y pendiente de aplicar) organizados por dominio (`Usuario`, `Becario`, `Dependencia`, `AsignacionDependencia`, `Seguimiento`, `PromedioAcademico`, `PeriodoAcademico`, `RegistroHoras`, `SolicitudStaff`, `SolicitudStaffJornada`, `SolicitudStaffBecario`, `Evento`, `EventoConvocado`, `Escaneo`, `Excusa`, `LlamadoAtencion`, `ActaCompromiso`, `PlantillaActa`, `ActaLlamado`, `Tarea`, `Proyecto`, `ProyectoMiembro`, `ProyectoEtapa`, `ProyectoArchivo`, `ProyectoTarea`, `Student`, `Schedule`, y `AsignacionStaff` legacy).
 
 ### 6.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
 
-La suite automatizada en `tests/` consta de **14 archivos de prueba** (incluyendo `permissions`, `limite-intentos`, `dependencias`, `semaforo`, `asistencia`, `cierre-tecnico`, `auditoria-hallazgos` y `proyectos`) ejecutados en cada Pull Request dentro del job `CI` (`.github/workflows/ci.yml`).
+La suite automatizada en `tests/` consta de **15 archivos de prueba** (incluyendo `permissions`, `limite-intentos`, `dependencias`, `semaforo`, `asistencia`, `cierre-tecnico`, `auditoria-hallazgos`, `proyectos` y `disciplina-actas`) ejecutados en cada Pull Request dentro del job `CI` (`.github/workflows/ci.yml`).
 
 Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en todas las rutas (`/:path*`):
 * `X-Frame-Options: DENY` (mitigación de Clickjacking)
@@ -331,9 +331,9 @@ Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en tod
 
 ## 7. Flujo de Contribución (Gitflow y Conventional Commits)
 
-* **Ramas:** `main` (producción), `develop` (integración), `work/<integrante>`, `feature/<modulo>-<descripcion>`, `fix/<descripcion>`.
+* **Ramas:** `main` (producción), `dev` (integración), `work/<integrante>`, `feature/<modulo>-<descripcion>`, `fix/<descripcion>`.
 * **Conventional Commits:** `feat(crm): listar becarios con buscador`, `feat(tareas): calcular color del semaforo por fecha limite`, `test(permisos): cubrir accesos del rol dependencia`.
-* **Pull Requests:** Plantilla obligatoria en `.github/pull_request_template.md`, validación de `lint`, `test` y `build` en GitHub Actions y aprobación por otro integrante del equipo.
+* **Pull Requests:** Validación de `lint`, `test` y `build` en GitHub Actions y aprobación por otro integrante del equipo.
 
 ---
 
@@ -341,7 +341,7 @@ Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP en tod
 
 | Integrante | Usuario GitHub | Rol en el Proyecto | Módulos y Subsistemas a Cargo |
 | :--- | :--- | :--- | :--- |
-| **Sebastián Barrios** | [@jugotoptea-a11y](https://github.com/jugotoptea-a11y) | **Arquitectura, Base de Datos (Prisma) & DevOps (CI/CD)** | Configuración raíz (`next.config.ts`, `package.json`, `vitest.config.ts`), modelo relacional PostgreSQL (`prisma/schema.prisma`, 12 migraciones SQL, `seed.ts`) y pipelines GitHub Actions (`ci.yml`, `deploy.yml`). |
+| **Sebastián Barrios** | [@jugotoptea-a11y](https://github.com/jugotoptea-a11y) | **Arquitectura, Base de Datos (Prisma) & DevOps (CI/CD)** | Configuración raíz (`next.config.ts`, `package.json`, `vitest.config.ts`), modelo relacional PostgreSQL (`prisma/schema.prisma`, 13 migraciones SQL, `seed.ts`) y pipelines GitHub Actions (`ci.yml`, `deploy.yml`). |
 | **Gabriel Arenas** | [@SearchGabx](https://github.com/SearchGabx) | **Seguridad, Autenticación (Auth.js v5) & Layout CUC** | Autenticación JWT (`src/auth*`, `src/middleware.ts`), guardas RBAC (`permissions.ts`, `guards.ts`, `acceso.ts`), rate limiting (`limite-intentos.ts`), `Sidebar`, `/login`, `/dashboard/cuenta` y pruebas de seguridad. |
 | **Leandro Mendoza** | [@maruchan38](https://github.com/maruchan38) | **Módulos de CRM de Becarios & Dependencias CUC** | Directorio y ficha individual del becario (`/dashboard/crm`, bitácora de seguimientos), administración de las 70 dependencias CUC (`/dashboard/dependencias`), asignación de becarios y pruebas unitarias de dependencias. |
 | **Jesús Estrada** | [@jestradam211](https://github.com/jestradam211) | **Módulos de Horas Sociales, Staff, Solicitudes & Tareas** | Consultas agregadas sin N+1 y flujo de horas (`modules/horas`), solicitudes multijornada (`modules/solicitudes-staff`) y tablero en semáforo (`modules/tareas`). |

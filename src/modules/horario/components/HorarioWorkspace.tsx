@@ -8,8 +8,6 @@ import AvailableStudentsTable from './AvailableStudentsTable';
 import WeeklyTimetable, { type TimetableItem } from './WeeklyTimetable';
 import { toMin } from '../constants';
 import type { StudentWithSchedulesDTO } from '../actions';
-import { CucLogo } from '@/components/ui/CucLogo';
-import '../horario.css';
 
 const StudentScheduleModal = dynamic(() => import('./StudentScheduleModal'));
 const CsvUploadPanel = dynamic(() => import('./CsvUploadPanel'));
@@ -179,28 +177,27 @@ export default function HorarioWorkspace({
   };
 
   return (
-    <div className="horario-module">
-      <div className="container">
-        {/* Encabezado interno con marca CUC y selector de sección */}
+    <div>
+      <div className="rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70">
+        {/* Encabezado interno y selector de sección */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-[#CCCCCC]/70">
-          <div className="flex items-center gap-4">
-            <CucLogo variant="auburn" className="h-10" />
-            <div>
-              <h1 className="text-2xl font-extrabold text-[#262626]">
-                Horario y Disponibilidad
-              </h1>
-              <p className="text-xs text-[#595959]">
-                {initAllStudents.length} becarios registrados en base de datos
-              </p>
-            </div>
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#262626]">
+              Horario y Disponibilidad
+            </h1>
+            <p className="text-xs text-[#595959]">
+              {initAllStudents.length} becarios registrados en base de datos
+            </p>
           </div>
 
-          <nav className="top-menu" style={{ marginBottom: 0 }}>
+          <nav className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => setActiveSection('disponibilidad')}
-              className={`menu-link flex items-center gap-2 cursor-pointer ${
-                activeSection === 'disponibilidad' ? 'active' : ''
+              className={`flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition-colors ${
+                activeSection === 'disponibilidad'
+                  ? 'border border-[#A3161A] bg-[#A3161A] text-white shadow-sm'
+                  : 'border border-[#A3161A]/20 bg-white text-[#595959] hover:border-[#A3161A] hover:text-[#A3161A]'
               }`}
             >
               <CalendarClock className="h-4 w-4" />
@@ -209,8 +206,10 @@ export default function HorarioWorkspace({
             <button
               type="button"
               onClick={() => setActiveSection('gestion')}
-              className={`menu-link flex items-center gap-2 cursor-pointer ${
-                activeSection === 'gestion' ? 'active' : ''
+              className={`flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition-colors ${
+                activeSection === 'gestion'
+                  ? 'border border-[#A3161A] bg-[#A3161A] text-white shadow-sm'
+                  : 'border border-[#A3161A]/20 bg-white text-[#595959] hover:border-[#A3161A] hover:text-[#A3161A]'
               }`}
             >
               <Database className="h-4 w-4" />
@@ -221,7 +220,9 @@ export default function HorarioWorkspace({
 
         {activeSection === 'disponibilidad' ? (
           <>
-            <h2>Buscar estudiantes disponibles</h2>
+            <h2 className="mb-5 text-base font-bold text-[#262626]">
+              Buscar estudiantes disponibles
+            </h2>
 
             {initialDia && (
               <div className="mb-4 rounded-xl border border-[#078930]/35 bg-[#078930]/10 px-4 py-2.5 text-xs font-semibold text-[#078930]">
@@ -281,7 +282,9 @@ export default function HorarioWorkspace({
           </>
         ) : (
           <>
-            <h2>Módulo de Gestión de Horarios</h2>
+            <h2 className="mb-5 text-base font-bold text-[#262626]">
+              Módulo de Gestión de Horarios
+            </h2>
 
             <div className="mb-5 flex flex-wrap gap-2 rounded-xl bg-neutral-100 p-1">
               <button

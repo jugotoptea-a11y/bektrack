@@ -94,28 +94,28 @@ export default async function ProyectoPage({
       <div className="rounded-xl border border-neutral-200 bg-white p-6">
         <dl className="grid gap-5 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-medium text-[#595959]">Objetivo general</dt>
+            <dt className="text-xs font-bold text-[#595959]">Objetivo general</dt>
             <dd className="mt-1 text-sm text-[#262626]">{p.objetivo}</dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-[#595959]">Descripción y alcance</dt>
+            <dt className="text-xs font-bold text-[#595959]">Descripción y alcance</dt>
             <dd className="mt-1 text-sm text-[#262626]">{p.alcance}</dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-[#595959]">Vigencia</dt>
+            <dt className="text-xs font-bold text-[#595959]">Vigencia</dt>
             <dd className="mt-1 text-sm tabular-nums text-[#262626]">
               {formatoFechaCorta(p.fechaInicio)} – {formatoFechaCorta(p.fechaFin)}
             </dd>
           </div>
           {p.observaciones && (
             <div>
-              <dt className="text-xs font-medium text-[#595959]">Observaciones de Dirección</dt>
+              <dt className="text-xs font-bold text-[#595959]">Observaciones de Dirección</dt>
               <dd className="mt-1 text-sm text-[#262626]">{p.observaciones}</dd>
             </div>
           )}
           {p.justificacionCierre && (
             <div className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
-              <dt className="text-xs font-medium text-amber-900">Justificación de cierre</dt>
+              <dt className="text-xs font-bold text-amber-900">Justificación de cierre</dt>
               <dd className="mt-1 text-sm text-amber-950">{p.justificacionCierre}</dd>
             </div>
           )}

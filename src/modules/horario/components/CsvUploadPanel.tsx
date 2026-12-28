@@ -26,6 +26,7 @@ export default function CsvUploadPanel() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,38 +91,21 @@ export default function CsvUploadPanel() {
   };
 
   return (
-    <div
-      style={{
-        background: '#f8fafc',
-        padding: '20px',
-        borderRadius: '12px',
-        border: '1px solid #e2e8f0',
-      }}
-    >
-      <h3>Actualizar tabla de Estudiantes</h3>
-      <p style={{ fontSize: '14px', color: '#475569', marginBottom: '15px' }}>
+    <div className="rounded-xl border border-[#CCCCCC] bg-[#F7F7F7] p-5">
+      <h3 className="mb-2.5 text-base font-bold text-[#262626]">
+        Actualizar tabla de Estudiantes
+      </h3>
+      <p className="mb-4 text-sm text-[#595959]">
         Sube un archivo CSV para añadir estudiantes. Asegúrate de respetar el
         formato exacto de las columnas.
       </p>
 
-      <label
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          marginBottom: '15px',
-          fontSize: '13px',
-          cursor: 'pointer',
-          background: '#e2e8f0',
-          padding: '10px',
-          borderRadius: '8px',
-          width: 'fit-content',
-        }}
-      >
+      <label className="mb-4 flex w-fit cursor-pointer items-center rounded-lg bg-[#CCCCCC]/60 p-2.5 text-[13px]">
         <input
           type="checkbox"
           checked={allowUpdate}
           onChange={(e) => setAllowUpdate(e.target.checked)}
-          style={{ marginRight: '8px', cursor: 'pointer' }}
+          className="mr-2 cursor-pointer"
         />
         Permitir actualizar los datos de estudiantes que ya existen en la base
         de datos (si el documento coincide).
@@ -130,43 +114,22 @@ export default function CsvUploadPanel() {
       <button
         type="button"
         onClick={downloadCsvTemplate}
-        style={{
-          marginBottom: '20px',
-          background: '#333',
-          color: 'white',
-          padding: '8px 16px',
-          borderRadius: '6px',
-          fontSize: '13px',
-          width: 'auto',
-          cursor: 'pointer',
-        }}
+        className="mb-5 cursor-pointer rounded-md bg-[#262626] px-4 py-2 text-[13px] text-white hover:bg-[#262626]/90"
       >
         ↓ Descargar plantilla CSV
       </button>
 
-      <div
-        style={{
-          border: '2px dashed #cbd5e1',
-          padding: '30px',
-          textAlign: 'center',
-          borderRadius: '8px',
-          background: 'white',
-        }}
-      >
+      <div className="rounded-lg border-2 border-dashed border-[#CCCCCC] bg-white p-8 text-center">
         <input
           type="file"
           accept=".csv"
           id="csvUpload"
-          style={{ display: 'none' }}
+          className="sr-only"
           onChange={handleCsvFile}
         />
         <label
           htmlFor="csvUpload"
-          style={{
-            cursor: 'pointer',
-            color: 'var(--cuc-auburn)',
-            fontWeight: 'bold',
-          }}
+          className="cursor-pointer font-bold text-[#A3161A]"
         >
           {isCsvLoading
             ? 'Procesando archivo...'
@@ -175,98 +138,39 @@ export default function CsvUploadPanel() {
       </div>
 
       {csvSuccess && (
-        <div
-          style={{
-            marginTop: '15px',
-            padding: '10px',
-            background: '#dcfce7',
-            color: '#166534',
-            borderRadius: '6px',
-          }}
-        >
+        <div className="mt-4 rounded-md bg-[#078930]/10 p-2.5 text-[#078930]">
           {csvSuccess}
         </div>
       )}
 
       {csvPreview && (
-        <div style={{ marginTop: '30px' }}>
-          <h4>Vista Previa ({csvPreview.length} registros analizados)</h4>
+        <div className="mt-7">
+          <h4 className="mb-2 text-sm font-bold text-[#262626]">
+            Vista Previa ({csvPreview.length} registros analizados)
+          </h4>
 
           {hasErrors && (
-            <div
-              style={{
-                marginBottom: '15px',
-                padding: '10px',
-                background: '#fee2e2',
-                color: '#991b1b',
-                borderRadius: '6px',
-                fontSize: '13px',
-              }}
-            >
+            <div className="mb-4 rounded-md bg-[#A3161A]/10 p-2.5 text-[13px] text-[#A3161A]">
               <strong>Se encontraron errores.</strong> Por favor corrige el
               archivo y súbelo nuevamente. No podrás guardar hasta que todas las
               filas sean válidas.
             </div>
           )}
 
-          <div
-            style={{
-              maxHeight: '400px',
-              overflowY: 'auto',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              marginTop: '10px',
-            }}
-          >
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                fontSize: '13px',
-              }}
-            >
-              <thead
-                style={{
-                  background: '#f1f5f9',
-                  position: 'sticky',
-                  top: 0,
-                }}
-              >
+          <div className="mt-2.5 max-h-[400px] overflow-y-auto rounded-lg border border-[#CCCCCC]">
+            <table className="w-full border-collapse text-[13px]">
+              <thead className="sticky top-0 bg-[#F7F7F7]">
                 <tr>
-                  <th
-                    style={{
-                      padding: '8px',
-                      textAlign: 'left',
-                      borderBottom: '1px solid #cbd5e1',
-                    }}
-                  >
+                  <th className="border-b border-[#CCCCCC] p-2 text-left">
                     Documento
                   </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      textAlign: 'left',
-                      borderBottom: '1px solid #cbd5e1',
-                    }}
-                  >
+                  <th className="border-b border-[#CCCCCC] p-2 text-left">
                     Nombre Compuesto
                   </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      textAlign: 'center',
-                      borderBottom: '1px solid #cbd5e1',
-                    }}
-                  >
+                  <th className="border-b border-[#CCCCCC] p-2 text-center">
                     Acción
                   </th>
-                  <th
-                    style={{
-                      padding: '8px',
-                      textAlign: 'left',
-                      borderBottom: '1px solid #cbd5e1',
-                    }}
-                  >
+                  <th className="border-b border-[#CCCCCC] p-2 text-left">
                     Estado / Errores
                   </th>
                 </tr>
@@ -278,44 +182,32 @@ export default function CsvUploadPanel() {
                   return (
                     <tr
                       key={i}
-                      style={{
-                        borderBottom: '1px solid #f1f5f9',
-                        background: isError ? '#fef2f2' : 'white',
-                      }}
+                      className={`border-b border-neutral-100 ${
+                        isError ? 'bg-[#A3161A]/10' : 'bg-white'
+                      }`}
                     >
-                      <td style={{ padding: '8px' }}>{s.id || '-'}</td>
-                      <td style={{ padding: '8px' }}>
-                        {s.nombre_completo || '-'}
-                      </td>
-                      <td style={{ padding: '8px', textAlign: 'center' }}>
+                      <td className="p-2">{s.id || '-'}</td>
+                      <td className="p-2">{s.nombre_completo || '-'}</td>
+                      <td className="p-2 text-center">
                         {isError ? (
-                          <span style={{ color: '#dc2626', fontWeight: 'bold' }}>
+                          <span className="font-bold text-[#A3161A]">
                             ✗ Rechazado
                           </span>
                         ) : (
                           <span
-                            style={{
-                              background:
-                                s.estado === 'Nuevo' ? '#dbeafe' : '#fef9c3',
-                              color:
-                                s.estado === 'Nuevo' ? '#1e40af' : '#854d0e',
-                              padding: '2px 8px',
-                              borderRadius: '12px',
-                              fontSize: '11px',
-                            }}
+                            className={`rounded-full px-2 py-0.5 text-[11px] ${
+                              s.estado === 'Nuevo'
+                                ? 'bg-[#078930]/10 text-[#078930]'
+                                : 'bg-[#FCD116]/25 text-[#262626]'
+                            }`}
                           >
                             {s.estado}
                           </span>
                         )}
                       </td>
-                      <td
-                        style={{
-                          padding: '8px',
-                          color: isError ? '#dc2626' : '#16a34a',
-                        }}
-                      >
+                      <td className={`p-2 ${isError ? 'text-[#A3161A]' : 'text-[#078930]'}`}>
                         {isError ? (
-                          <ul style={{ margin: 0, paddingLeft: '15px' }}>
+                          <ul className="m-0 list-disc pl-4">
                             {errs.map((err, idx) => (
                               <li key={idx}>{err}</li>
                             ))}
@@ -335,17 +227,7 @@ export default function CsvUploadPanel() {
             type="button"
             onClick={confirmCsv}
             disabled={isCsvLoading || hasErrors}
-            style={{
-              marginTop: '20px',
-              padding: '12px 24px',
-              background: hasErrors ? '#ccc' : 'var(--cuc-auburn)',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              fontWeight: 'bold',
-              cursor: hasErrors ? 'not-allowed' : 'pointer',
-              width: 'auto',
-            }}
+            className="mt-5 cursor-pointer rounded-lg bg-[#A3161A] px-6 py-3 font-bold text-white hover:bg-[#7A1013] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Confirmar y Guardar Cambios
           </button>

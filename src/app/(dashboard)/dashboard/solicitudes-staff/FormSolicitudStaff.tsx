@@ -22,8 +22,10 @@ function nuevoUidJornada() {
 
 export function FormSolicitudStaff({
   dependencias,
+  compacto = false,
 }: {
   dependencias?: { id: string; nombre: string }[];
+  compacto?: boolean;
 }) {
   const [mensaje, accion, cargando] = useActionState(crearSolicitudStaff, undefined);
   const [dependenciaId, setDependenciaId] = useState(dependencias?.[0]?.id ?? '');
@@ -158,7 +160,11 @@ export function FormSolicitudStaff({
           {jornadas.map((j, idx) => (
             <div
               key={j.uid}
-              className="grid gap-3 rounded-xl bg-[#F7F7F7] p-3.5 border border-[#CCCCCC]/70 md:grid-cols-[auto_1fr_1fr_1fr_120px_auto] md:items-end"
+              className={`grid gap-3 rounded-xl bg-[#F7F7F7] p-3.5 border border-[#CCCCCC]/70 ${
+                compacto
+                  ? ''
+                  : 'md:grid-cols-[auto_1fr_1fr_1fr_120px_auto] md:items-end'
+              }`}
             >
               <div className="pb-2">
                 <span className="inline-block rounded-full bg-[#A3161A] px-2.5 py-0.5 text-xs font-bold text-white">

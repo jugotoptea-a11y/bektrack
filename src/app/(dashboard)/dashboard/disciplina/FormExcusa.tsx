@@ -34,9 +34,10 @@ export function FormExcusa({
           <span>Radicar excusa (EX) con soporte</span>
         </h2>
         <p className="text-xs text-[#595959]">
-          Adjunta tu soporte privado (PDF, JPG, PNG o WEBP, máx. 3 MB). Directiva OP-A la
-          revisará y, si se aprueba, anulará automáticamente el llamado y el acta
-          asociados.
+          Adjunta tu soporte privado (PDF, JPG, PNG o WEBP, máx. 3 MB). Directiva OP-A
+          revisará la excusa y, si la aprueba, anulará el llamado asociado y recalculará tus
+          actas de compromiso, salvo si el llamado ya está vinculado a un acta emitida vigente
+          (Directiva debe revocarla primero).
         </p>
       </div>
 

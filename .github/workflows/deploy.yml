@@ -28,7 +28,6 @@ jobs:
             git reset --hard ${{ github.event.workflow_run.head_sha }}
             npm ci
             npx prisma migrate deploy
-            npx prisma db push
             npm run build
             pm2 reload becatrack --update-env || pm2 start npm --name "becatrack" -- start
             pm2 save

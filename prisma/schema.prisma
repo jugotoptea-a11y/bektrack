@@ -366,6 +366,7 @@ model LlamadoAtencion {
   anuladoPorId    String?
   anuladoEn       DateTime?
   creadoEn        DateTime               @default(now())
+  actasVinculadas ActaLlamado[]
 
   @@unique([becarioId, eventoId])
   @@unique([becarioId, jornadaStaffId])
@@ -383,11 +384,46 @@ model ActaCompromiso {
   observaciones   String?
   motivoAnulacion String?
   anuladaEn       DateTime?
+  plantillaId     String?
+  plantilla       PlantillaActa?   @relation(fields: [plantillaId], references: [id], onDelete: SetNull)
+  fechaGeneracion DateTime?
+  emitidaEn       DateTime?
+  emitidaPorId    String?
+  textoResueltoSnapshot String?
+  nombreSnapshot  String?
+  llamadosSnapshot Json?
+  revocadaEn      DateTime?
+  motivoRevocacion String?
+  llamadosVinculados ActaLlamado[]
   creadoEn        DateTime         @default(now())
   actualizadoEn   DateTime         @updatedAt
 
   @@unique([becarioId, periodoId, numeroCiclo])
   @@index([becarioId, periodoId, estado])
+}
+
+model PlantillaActa {
+  id            String           @id @default(cuid())
+  nombre        String           @unique
+  descripcion   String?
+  cuerpoTexto   String
+  activa        Boolean          @default(true)
+  creadoPorId   String?
+  creadoEn      DateTime         @default(now())
+  actualizadoEn DateTime        @updatedAt
+  actas         ActaCompromiso[]
+}
+
+model ActaLlamado {
+  id        String         @id @default(cuid())
+  actaId    String
+  acta      ActaCompromiso @relation(fields: [actaId], references: [id], onDelete: Cascade)
+  llamadoId String
+  llamado   LlamadoAtencion @relation(fields: [llamadoId], references: [id], onDelete: Cascade)
+  creadoEn  DateTime       @default(now())
+
+  @@unique([actaId, llamadoId])
+  @@index([llamadoId])
 }
 
 model EventoConvocado {
