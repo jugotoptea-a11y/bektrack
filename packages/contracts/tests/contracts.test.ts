@@ -8,8 +8,10 @@ import {
   ApiErrorEnvelopeSchema,
   HealthResponseSchema,
   LoginRequestSchema,
+  LogoutRequestSchema,
   PRISMA_ENUM_REGISTRY,
   PaginationQuerySchema,
+  RefreshRequestSchema,
   RegisterPushDeviceRequestSchema,
   esTokenExpoValido,
   moduloDeRuta,
@@ -58,9 +60,57 @@ describe('@becatrack/contracts — Paso 8.0b', () => {
         email: 'admin',
         password: 'clave-segura',
         plataforma: 'ANDROID',
+        appVersion: '1.0.0',
       }).success,
     ).toBe(true);
+    expect(
+      LoginRequestSchema.safeParse({
+        email: 'admin',
+        password: 'clave-segura',
+        appVersion: 'v1-invalid',
+      }).success,
+    ).toBe(false);
     expect(LoginRequestSchema.safeParse({ email: '   ', password: 'x' }).success).toBe(false);
+  });
+
+  it('valida SemverLikeSchema y límite .max(512) en Refresh y Logout', () => {
+    const token512 = 't'.repeat(512);
+    const token513 = 't'.repeat(513);
+
+    expect(
+      RefreshRequestSchema.safeParse({
+        refreshToken: token512,
+        appVersion: '1.2.3-beta.1',
+      }).success,
+    ).toBe(true);
+    expect(
+      RefreshRequestSchema.safeParse({
+        refreshToken: token513,
+      }).success,
+    ).toBe(false);
+    expect(
+      RefreshRequestSchema.safeParse({
+        refreshToken: 'valid-token',
+        appVersion: 'bad-version',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      LogoutRequestSchema.safeParse({
+        refreshToken: token512,
+        pushToken: token512,
+      }).success,
+    ).toBe(true);
+    expect(
+      LogoutRequestSchema.safeParse({
+        refreshToken: token513,
+      }).success,
+    ).toBe(false);
+    expect(
+      LogoutRequestSchema.safeParse({
+        pushToken: token513,
+      }).success,
+    ).toBe(false);
   });
 
   it('valida contraseñas en bytes UTF-8 usando TextEncoder (máx. 72 bytes)', () => {

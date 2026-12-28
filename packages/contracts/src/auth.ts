@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IsoDateTimeSchema, NewPasswordSchema } from './common';
+import { IsoDateTimeSchema, NewPasswordSchema, SemverLikeSchema } from './common';
 import { PlataformaMovilSchema, RolSchema } from './enums';
 
 /**
@@ -11,7 +11,7 @@ export const LoginRequestSchema = z.object({
   password: z.string().min(1, 'Ingresa tu contraseña.').max(200),
   dispositivoNombre: z.string().trim().min(1).max(120).optional(),
   plataforma: PlataformaMovilSchema.optional(),
-  appVersion: z.string().trim().min(1).max(40).optional(),
+  appVersion: SemverLikeSchema.optional(),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
@@ -36,8 +36,8 @@ export const LoginResponseSchema = z.object({
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
 export const RefreshRequestSchema = z.object({
-  refreshToken: z.string().trim().min(1, 'Falta el refresh token.'),
-  appVersion: z.string().trim().min(1).max(40).optional(),
+  refreshToken: z.string().trim().min(1, 'Falta el refresh token.').max(512),
+  appVersion: SemverLikeSchema.optional(),
 });
 export type RefreshRequest = z.infer<typeof RefreshRequestSchema>;
 
@@ -51,8 +51,8 @@ export const RefreshResponseSchema = z.object({
 export type RefreshResponse = z.infer<typeof RefreshResponseSchema>;
 
 export const LogoutRequestSchema = z.object({
-  refreshToken: z.string().trim().min(1).optional(),
-  pushToken: z.string().trim().min(1).optional(),
+  refreshToken: z.string().trim().min(1).max(512).optional(),
+  pushToken: z.string().trim().min(1).max(512).optional(),
 });
 export type LogoutRequest = z.infer<typeof LogoutRequestSchema>;
 
