@@ -1,11 +1,18 @@
 {
   "expo": {
     "name": "BecaTrack",
-    "slug": "becatrack",
+    "slug": "bektrack",
+    "owner": "jugotoptea-a11ys-team",
     "scheme": "becatrack",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
@@ -14,7 +21,8 @@
     "android": {
       "package": "co.edu.cuc.becatrack",
       "adaptiveIcon": {
-        "backgroundColor": "#A3161A"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
       }
     },
     "plugins": [
