@@ -9,15 +9,22 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useQuery } from '@tanstack/react-query';
 import { ETIQUETA_ROL } from '@becatrack/contracts';
-import { ApiClientError, apiV1, getAppVersion } from '../../src/lib/api-client';
+import {
+  ApiClientError,
+  apiV1,
+  getApiBaseUrl,
+  getAppVersion,
+} from '../../src/lib/api-client';
 import {
   type StoredSession,
   clearSession,
   getCachedSession,
   subscribeSession,
 } from '../../src/lib/auth-store';
+import { getHomeRouteForRole } from '../../src/lib/deep-links';
 import {
   getLastRegisteredPushToken,
   isRunningInExpoGo,
@@ -139,6 +146,17 @@ export default function CuentaScreen() {
           </View>
         ) : null}
 
+        {user ? (
+          <Pressable
+            onPress={() => router.replace(getHomeRouteForRole(user.rol) as never)}
+            disabled={loggingOut}
+            accessibilityRole="button"
+            style={styles.secondaryButton}
+          >
+            <Text style={styles.secondaryButtonText}>Ir a mi inicio</Text>
+          </Pressable>
+        ) : null}
+
         <Pressable
           onPress={handleTestPush}
           disabled={testingPush || loggingOut}
@@ -159,6 +177,24 @@ export default function CuentaScreen() {
           style={styles.secondaryButton}
         >
           <Text style={styles.secondaryButtonText}>Cambiar contraseña</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => void WebBrowser.openBrowserAsync(`${getApiBaseUrl()}/privacidad`)}
+          disabled={loggingOut}
+          accessibilityRole="button"
+          style={styles.secondaryButton}
+        >
+          <Text style={styles.secondaryButtonText}>Política de privacidad</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => void WebBrowser.openBrowserAsync(`${getApiBaseUrl()}/soporte`)}
+          disabled={loggingOut}
+          accessibilityRole="button"
+          style={styles.secondaryButton}
+        >
+          <Text style={styles.secondaryButtonText}>Soporte institucional y cuenta</Text>
         </Pressable>
 
         <Pressable

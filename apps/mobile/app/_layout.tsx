@@ -12,10 +12,16 @@ import {
 } from '@expo-google-fonts/red-hat-display';
 import {
   type StoredSession,
+  getCachedSession,
   loadSession,
   subscribeSession,
 } from '../src/lib/auth-store';
 import { configureApiClient } from '../src/lib/api-client';
+import { initCrashReporting } from '../src/lib/crash-reporting';
+import {
+  getHomeRouteForRole,
+  subscribeNotificationDeepLinks,
+} from '../src/lib/deep-links';
 import { queryClient } from '../src/lib/query-client';
 import { registerPushDeviceIfSupported } from '../src/lib/push-client';
 import { colors } from '../src/theme/tokens';
@@ -28,9 +34,18 @@ function AuthGate() {
   const [updateRequired, setUpdateRequired] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = subscribeSession((next) => {
+    initCrashReporting();
+
+    const unsubscribeSession = subscribeSession((next) => {
       setSession(next);
     });
+
+    const unsubscribeLinks = subscribeNotificationDeepLinks(
+      () => getCachedSession()?.user.rol ?? null,
+      (route) => {
+        router.push(route as never);
+      },
+    );
 
     configureApiClient({
       onUnauthorized: () => {
@@ -50,13 +65,18 @@ function AuthGate() {
       setReady(true);
     });
 
-    return unsubscribe;
+    return () => {
+      unsubscribeSession();
+      unsubscribeLinks();
+    };
   }, [router]);
 
   useEffect(() => {
     if (!ready) return;
 
-    const currentRoute = segments[0];
+    const segmentList: readonly string[] = segments;
+    const currentRoute = segmentList[0];
+    const subRoute = segmentList[1];
 
     if (updateRequired) {
       if (currentRoute !== 'actualizacion-requerida') {
@@ -79,8 +99,31 @@ function AuthGate() {
       return;
     }
 
-    if (currentRoute === 'login' || !currentRoute) {
-      router.replace('/(app)/cuenta');
+    const homeRoute = getHomeRouteForRole(session.user.rol);
+    const expectedGroup =
+      session.user.rol === 'ADMIN'
+        ? '(admin)'
+        : session.user.rol === 'DEPENDENCIA'
+          ? '(dependencia)'
+          : '(becario)';
+
+    if (
+      currentRoute === 'login' ||
+      currentRoute === 'cambiar-clave' ||
+      !currentRoute ||
+      currentRoute === 'index'
+    ) {
+      router.replace(homeRoute as never);
+      return;
+    }
+
+    if (
+      currentRoute === '(app)' &&
+      subRoute &&
+      subRoute !== 'cuenta' &&
+      subRoute !== expectedGroup
+    ) {
+      router.replace(homeRoute as never);
     }
   }, [ready, session, segments, updateRequired, router]);
 
@@ -104,6 +147,7 @@ function AuthGate() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
+      <Stack.Screen name="index" />
       <Stack.Screen name="login" />
       <Stack.Screen name="cambiar-clave" />
       <Stack.Screen name="actualizacion-requerida" />

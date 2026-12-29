@@ -1,22 +1,101 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import type {
+  ActaUploadCommitRequest,
+  ActaUploadIntentRequest,
+  ActualizarEstadoProyectoTareaRequest,
+  ActualizarHorasRequeridasRequest,
+  ActualizarPeriodoRequest,
+  ActualizarServicioPeriodoRequest,
+  ActualizarTareaRequest,
+  AdminInicioResponse,
+  AgregarSeguimientoRequest,
   ApiErrorEnvelope,
   ApiSuccessEnvelope,
+  AprobarSolicitudStaffRequest,
+  AsignarBecarioDependenciaRequest,
+  BecarioApoyosStaffResponse,
+  BecarioCrmItem,
+  BecarioHorasResponse,
+  BecarioInicioResponse,
+  CalendarioResponse,
+  CambiarVisibilidadActaRequest,
+  CerrarJornadaStaffRequest,
   ChangePasswordRequest,
   ChangePasswordResponse,
   ClientPolicy,
+  ConteoHorasAdminResponse,
+  CrearBecarioRequest,
+  CrearEtapaProyectoRequest,
+  CrearEventoRequest,
+  CrearPeriodoRequest,
+  CrearProyectoRequest,
+  CrearProyectoTareaRequest,
+  CrearSolicitudStaffRequest,
+  CrearTareaRequest,
+  DependenciaInicioResponse,
+  DependenciaItem,
+  DesvincularMiembroProyectoRequest,
+  DisciplinaAdminResponse,
+  DisciplinaBecarioResponse,
+  EditarEtapaProyectoRequest,
+  EditarEventoRequest,
+  EliminarEtapaProyectoRequest,
+  EmitirLlamadoManualRequest,
   ErrorCode,
+  EscanearQrRequest,
+  EscanearQrResponse,
+  EventoDetalle,
+  EventoResumen,
+  ExcusaUploadCommitRequest,
+  ExcusaUploadIntentRequest,
+  FichaBecarioContract,
   FieldErrors,
+  FirmarActaBecarioRequest,
+  GestionProyectoRequest,
+  GuardarDependenciaRequest,
+  GuardarValoracionesStaffRequest,
+  HorarioDisponibilidadQuery,
+  HorarioDisponibilidadResponse,
+  LevantarLlamadoRequest,
   LoginRequest,
   LoginResponse,
   LogoutRequest,
+  MarcarActaFirmadaRequest,
   MeResponse,
+  MetricasResumen,
+  PatchBecarioRequest,
+  PatchDependenciaRequest,
+  PeriodoAcademicoItem,
+  PeriodoVisibleItem,
+  ProyectoDetalleResponse,
+  ProyectoEvidenciaEnlaceRequest,
+  ProyectoEvidenciaUploadCommitRequest,
+  ProyectoEvidenciaUploadIntentRequest,
+  ProyectosCargaResponse,
+  ProyectosListadoResponse,
   PushDevice,
   PushTestRequest,
   PushTestResponse,
+  QrLoteResponse,
+  RechazarSolicitudStaffRequest,
   RefreshResponse,
+  RegistrarHorasRequest,
   RegisterPushDeviceRequest,
+  RegistroHorasItem,
+  ReordenarEtapaRequest,
+  RevisarEtapaRequest,
+  RevisarExcusaRequest,
+  RevocarActaRequest,
+  SolicitudStaffItem,
+  SolicitudesStaffResponse,
+  TareaItem,
+  TipoArchivoPrivado,
+  TrasladarBecarioDependenciaRequest,
+  UploadIntentResponse,
+  UrlDescargaRequest,
+  UrlDescargaResponse,
+  VincularMiembroProyectoRequest,
 } from '@becatrack/contracts';
 import {
   clearSession,
@@ -158,7 +237,7 @@ function toApiClientError(status: number, body: unknown): ApiClientError {
   });
 }
 
-async function refreshAccessToken(): Promise<string | null> {
+export async function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
 
   refreshInFlight = (async () => {
@@ -291,7 +370,33 @@ export async function apiRequest<T>(
   return parsed as ApiSuccessEnvelope<T>;
 }
 
+function withQuery(
+  path: string,
+  params: Record<string, string | boolean | number | undefined | null>,
+): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === '') continue;
+    sp.set(k, String(v));
+  }
+  const qs = sp.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+export interface EventosAdminListadoResponse {
+  periodo: PeriodoVisibleItem | null;
+  periodosVisibles: PeriodoVisibleItem[];
+  eventos: EventoResumen[];
+}
+
+export interface RegistrosHorasListadoResponse {
+  periodo: PeriodoVisibleItem | null;
+  periodosVisibles: PeriodoVisibleItem[];
+  registros: RegistroHorasItem[];
+}
+
 export const apiV1 = {
+  // ---- Fase 8: Auth, Cuenta, Push y Meta ----
   login(input: LoginRequest) {
     return apiRequest<LoginResponse>('/api/v1/auth/login', {
       method: 'POST',
@@ -341,5 +446,513 @@ export const apiV1 = {
       auth: false,
       retryOn401: false,
     });
+  },
+
+  // ---- Fase 9 (Ola 1): Becario, QR, Eventos, Calendario, Disciplina Becario, Proyectos, Archivos ----
+  becarioInicio() {
+    return apiRequest<BecarioInicioResponse>('/api/v1/becario/inicio');
+  },
+  becarioHoras(periodo?: string) {
+    return apiRequest<BecarioHorasResponse>(
+      withQuery('/api/v1/becario/horas', { periodo }),
+    );
+  },
+  becarioApoyosStaff(periodo?: string) {
+    return apiRequest<BecarioApoyosStaffResponse>(
+      withQuery('/api/v1/becario/apoyos-staff', { periodo }),
+    );
+  },
+  becarioDisciplina(periodo?: string) {
+    return apiRequest<DisciplinaBecarioResponse>(
+      withQuery('/api/v1/becario/disciplina', { periodo }),
+    );
+  },
+  qrLote() {
+    return apiRequest<QrLoteResponse>('/api/v1/asistencia/qr-lote');
+  },
+  escanearQr(input: EscanearQrRequest) {
+    return apiRequest<EscanearQrResponse>('/api/v1/asistencia/escanear', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  calendario(params?: { periodo?: string; proyecto?: string }) {
+    return apiRequest<CalendarioResponse>(
+      withQuery('/api/v1/calendario', {
+        periodo: params?.periodo,
+        proyecto: params?.proyecto,
+      }),
+    );
+  },
+  eventos(periodo?: string) {
+    return apiRequest<EventosAdminListadoResponse>(
+      withQuery('/api/v1/eventos', { periodo }),
+    );
+  },
+  eventosActivos(periodo?: string) {
+    return apiRequest<EventosAdminListadoResponse>(
+      withQuery('/api/v1/eventos/activos', { periodo }),
+    );
+  },
+  crearEvento(input: CrearEventoRequest) {
+    return apiRequest<{ id: string; mensaje: string; criterioConvocatoria: string }>(
+      '/api/v1/eventos',
+      { method: 'POST', body: input },
+    );
+  },
+  eventoDetalle(id: string) {
+    return apiRequest<EventoDetalle>(`/api/v1/eventos/${encodeURIComponent(id)}`);
+  },
+  editarEvento(id: string, input: EditarEventoRequest) {
+    return apiRequest<{ id: string; mensaje: string }>(
+      `/api/v1/eventos/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  eliminarEvento(id: string) {
+    return apiRequest<{ id: string; cancelado: boolean; mensaje: string }>(
+      `/api/v1/eventos/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  },
+  cerrarAsistenciaEvento(id: string) {
+    return apiRequest<{ creados: number; mensaje: string }>(
+      `/api/v1/eventos/${encodeURIComponent(id)}/cerrar-asistencia`,
+      { method: 'POST' },
+    );
+  },
+  excusaUploadIntent(input: ExcusaUploadIntentRequest) {
+    return apiRequest<UploadIntentResponse>('/api/v1/disciplina/excusas/upload-intent', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  excusaUploadCommit(input: ExcusaUploadCommitRequest) {
+    return apiRequest<{ id: string; mensaje: string }>(
+      '/api/v1/disciplina/excusas/upload-commit',
+      { method: 'POST', body: input },
+    );
+  },
+  firmarActaBecario(id: string, input: FirmarActaBecarioRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/disciplina/actas/${encodeURIComponent(id)}/firmar`,
+      { method: 'POST', body: input },
+    );
+  },
+  proyectos(periodo?: string) {
+    return apiRequest<ProyectosListadoResponse>(
+      withQuery('/api/v1/proyectos', { periodo }),
+    );
+  },
+  crearProyecto(input: CrearProyectoRequest) {
+    return apiRequest<{ id: string; mensaje: string }>('/api/v1/proyectos', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  proyectosCarga(periodo?: string) {
+    return apiRequest<ProyectosCargaResponse>(
+      withQuery('/api/v1/proyectos/carga', { periodo }),
+    );
+  },
+  proyectoDetalle(id: string) {
+    return apiRequest<ProyectoDetalleResponse>(
+      `/api/v1/proyectos/${encodeURIComponent(id)}`,
+    );
+  },
+  proyectoGestion(id: string, input: GestionProyectoRequest) {
+    return apiRequest<{ ok?: true; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(id)}/gestion`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  vincularMiembroProyecto(id: string, input: VincularMiembroProyectoRequest) {
+    return apiRequest<{ id?: string; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(id)}/miembros`,
+      { method: 'POST', body: input },
+    );
+  },
+  desvincularMiembroProyecto(id: string, input: DesvincularMiembroProyectoRequest) {
+    return apiRequest<{ ok?: true; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(id)}/miembros`,
+      { method: 'DELETE', body: input },
+    );
+  },
+  crearEtapaProyecto(id: string, input: CrearEtapaProyectoRequest) {
+    return apiRequest<{ id?: string; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(id)}/etapas`,
+      { method: 'POST', body: input },
+    );
+  },
+  editarEtapaProyecto(id: string, input: EditarEtapaProyectoRequest) {
+    return apiRequest<{ ok?: true; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(id)}/etapas`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  eliminarEtapaProyecto(id: string, input: EliminarEtapaProyectoRequest) {
+    return apiRequest<{ ok?: true; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(id)}/etapas`,
+      { method: 'DELETE', body: input },
+    );
+  },
+  reordenarEtapaProyecto(id: string, input: ReordenarEtapaRequest) {
+    return apiRequest<{ ok?: true; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(id)}/etapas/reordenar`,
+      { method: 'POST', body: input },
+    );
+  },
+  enviarEtapaRevision(proyectoId: string, etapaId: string) {
+    return apiRequest<{ ok?: true; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(proyectoId)}/etapas/${encodeURIComponent(etapaId)}/enviar-revision`,
+      { method: 'POST' },
+    );
+  },
+  revisarEtapaProyecto(proyectoId: string, etapaId: string, input: RevisarEtapaRequest) {
+    return apiRequest<{ proyectoId?: string; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(proyectoId)}/etapas/${encodeURIComponent(etapaId)}/revisar`,
+      { method: 'POST', body: input },
+    );
+  },
+  proyectoEvidenciaUploadIntent(
+    proyectoId: string,
+    input: ProyectoEvidenciaUploadIntentRequest,
+  ) {
+    return apiRequest<UploadIntentResponse>(
+      `/api/v1/proyectos/${encodeURIComponent(proyectoId)}/evidencias/upload-intent`,
+      { method: 'POST', body: input },
+    );
+  },
+  proyectoEvidenciaUploadCommit(
+    proyectoId: string,
+    input: ProyectoEvidenciaUploadCommitRequest,
+  ) {
+    return apiRequest<{ id?: string; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(proyectoId)}/evidencias/upload-commit`,
+      { method: 'POST', body: input },
+    );
+  },
+  proyectoEvidenciaEnlace(proyectoId: string, input: ProyectoEvidenciaEnlaceRequest) {
+    return apiRequest<{ id?: string; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(proyectoId)}/evidencias/enlace`,
+      { method: 'POST', body: input },
+    );
+  },
+  crearProyectoTarea(proyectoId: string, input: CrearProyectoTareaRequest) {
+    return apiRequest<{ id?: string; mensaje: string }>(
+      `/api/v1/proyectos/${encodeURIComponent(proyectoId)}/tareas`,
+      { method: 'POST', body: input },
+    );
+  },
+  actualizarProyectoTarea(tareaId: string, input: ActualizarEstadoProyectoTareaRequest) {
+    return apiRequest<{ proyectoId?: string; mensaje: string }>(
+      `/api/v1/proyectos/tareas/${encodeURIComponent(tareaId)}`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  eliminarProyectoTarea(tareaId: string) {
+    return apiRequest<{ proyectoId?: string; mensaje: string }>(
+      `/api/v1/proyectos/tareas/${encodeURIComponent(tareaId)}`,
+      { method: 'DELETE' },
+    );
+  },
+  archivoUrlDescarga(
+    tipo: TipoArchivoPrivado,
+    id: string,
+    input: UrlDescargaRequest = { modo: 'ver' },
+  ) {
+    return apiRequest<UrlDescargaResponse>(
+      `/api/v1/archivos/${encodeURIComponent(tipo)}/${encodeURIComponent(id)}/url-descarga`,
+      { method: 'POST', body: input },
+    );
+  },
+
+  // ---- Fase 10 (Ola 2): Dependencia, Horas, Staff y Dependencias Admin ----
+  dependenciaInicio(periodo?: string) {
+    return apiRequest<DependenciaInicioResponse>(
+      withQuery('/api/v1/dependencia/inicio', { periodo }),
+    );
+  },
+  registrosHoras(periodo?: string) {
+    return apiRequest<RegistrosHorasListadoResponse>(
+      withQuery('/api/v1/horas/registros', { periodo }),
+    );
+  },
+  registrarHoras(input: RegistrarHorasRequest) {
+    return apiRequest<{ id: string; mensaje: string }>('/api/v1/horas/registros', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  eliminarRegistroHoras(id: string) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/horas/registros/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  },
+  conteoHorasAdmin(periodo?: string) {
+    return apiRequest<ConteoHorasAdminResponse>(
+      withQuery('/api/v1/horas/conteo', { periodo }),
+    );
+  },
+  solicitudesStaff(periodo?: string) {
+    return apiRequest<SolicitudesStaffResponse>(
+      withQuery('/api/v1/staff/solicitudes', { periodo }),
+    );
+  },
+  solicitudStaffDetalle(id: string) {
+    return apiRequest<SolicitudStaffItem>(
+      `/api/v1/staff/solicitudes/${encodeURIComponent(id)}`,
+    );
+  },
+  crearSolicitudStaff(input: CrearSolicitudStaffRequest) {
+    return apiRequest<{ id: string; mensaje: string }>('/api/v1/staff/solicitudes', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  eliminarSolicitudStaff(id: string) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/staff/solicitudes/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  },
+  aprobarSolicitudStaff(id: string, input: AprobarSolicitudStaffRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/staff/solicitudes/${encodeURIComponent(id)}/aprobar`,
+      { method: 'POST', body: input },
+    );
+  },
+  rechazarSolicitudStaff(id: string, input: RechazarSolicitudStaffRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/staff/solicitudes/${encodeURIComponent(id)}/rechazar`,
+      { method: 'POST', body: input },
+    );
+  },
+  guardarValoracionesStaff(id: string, input: GuardarValoracionesStaffRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/staff/solicitudes/${encodeURIComponent(id)}/valoraciones`,
+      { method: 'POST', body: input },
+    );
+  },
+  cerrarJornadaStaff(jornadaId: string, input: CerrarJornadaStaffRequest) {
+    return apiRequest<{ creados: number; mensaje: string }>(
+      `/api/v1/staff/jornadas/${encodeURIComponent(jornadaId)}/cerrar`,
+      { method: 'POST', body: input },
+    );
+  },
+  dependencias() {
+    return apiRequest<DependenciaItem[]>('/api/v1/dependencias');
+  },
+  crearDependencia(input: GuardarDependenciaRequest) {
+    return apiRequest<{ id?: string; mensaje: string }>('/api/v1/dependencias', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  patchDependencia(id: string, input: PatchDependenciaRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/dependencias/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  eliminarDependencia(id: string) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/dependencias/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  },
+  asignarBecarioDependencia(
+    dependenciaId: string,
+    input: AsignarBecarioDependenciaRequest,
+  ) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/dependencias/${encodeURIComponent(dependenciaId)}/asignaciones`,
+      { method: 'POST', body: input },
+    );
+  },
+  quitarBecarioDependencia(dependenciaId: string, becarioId: string) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/dependencias/${encodeURIComponent(dependenciaId)}/asignaciones/${encodeURIComponent(becarioId)}`,
+      { method: 'DELETE' },
+    );
+  },
+  trasladarBecarioDependencia(input: TrasladarBecarioDependenciaRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      '/api/v1/dependencias/asignaciones/trasladar',
+      { method: 'POST', body: input },
+    );
+  },
+
+  // ---- Fase 11 (Ola 3): Admin Restante ----
+  adminInicio(periodo?: string) {
+    return apiRequest<AdminInicioResponse>(
+      withQuery('/api/v1/admin/inicio', { periodo }),
+    );
+  },
+  disciplinaAdmin(params?: { periodo?: string; incluirAnulados?: boolean }) {
+    return apiRequest<DisciplinaAdminResponse>(
+      withQuery('/api/v1/disciplina/admin', {
+        periodo: params?.periodo,
+        incluirAnulados: params?.incluirAnulados ? 'true' : undefined,
+      }),
+    );
+  },
+  revisarExcusa(id: string, input: RevisarExcusaRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/disciplina/excusas/${encodeURIComponent(id)}/revisar`,
+      { method: 'POST', body: input },
+    );
+  },
+  emitirLlamadoManual(input: EmitirLlamadoManualRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>('/api/v1/disciplina/llamados', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  levantarLlamado(id: string, input: LevantarLlamadoRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/disciplina/llamados/${encodeURIComponent(id)}/levantar`,
+      { method: 'POST', body: input },
+    );
+  },
+  actaUploadIntent(input: ActaUploadIntentRequest) {
+    return apiRequest<UploadIntentResponse>('/api/v1/disciplina/actas/upload-intent', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  actaUploadCommit(input: ActaUploadCommitRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      '/api/v1/disciplina/actas/upload-commit',
+      { method: 'POST', body: input },
+    );
+  },
+  cambiarVisibilidadActa(id: string, input: CambiarVisibilidadActaRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/disciplina/actas/${encodeURIComponent(id)}/visibilidad`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  marcarActaFirmada(id: string, input: MarcarActaFirmadaRequest = {}) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/disciplina/actas/${encodeURIComponent(id)}/marcar-firmada`,
+      { method: 'POST', body: input },
+    );
+  },
+  revocarActa(id: string, input: RevocarActaRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/disciplina/actas/${encodeURIComponent(id)}/revocar`,
+      { method: 'POST', body: input },
+    );
+  },
+  crmBecarios(params?: { q?: string; soloActivos?: boolean }) {
+    return apiRequest<BecarioCrmItem[]>(
+      withQuery('/api/v1/crm/becarios', {
+        q: params?.q,
+        soloActivos: params?.soloActivos ? 'true' : undefined,
+      }),
+    );
+  },
+  crearBecario(input: CrearBecarioRequest) {
+    return apiRequest<{ id?: string; mensaje: string }>('/api/v1/crm/becarios', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  fichaBecario(id: string) {
+    return apiRequest<FichaBecarioContract>(
+      `/api/v1/crm/becarios/${encodeURIComponent(id)}`,
+    );
+  },
+  patchBecario(id: string, input: PatchBecarioRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/crm/becarios/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  eliminarBecario(id: string) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/crm/becarios/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  },
+  agregarSeguimiento(becarioId: string, input: AgregarSeguimientoRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/crm/becarios/${encodeURIComponent(becarioId)}/seguimientos`,
+      { method: 'POST', body: input },
+    );
+  },
+  actualizarHorasRequeridas(
+    becarioId: string,
+    input: ActualizarHorasRequeridasRequest,
+  ) {
+    return apiRequest<{ ok: true }>(
+      `/api/v1/crm/becarios/${encodeURIComponent(becarioId)}/horas-requeridas`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  actualizarServicioPeriodo(
+    becarioId: string,
+    input: ActualizarServicioPeriodoRequest,
+  ) {
+    return apiRequest<{ ok: true }>(
+      `/api/v1/crm/becarios/${encodeURIComponent(becarioId)}/servicio-periodo`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  periodos() {
+    return apiRequest<PeriodoAcademicoItem[]>('/api/v1/periodos');
+  },
+  crearPeriodo(input: CrearPeriodoRequest) {
+    return apiRequest<{ id?: string; ok?: true; mensaje: string }>('/api/v1/periodos', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  actualizarPeriodo(id: string, input: ActualizarPeriodoRequest) {
+    return apiRequest<{ ok?: true; mensaje: string }>(
+      `/api/v1/periodos/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  tareas() {
+    return apiRequest<TareaItem[]>('/api/v1/tareas');
+  },
+  crearTarea(input: CrearTareaRequest) {
+    return apiRequest<{ id?: string; ok?: true; mensaje: string }>('/api/v1/tareas', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  actualizarTarea(id: string, input: ActualizarTareaRequest) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/tareas/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: input },
+    );
+  },
+  eliminarTarea(id: string) {
+    return apiRequest<{ ok: true; mensaje: string }>(
+      `/api/v1/tareas/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  },
+  metricas(periodo?: string) {
+    return apiRequest<MetricasResumen>(
+      withQuery('/api/v1/metricas', { periodo }),
+    );
+  },
+  horarioDisponibilidad(query: HorarioDisponibilidadQuery) {
+    return apiRequest<HorarioDisponibilidadResponse>(
+      withQuery('/api/v1/horario/disponibilidad', {
+        dia: query.dia,
+        horaInicio: query.horaInicio,
+        horaFin: query.horaFin,
+        promo: query.promo,
+        q: query.q,
+        soloDisponibles:
+          query.soloDisponibles === undefined ? undefined : String(query.soloDisponibles),
+      }),
+    );
   },
 };

@@ -21,6 +21,7 @@ import {
   saveSessionFromAuth,
   subscribeSession,
 } from '../src/lib/auth-store';
+import { getHomeRouteForRole } from '../src/lib/deep-links';
 import {
   getLastRegisteredPushToken,
   registerPushDeviceIfSupported,
@@ -40,6 +41,9 @@ export default function CambiarClaveScreen() {
   const [actual, setActual] = useState('');
   const [nueva, setNueva] = useState('');
   const [confirmar, setConfirmar] = useState('');
+  const [showActual, setShowActual] = useState(false);
+  const [showNueva, setShowNueva] = useState(false);
+  const [showConfirmar, setShowConfirmar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -66,7 +70,7 @@ export default function CambiarClaveScreen() {
         if (hadPushToken) {
           void registerPushDeviceIfSupported();
         }
-        router.replace('/(app)/cuenta');
+        router.replace(getHomeRouteForRole(response.data.session.user.rol) as never);
       } else {
         await clearSession();
         clearQueryCache();
@@ -124,42 +128,89 @@ export default function CambiarClaveScreen() {
 
             <View style={styles.field}>
               <Text style={styles.label}>Contraseña actual</Text>
-              <TextInput
-                value={actual}
-                onChangeText={setActual}
-                secureTextEntry
-                editable={!submitting}
-                placeholder="Contraseña actual o inicial"
-                placeholderTextColor={colors.subtle}
-                style={styles.input}
-              />
+              <View style={styles.passwordRow}>
+                <TextInput
+                  value={actual}
+                  onChangeText={setActual}
+                  secureTextEntry={!showActual}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  editable={!submitting}
+                  placeholder="Contraseña actual o inicial"
+                  placeholderTextColor={colors.subtle}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  onPress={() => setShowActual((prev) => !prev)}
+                  disabled={submitting}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={showActual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'}
+                  style={styles.toggleButton}
+                >
+                  <Text style={styles.toggleText}>{showActual ? 'Ocultar' : 'Ver'}</Text>
+                </Pressable>
+              </View>
             </View>
 
             <View style={styles.field}>
               <Text style={styles.label}>Nueva contraseña</Text>
-              <TextInput
-                value={nueva}
-                onChangeText={setNueva}
-                secureTextEntry
-                editable={!submitting}
-                placeholder="Mínimo 8 caracteres"
-                placeholderTextColor={colors.subtle}
-                style={styles.input}
-              />
+              <View style={styles.passwordRow}>
+                <TextInput
+                  value={nueva}
+                  onChangeText={setNueva}
+                  secureTextEntry={!showNueva}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  editable={!submitting}
+                  placeholder="Mínimo 8 caracteres"
+                  placeholderTextColor={colors.subtle}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  onPress={() => setShowNueva((prev) => !prev)}
+                  disabled={submitting}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={showNueva ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña'}
+                  style={styles.toggleButton}
+                >
+                  <Text style={styles.toggleText}>{showNueva ? 'Ocultar' : 'Ver'}</Text>
+                </Pressable>
+              </View>
             </View>
 
             <View style={styles.field}>
               <Text style={styles.label}>Confirmar nueva contraseña</Text>
-              <TextInput
-                value={confirmar}
-                onChangeText={setConfirmar}
-                secureTextEntry
-                editable={!submitting}
-                placeholder="Repite la nueva contraseña"
-                placeholderTextColor={colors.subtle}
-                onSubmitEditing={handleSubmit}
-                style={styles.input}
-              />
+              <View style={styles.passwordRow}>
+                <TextInput
+                  value={confirmar}
+                  onChangeText={setConfirmar}
+                  secureTextEntry={!showConfirmar}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  editable={!submitting}
+                  placeholder="Repite la nueva contraseña"
+                  placeholderTextColor={colors.subtle}
+                  onSubmitEditing={handleSubmit}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  onPress={() => setShowConfirmar((prev) => !prev)}
+                  disabled={submitting}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showConfirmar ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'
+                  }
+                  style={styles.toggleButton}
+                >
+                  <Text style={styles.toggleText}>{showConfirmar ? 'Ocultar' : 'Ver'}</Text>
+                </Pressable>
+              </View>
             </View>
 
             {error ? (
@@ -260,6 +311,33 @@ const styles = StyleSheet.create({
     fontSize: typography.size.base,
     color: colors.foreground,
     backgroundColor: colors.white,
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.white,
+    paddingRight: spacing.sm,
+  },
+  passwordInput: {
+    flex: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.size.base,
+    color: colors.foreground,
+  },
+  toggleButton: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.sm,
+  },
+  toggleText: {
+    color: colors.auburn,
+    fontFamily: typography.fontFamily.semiBold,
+    fontSize: typography.size.sm,
   },
   errorBox: {
     backgroundColor: colors.auburnSoft,

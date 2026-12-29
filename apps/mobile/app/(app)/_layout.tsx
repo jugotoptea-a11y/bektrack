@@ -2,8 +2,7 @@ import { Stack } from 'expo-router';
 import { colors, typography } from '../../src/theme/tokens';
 
 /**
- * Shell autenticado base (Fase 8).
- * En Fases 9–11 se añadirán aquí los grupos por rol: `(becario)`, `(dependencia)` y `(admin)`.
+ * Shell autenticado por rol (`(becario)`, `(dependencia)`, `(admin)`) + `cuenta`.
  */
 export default function AppLayout() {
   return (
@@ -17,6 +16,9 @@ export default function AppLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
+      <Stack.Screen name="(becario)" options={{ headerShown: false }} />
+      <Stack.Screen name="(dependencia)" options={{ headerShown: false }} />
+      <Stack.Screen name="(admin)" options={{ headerShown: false }} />
       <Stack.Screen name="cuenta" options={{ title: 'Mi cuenta' }} />
     </Stack>
   );

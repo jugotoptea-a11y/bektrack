@@ -15,12 +15,14 @@ import { useRouter } from 'expo-router';
 import { LoginRequestSchema } from '@becatrack/contracts';
 import { ApiClientError, apiV1, getAppVersion } from '../src/lib/api-client';
 import { saveSessionFromAuth } from '../src/lib/auth-store';
+import { getHomeRouteForRole } from '../src/lib/deep-links';
 import { colors, radius, spacing, typography } from '../src/theme/tokens';
 
 export default function LoginScreen() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,7 +49,7 @@ export default function LoginScreen() {
       if (session.user.debeCambiarClave) {
         router.replace('/cambiar-clave');
       } else {
-        router.replace('/(app)/cuenta');
+        router.replace(getHomeRouteForRole(session.user.rol) as never);
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -86,7 +88,7 @@ export default function LoginScreen() {
               <TextInput
                 value={email}
                 onChangeText={setEmail}
-                placeholder="correo@cuc.edu.co o admin"
+                placeholder="correo@cuc.edu.co"
                 placeholderTextColor={colors.subtle}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -100,18 +102,35 @@ export default function LoginScreen() {
 
             <View style={styles.field}>
               <Text style={styles.label}>Contraseña</Text>
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Tu contraseña"
-                placeholderTextColor={colors.subtle}
-                secureTextEntry
-                textContentType="password"
-                editable={!submitting}
-                accessibilityLabel="Contraseña"
-                onSubmitEditing={handleSubmit}
-                style={styles.input}
-              />
+              <View style={styles.passwordRow}>
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Tu contraseña"
+                  placeholderTextColor={colors.subtle}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  textContentType="password"
+                  editable={!submitting}
+                  accessibilityLabel="Contraseña"
+                  onSubmitEditing={handleSubmit}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  disabled={submitting}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  style={styles.toggleButton}
+                >
+                  <Text style={styles.toggleText}>
+                    {showPassword ? 'Ocultar' : 'Ver'}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
 
             {error ? (
@@ -222,6 +241,33 @@ const styles = StyleSheet.create({
     fontSize: typography.size.base,
     color: colors.foreground,
     backgroundColor: colors.white,
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.white,
+    paddingRight: spacing.sm,
+  },
+  passwordInput: {
+    flex: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.size.base,
+    color: colors.foreground,
+  },
+  toggleButton: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.sm,
+  },
+  toggleText: {
+    color: colors.auburn,
+    fontFamily: typography.fontFamily.semiBold,
+    fontSize: typography.size.sm,
   },
   errorBox: {
     backgroundColor: colors.auburnSoft,

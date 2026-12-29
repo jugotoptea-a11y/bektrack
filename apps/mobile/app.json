@@ -14,12 +14,25 @@
       "backgroundColor": "#FFFFFF"
     },
     "newArchEnabled": true,
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6b8a9076-fff9-4e70-9d21-44dad476ae33",
+      "fallbackToCacheTimeout": 0
+    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "co.edu.cuc.becatrack"
+      "bundleIdentifier": "co.edu.cuc.becatrack",
+      "infoPlist": {
+        "NSCameraUsageDescription": "BecaTrack utiliza la cámara para escanear códigos QR de asistencia y capturar soportes documentales."
+      }
     },
     "android": {
       "package": "co.edu.cuc.becatrack",
+      "permissions": [
+        "CAMERA"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -29,7 +42,13 @@
       "expo-router",
       "expo-font",
       "expo-secure-store",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "BecaTrack utiliza la cámara para escanear códigos QR de asistencia y capturar soportes documentales."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
