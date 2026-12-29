@@ -670,7 +670,7 @@ Requerimientos funcionales y frontera Web-Only en [PRD.md](PRD.md) §2.11; roadm
   - Navegación estricta por rol desde `app/_layout.tsx` y `app/(app)/_layout.tsx`: `(becario)` (Inicio con lote QR rotatorio de 8 tokens, Calendario, Apoyos Staff, Horas, Disciplina con carga 2-step R2 y firma digital, Proyectos y detalle), `(dependencia)` (Inicio, Registro de horas con atajo *Hoy*, Solicitudes Staff multijornada + valoración 1–5, Calendario de Staff) y `(admin)` (Inicio, Escáner QR nativo con `CameraView` + Pusher acotado a foco/`AppState`, Staff + detalle/cierre, Eventos + detalle, Horas, Disciplina, Proyectos con pestaña interna de carga `TabProy = 'PROYECTOS' | 'CARGA'` en `proyectos/index.tsx`, CRM + ficha, Dependencias, Periodos, Tareas semáforo, Métricas, Horario consulta Web-Only y directorio *Más*).
 - **Compliance y publicación en tiendas (Fase 12):**
   - Páginas públicas `apps/web/src/app/{privacidad,soporte}/page.tsx` enlazadas desde el pie de `apps/web/src/app/page.tsx` y desde `apps/mobile/app/(app)/cuenta.tsx`.
-  - Script manual `apps/web/prisma/seed-store-review.ts`, `GET /api/v1/health` (con telemetría R2 para `ADMIN`), `GET /api/v1/meta/client-policy`, configuración en `apps/mobile/app.json` y guía operativa en `docs/MOBILE_RELEASE.md` *(ver correcciones pre-release obligatorias en §10.6)*.
+  - Script manual `apps/web/prisma/seed-store-review.ts`, `GET /api/v1/health` (con telemetría R2 para `ADMIN`), `GET /api/v1/meta/client-policy`, configuración en `apps/mobile/app.json` y guía operativa integrada en **§10.7** *(ver correcciones pre-release obligatorias en §10.6)*.
 
 ### 10.6. Remediación Pre-Release de Auditoría Drift + Goldfish *(Fase 12.5 — Implementada en código)*
 
@@ -679,10 +679,87 @@ Los 10 hallazgos detectados en la auditoría (2026-12-28) quedaron implementados
 1. **`D12.1` [Blocker — Resuelto] Contrato de deep-linking push (`horas` / `staff`):** añadido `PushNotificationDataSchema` en `packages/contracts/src/push.ts`, alineados `apps/web/src/modules/horas/service.ts` (`tipo: 'horas'`) y `apps/web/src/modules/solicitudes-staff/service.ts` (`tipo: 'staff', id: solicitudId`), y añadidos alias retrocompatibles (`registro_horas`, `apoyo_staff`, `solicitudId`) en `apps/mobile/src/lib/deep-links.ts`.
 2. **`D12.2` [Blocker — Resuelto] Pipeline EAS Update (OTA):** añadido `expo-updates` (`~29.0.20`, versión SDK 54) en `apps/mobile/package.json` y `channel` (`development`/`preview`/`production`) en `apps/mobile/eas.json`.
 3. **`D12.3` [Blocker — Resuelto] `apps/web/prisma/seed-store-review.ts`:** adoptada **Opción A** (rama Neon aislada, login `'admin'` preservando `"Usuario_admin_activo"`, activación automática de `'2026-2'` si no existe periodo activo y fixtures idempotentes `Evento`, `SolicitudStaff`, `RegistroHoras` y `Proyecto`).
-4. **`D12.4` [Blocker — Resuelto] Permiso `CAMERA`:** acotados `NSCameraUsageDescription`/`cameraPermission` en `apps/mobile/app.json`, `apps/web/src/app/privacidad/page.tsx`, `docs/MOBILE_RELEASE.md` y `docs/PRD.md` exclusivamente al escáner QR de asistencia (`ADMIN`).
+1. **`D12.4` [Blocker — Resuelto] Permiso `CAMERA`:** acotados `NSCameraUsageDescription`/`cameraPermission` en `apps/mobile/app.json`, `apps/web/src/app/privacidad/page.tsx` y `docs/PRD.md` exclusivamente al escáner QR de asistencia (`ADMIN`).
 5. **`D12.5` [Blocker — Resuelto] Límites serverless Vercel:** ampliado `apps/web/vercel.json` (rutas `eventos/[id]/exportar`, `asistencia/[id]/exportar` con `maxDuration: 15` y `horario/**/*.tsx` con `maxDuration: 60` + `export const maxDuration` en los archivos de ruta), ajustado `serverActions.bodySizeLimit: '4mb'` en `apps/web/next.config.ts` y topes de `4 MB` por solicitud en `apps/web/src/modules/horario/actions.ts`, con partición automática en lotes `<= 3.5 MB` en `PdfUploadPanel.tsx` y validación `<= 4 MB` en `CsvUploadPanel.tsx`. *(Co-ubicación Vercel `cle1` ↔ Neon `us-east-2` confirmada; el cutover `Root Directory = apps/web` permanece en el paso de despliegue del usuario.)*
 6. **`D12.6` [Major — Resuelto] Flags operativos (`MOBILE_FORCE_UPDATE`, `MOBILE_MAINTENANCE_MODE`):** `evaluarVersionApp()` en `apps/web/src/lib/api-v1.ts` aplica `503 SERVICE_UNAVAILABLE` en mantenimiento y `426 APP_UPDATE_REQUIRED` contra `latestAppVersion` con `forceUpdate`; `apps/mobile/app/_layout.tsx` consulta `GET /api/v1/meta/client-policy` al arranque y muestra vista de mantenimiento con botón *Reintentar*.
 7. **`D12.7` [Major — Resuelto] Desregistro push en teléfonos compartidos:** `apps/mobile/src/lib/push-client.ts` persiste y limpia el token en `SecureStore` (`loadStoredPushToken`/`unregisterCurrentPushDevice`), integrado en `cuenta.tsx` y `cambiar-clave.tsx`.
 8. **`D12.8` [Major — Resuelto] Fail-fast `EXPO_PUBLIC_API_URL`:** `apps/mobile/src/lib/api-client.ts` rechaza la ausencia de `EXPO_PUBLIC_API_URL` o esquemas distintos de `https://` cuando `EXPO_PUBLIC_APP_ENV` es `preview` o `production`. *(Nota conocida: `tokenVersion` se valida en Bearer JWT; las cookies Auth.js web siguen revocándose al instante al desactivar la cuenta vía `estado-usuario.ts`.)*
 9. **`D12.9` [Major — Resuelto] Cuota `UploadIntentR2`, retención de tablas y timeout R2:** `verificarYLimpiarUploadIntentsUsuario` (`apps/web/src/lib/r2-quota.ts`) limita a `<= 3` intents `PENDIENTE` vigentes por usuario (`429 RATE_LIMITED`) y limpia intents expirados en `disciplina/service.ts` y `proyectos/service.ts`; `limite-intentos.ts` y `mobile-auth.ts` incorporan limpieza oportunista de filas expiradas (`limpiarIntentosExpirados`, `limpiarSesionesMovilesExpiradas`); `uploadToPresignedR2` (`apps/mobile/src/lib/r2-upload.ts`) usa `FileSystem.createUploadTask` con timeout cancelable de `60 s`. *(La verificación CORS/PUT del bucket R2 permanece en `Gate 0` `G0.4`.)*
 10. **`D12.10` [Major/Nit — Resuelto] Limpieza de dependencias, telemetría y residuos:** retirados los 8 paquetes sin uso de `apps/web/package.json` (`three`, `@react-three/fiber`, `@react-three/drei`, `gsap`, `@gsap/react`, `lenis`, `motion`, `@types/three`), cableado `captureMobileError` en `api-client.ts` y `r2-upload.ts`, y verificada la ausencia de los 3 archivos residuales (`apps/mobile/npm`, `next-env.d.ts` raíz, `tsconfig.tsbuildinfo` raíz). *(Pendiente migración futura de `expo-file-system/legacy` al API moderno de Expo FileSystem.)*
+
+### 10.7. Operación y Publicación Móvil (EAS, Google Play y Apple App Store)
+
+Manual operativo integrado en la documentación canónica para compilar, probar y publicar `apps/mobile` (`@becatrack/mobile`, Expo SDK 54) con **EAS Build**, **EAS Submit** y **EAS Update**, sincronizado con `apps/web` (Vercel + Neon + Cloudflare R2).
+
+#### Identificadores y perfiles EAS
+
+| Propiedad | Valor |
+| :--- | :--- |
+| **Nombre de app** | `BecaTrack` |
+| **Slug / Owner EAS** | `bektrack` / `jugotoptea-a11ys-team` |
+| **Project ID EAS** | `6b8a9076-fff9-4e70-9d21-44dad476ae33` |
+| **Android Package / iOS Bundle ID** | `co.edu.cuc.becatrack` |
+| **URL Scheme (deep links)** | `becatrack://` |
+| **Política `runtimeVersion`** | `appVersion` (`apps/mobile/app.json`) |
+
+Perfiles definidos en `apps/mobile/eas.json` (con `channel` alineado y `expo-updates` instalado en `apps/mobile/package.json`):
+- `development` (`channel: "development"`): **EAS Development Build** (`.apk` interno con `expo-dev-client`, permite probar notificaciones push remotas FCM v1 / APNs y cámara QR).
+- `preview` (`channel: "preview"`): **APK interno** de pruebas en campo para los 3 roles (`BECARIO`, `DEPENDENCIA`, `ADMIN`).
+- `production` (`channel: "production"`): **`.aab` (Google Play)** y **`.ipa` (Apple App Store)** con `autoIncrement: true` en `appVersionSource: "remote"`.
+
+#### Variables de entorno y secretos
+
+- **En Vercel (`apps/web` — backend único):** `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `AUTH_URL`, `MOBILE_JWT_SECRET` (mínimo 32 chars), `QR_SIGNING_SECRET` (mínimo 32 chars), `EXPO_ACCESS_TOKEN`, `MOBILE_MIN_APP_VERSION="1.0.0"`, `MOBILE_LATEST_APP_VERSION="1.0.0"`, `MOBILE_FORCE_UPDATE="false"` *(si es `"true"`, `evaluarVersionApp()` exige `426` cuando `appVersion < MOBILE_LATEST_APP_VERSION`)*, `MOBILE_MAINTENANCE_MODE="false"` *(si es `"true"`, bloquea `/api/v1/*` con `503` dejando accesibles `/health` y `/meta/client-policy`)*, `MOBILE_NOTICE=""`, `MOBILE_STORE_URL_ANDROID`, `MOBILE_STORE_URL_IOS`, `R2_*` *(con regla lifecycle de **24 h únicamente sobre `staging/`** y verificación CORS/PUT)* y `PUSHER_*`.
+- **En EAS Environments (`apps/mobile`, por entorno `development`, `preview`, `production`):**
+  ```bash
+  cd apps/mobile
+  eas env:create --scope project --name EXPO_PUBLIC_API_URL --value "https://<TU_DOMINIO_VERCEL>" --environment production --visibility plaintext
+  eas env:create --scope project --name EXPO_PUBLIC_PUSHER_KEY --value "<PUSHER_KEY>" --environment production --visibility plaintext
+  eas env:create --scope project --name EXPO_PUBLIC_PUSHER_CLUSTER --value "us2" --environment production --visibility plaintext
+  # Opcional si se enlaza @sentry/react-native en builds nativos (`captureMobileError` ya está cableado
+  # en `api-client.ts` y `r2-upload.ts` sin exponer PII):
+  # eas env:create --scope project --name EXPO_PUBLIC_SENTRY_DSN --value "<DSN>" --environment production --visibility plaintext
+  ```
+  - `apps/mobile/src/lib/api-client.ts` aplica validación **fail-fast**: en `preview` y `production` exige `EXPO_PUBLIC_API_URL` con esquema `https://` (sin fallback a `localhost:3000`).
+
+#### Notificaciones push (FCM v1 y APNs)
+
+1. **Android (FCM v1):** en Firebase Console crea/selecciona el proyecto para `co.edu.cuc.becatrack`, genera la cuenta de servicio JSON de FCM v1 y cárgala en `eas credentials` (o Expo Dashboard → Credentials → Android). *(Nota: para que `getExpoPushTokenAsync` inicialice Firebase en el cliente Android también se requiere `google-services.json` / `android.googleServicesFile` en el build nativo.)*
+2. **iOS (APNs):** en Apple Developer Portal habilita *Push Notifications* para `co.edu.cuc.becatrack` y gestiona la clave `.p8` con `eas credentials`.
+3. **Verificación real (fuera de Expo Go):** instala el build `development` o `preview` en dispositivo físico, inicia sesión, abre **Mi cuenta** y pulsa **Probar notificación push** (`POST /api/v1/push/prueba`). Cierra sesión y confirma que el dispositivo deja de recibir notificaciones para esa cuenta (`apps/mobile/src/lib/push-client.ts` persiste el token en `SecureStore` para garantizar el desregistro incluso tras reinicios en frío en teléfonos compartidos).
+
+#### Comandos de compilación y envío
+
+```bash
+cd apps/mobile
+npx eas-cli build --platform android --profile development   # APK dev client (push FCM v1 + cámara)
+npx eas-cli build --platform android --profile preview       # APK interno 3 roles
+npx eas-cli build --platform android --profile production    # Google Play .aab
+npx eas-cli build --platform ios --profile production        # Apple App Store .ipa
+npx eas-cli submit --platform android --profile production
+npx eas-cli submit --platform ios --profile production
+```
+
+#### Cumplimiento de tiendas (Google Play & Apple App Store)
+
+- **Páginas públicas obligatorias (desplegadas en `apps/web`):** `https://<TU_DOMINIO_VERCEL>/privacidad` y `https://<TU_DOMINIO_VERCEL>/soporte` (baja/gestión de cuentas, Apple Guideline 5.1.1(v)).
+- **Cuentas demo de revisión (sin autorregistro público — Opción A sobre rama Neon aislada):**
+  ```bash
+  STORE_REVIEW_PASSWORD="<clave-segura-min-10-chars>" pnpm --filter @becatrack/web exec tsx --env-file=.env prisma/seed-store-review.ts
+  ```
+  - Crea cuentas con `debeCambiarClave: false`: `admin` (`ADMIN`, preserva `"Usuario_admin_activo"`), `review.becario@becatrack.cuc.edu.co` (`BECARIO`) y `review.dependencia@becatrack.cuc.edu.co` (`DEPENDENCIA`), activa `'2026-2'` si no hay periodo activo y siembra fixtures idempotentes (`Evento`, `SolicitudStaff`, `RegistroHoras`, `Proyecto`).
+  - Notas de revisión: *"Cuenta institucional cerrada administrada por Directiva OP-A de la Universidad de la Costa (CUC); no existe autorregistro público"*.
+- **Permisos declarados y justificación:**
+  - `CAMERA` / `NSCameraUsageDescription`: exclusivamente para escanear códigos QR dinámicos de asistencia en reuniones institucionales (`Directiva OP-A`). Soportes documentales vía `expo-document-picker`.
+  - Notificaciones push: avisos de horas sociales registradas y asignaciones Staff.
+- **Data Safety / App Privacy:** sin venta de datos, sin tracking publicitario entre apps, transmisión HTTPS/TLS y revocación inmediata de sesiones móviles Bearer/Refresh mediante `tokenVersion` + `SesionMovil` *(en web, las cookies Auth.js de 8 h se bloquean al instante al desactivar la cuenta vía `estado-usuario.ts`, pero aún no validan `tokenVersion` tras cambio de clave)*.
+
+#### Checklist pre-release y validación `426`
+
+1. **Verificación del monorepo:** `pnpm prisma:validate && pnpm typecheck && pnpm lint && pnpm test && pnpm build:web`.
+2. **Validación en campo (teléfono `< 768 px` y tablet `>= 768 px`):**
+   - `BECARIO`: login, cambio de clave obligatorio, QR rotatorio de 8 tokens, calendario, Staff, horas, excusa 2-step R2, visualizar/firmar acta PDF, proyectos (evidencia/enlace/tarea).
+   - `DEPENDENCIA`: inicio KPIs, registro de horas con atajo *Hoy*, solicitud Staff multijornada, valoración 1–5 y calendario de Staff.
+   - `ADMIN`: escáner QR en vivo + Pusher (verificar desconexión al salir de foco/background), eventos, Staff (aprobar/cerrar jornada), horas, disciplina (revisar excusa, emitir acta PDF, exportar Excel), proyectos, CRM, dependencias, periodos, tareas semáforo, métricas y disponibilidad horario (aviso Web-Only visible).
+3. **Validación `426 APP_UPDATE_REQUIRED`:** subir temporalmente `MOBILE_MIN_APP_VERSION="9.9.9"` en preview, abrir la app (`1.0.0`), confirmar redirección a `/actualizacion-requerida` leyendo `GET /api/v1/meta/client-policy`, y restaurar `"1.0.0"`.
+4. **Telemetría de salud:** confirmar `GET /api/v1/health` (`200 ok`, `database: "ok"`, bloque `r2` visible solo para `ADMIN` autenticado).
