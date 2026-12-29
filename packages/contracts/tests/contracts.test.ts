@@ -13,6 +13,24 @@ import {
   PaginationQuerySchema,
   RefreshRequestSchema,
   RegisterPushDeviceRequestSchema,
+  QrLoteResponseSchema,
+  EscanearQrRequestSchema,
+  RegistrarHorasRequestSchema,
+  CrearSolicitudStaffRequestSchema,
+  ExcusaUploadIntentRequestSchema,
+  ActaUploadCommitRequestSchema,
+  FirmarActaBecarioRequestSchema,
+  RevisarEtapaRequestSchema,
+  CrearProyectoRequestSchema,
+  UrlDescargaResponseSchema,
+  GuardarDependenciaRequestSchema,
+  TrasladarBecarioDependenciaRequestSchema,
+  EditarBecarioRequestSchema,
+  CrearPeriodoRequestSchema,
+  CrearTareaRequestSchema,
+  colorSemaforo,
+  etiquetaTiempoRestante,
+  ETIQUETA_ESTADO_PROYECTO,
   esTokenExpoValido,
   moduloDeRuta,
   nombreModulo,
@@ -228,5 +246,185 @@ describe('@becatrack/contracts — Paso 8.0b', () => {
         updatedAt: '2026-12-28T20:00:00.000Z',
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('@becatrack/contracts — Fases 9, 10 y 11', () => {
+  it('valida contratos de asistencia, QR, horas y staff', () => {
+    expect(
+      QrLoteResponseSchema.safeParse({
+        serverEpochMs: 1_700_000_000_000,
+        pasoMs: 30_000,
+        vigenciaMs: 60_000,
+        tokens: [
+          { token: 'b1.1.2.sig', nbfMs: 1_700_000_000_000, expMs: 1_700_000_060_000 },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      EscanearQrRequestSchema.safeParse({
+        eventoId: 'ev1',
+        token: 'b1.1.2.sig',
+        tipo: 'INICIO',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      RegistrarHorasRequestSchema.safeParse({
+        documento: '10023456',
+        fecha: '2026-10-15',
+        horas: 12.5,
+        actividad: 'Apoyo en laboratorio',
+        calificacion: 5,
+      }).success,
+    ).toBe(true);
+    expect(
+      RegistrarHorasRequestSchema.safeParse({
+        documento: '10023456',
+        fecha: '2026-10-15',
+        horas: 501,
+        actividad: 'Excede tope',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CrearSolicitudStaffRequestSchema.safeParse({
+        nombreEvento: 'Feria CUC',
+        descripcion: 'Apoyo logístico en registro',
+        jornadas: [
+          {
+            fecha: '2026-11-10',
+            horaInicio: '08:00 AM',
+            horaFin: '12:00 PM',
+            cantidadRequerida: 4,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('valida contratos de disciplina, proyectos y archivos', () => {
+    expect(
+      ExcusaUploadIntentRequestSchema.safeParse({
+        nombreArchivo: 'incapacidad.pdf',
+        mime: 'application/pdf',
+        tamano: 1024,
+        eventoId: 'ev1',
+      }).success,
+    ).toBe(true);
+    expect(
+      ExcusaUploadIntentRequestSchema.safeParse({
+        nombreArchivo: 'incapacidad.pdf',
+        mime: 'application/pdf',
+        tamano: 1024,
+        eventoId: 'ev1',
+        jornadaStaffId: 'j1',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      ActaUploadCommitRequestSchema.safeParse({
+        actaId: 'a1',
+        fechaGeneracion: '2026-10-10',
+        llamadoIds: ['l1', 'l2', 'l3'],
+        visibleBecario: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      ActaUploadCommitRequestSchema.safeParse({
+        actaId: 'a1',
+        fechaGeneracion: '2026-10-10',
+        llamadoIds: ['l1', 'l1', 'l3'],
+        visibleBecario: false,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      FirmarActaBecarioRequestSchema.safeParse({
+        aceptacion: true,
+        versionDocumento: 'abc123',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      RevisarEtapaRequestSchema.safeParse({
+        decision: 'RECHAZADO',
+        observacionAdmin: '',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CrearProyectoRequestSchema.safeParse({
+        nombre: 'Proyecto Innovación',
+        fechaInicio: '2026-08-01',
+        fechaFin: '2026-11-30',
+        objetivo: 'Fortalecer semillero',
+        alcance: 'Estudiantes CUC',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      UrlDescargaResponseSchema.safeParse({
+        url: 'https://r2.example.com/signed-url',
+        expiresInSeconds: 60,
+        nombre: 'acta.pdf',
+        mime: 'application/pdf',
+      }).success,
+    ).toBe(true);
+
+    expect(ETIQUETA_ESTADO_PROYECTO.EN_EJECUCION).toBe('En ejecución');
+  });
+
+  it('valida contratos de dependencias, crm, periodos, tareas y semáforo compartido', () => {
+    expect(
+      GuardarDependenciaRequestSchema.safeParse({
+        nombre: 'Bienestar',
+        responsable: 'Ana Ruiz',
+        email: 'bienestar@cuc.edu.co',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      TrasladarBecarioDependenciaRequestSchema.safeParse({
+        becarioId: 'b1',
+        dependenciaId: 'd2',
+        fechaEfectiva: '2026-09-01',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      EditarBecarioRequestSchema.safeParse({
+        nombre: 'Juan Pérez',
+        email: 'jperez@cuc.edu.co',
+        documento: '10023456',
+        programa: 'Ingeniería de Sistemas',
+        horasRequeridas: 100,
+        nuevaClave: 'é'.repeat(37), // 74 bytes UTF-8 > 72
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CrearPeriodoRequestSchema.safeParse({
+        codigo: '2027-1',
+        nombre: 'Primer semestre 2027',
+        activarAhora: false,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CrearTareaRequestSchema.safeParse({
+        titulo: 'Consolidar actas',
+        fechaLimite: '2026-12-30T18:00',
+      }).success,
+    ).toBe(true);
+
+    const hoy = new Date('2026-10-10T12:00:00Z');
+    expect(colorSemaforo(new Date('2026-10-15T12:00:00Z'), 'PENDIENTE', hoy)).toBe('verde');
+    expect(colorSemaforo(new Date('2026-10-12T12:00:00Z'), 'PENDIENTE', hoy)).toBe('amarillo');
+    expect(colorSemaforo(new Date('2026-10-10T18:00:00Z'), 'PENDIENTE', hoy)).toBe('rojo');
+    expect(etiquetaTiempoRestante(new Date('2026-10-15T12:00:00Z'), 'COMPLETADA', hoy)).toBe(
+      'Completada',
+    );
   });
 });
