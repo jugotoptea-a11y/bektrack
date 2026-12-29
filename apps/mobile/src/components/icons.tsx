@@ -14,7 +14,9 @@ export type TabIconName =
   | 'building'
   | 'check'
   | 'chart'
-  | 'schedule';
+  | 'schedule'
+  | 'eye'
+  | 'eye-off';
 
 interface IconProps {
   name: TabIconName;
@@ -144,6 +146,22 @@ export function AppIcon({ name, color, size = 22 }: IconProps) {
           <Rect x="3" y="4" width="18" height="16" rx="2" {...common} />
           <Line x1="3" y1="10" x2="21" y2="10" {...common} />
           <Line x1="9" y1="4" x2="9" y2="20" {...common} />
+        </Svg>
+      );
+    case 'eye':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" {...common} />
+          <Circle cx="12" cy="12" r="3" {...common} />
+        </Svg>
+      );
+    case 'eye-off':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" {...common} />
+          <Path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" {...common} />
+          <Path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" {...common} />
+          <Line x1="2" y1="2" x2="22" y2="22" {...common} />
         </Svg>
       );
   }

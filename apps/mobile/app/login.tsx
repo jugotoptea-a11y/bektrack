@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LoginRequestSchema } from '@becatrack/contracts';
+import { AppIcon } from '../src/components/icons';
 import { ApiClientError, apiV1, getAppVersion } from '../src/lib/api-client';
 import { saveSessionFromAuth } from '../src/lib/auth-store';
 import { getHomeRouteForRole } from '../src/lib/deep-links';
@@ -126,9 +127,11 @@ export default function LoginScreen() {
                   accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   style={styles.toggleButton}
                 >
-                  <Text style={styles.toggleText}>
-                    {showPassword ? 'Ocultar' : 'Ver'}
-                  </Text>
+                  <AppIcon
+                    name={showPassword ? 'eye-off' : 'eye'}
+                    color={colors.muted}
+                    size={20}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -263,11 +266,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radius.sm,
-  },
-  toggleText: {
-    color: colors.auburn,
-    fontFamily: typography.fontFamily.semiBold,
-    fontSize: typography.size.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorBox: {
     backgroundColor: colors.auburnSoft,

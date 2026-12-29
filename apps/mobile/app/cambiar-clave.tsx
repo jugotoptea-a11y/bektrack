@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChangePasswordRequestSchema } from '@becatrack/contracts';
+import { AppIcon } from '../src/components/icons';
 import { ApiClientError, apiV1 } from '../src/lib/api-client';
 import {
   type StoredSession,
@@ -149,7 +150,11 @@ export default function CambiarClaveScreen() {
                   accessibilityLabel={showActual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'}
                   style={styles.toggleButton}
                 >
-                  <Text style={styles.toggleText}>{showActual ? 'Ocultar' : 'Ver'}</Text>
+                  <AppIcon
+                    name={showActual ? 'eye-off' : 'eye'}
+                    color={colors.muted}
+                    size={20}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -177,7 +182,11 @@ export default function CambiarClaveScreen() {
                   accessibilityLabel={showNueva ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña'}
                   style={styles.toggleButton}
                 >
-                  <Text style={styles.toggleText}>{showNueva ? 'Ocultar' : 'Ver'}</Text>
+                  <AppIcon
+                    name={showNueva ? 'eye-off' : 'eye'}
+                    color={colors.muted}
+                    size={20}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -208,7 +217,11 @@ export default function CambiarClaveScreen() {
                   }
                   style={styles.toggleButton}
                 >
-                  <Text style={styles.toggleText}>{showConfirmar ? 'Ocultar' : 'Ver'}</Text>
+                  <AppIcon
+                    name={showConfirmar ? 'eye-off' : 'eye'}
+                    color={colors.muted}
+                    size={20}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -333,11 +346,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radius.sm,
-  },
-  toggleText: {
-    color: colors.auburn,
-    fontFamily: typography.fontFamily.semiBold,
-    fontSize: typography.size.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorBox: {
     backgroundColor: colors.auburnSoft,
