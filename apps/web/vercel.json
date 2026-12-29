@@ -4,6 +4,15 @@
   "functions": {
     "src/app/api/**/*.ts": {
       "maxDuration": 15
+    },
+    "src/app/(dashboard)/dashboard/eventos/[id]/exportar/route.ts": {
+      "maxDuration": 15
+    },
+    "src/app/(dashboard)/dashboard/asistencia/[id]/exportar/route.ts": {
+      "maxDuration": 15
+    },
+    "src/app/(dashboard)/dashboard/horario/**/*.tsx": {
+      "maxDuration": 60
     }
   }
 }

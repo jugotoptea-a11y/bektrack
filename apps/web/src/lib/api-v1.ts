@@ -102,7 +102,7 @@ export function obtenerPoliticaCliente(): ClientPolicy {
 export function evaluarVersionApp(
   request: Request,
   pathname: string,
-): 'ok' | 'invalid' | 'upgrade' {
+): 'ok' | 'invalid' | 'upgrade' | 'maintenance' {
   // Exenciones explícitas: health, client-policy y llamadas sin X-App-Version.
   if (
     pathname === '/api/v1/health' ||
@@ -115,7 +115,14 @@ export function evaluarVersionApp(
   if (!parseSemver(appVersion)) return 'invalid';
 
   const politica = obtenerPoliticaCliente();
-  return compararSemver(appVersion, politica.minAppVersion) < 0 ? 'upgrade' : 'ok';
+  if (politica.maintenanceMode) return 'maintenance';
+  if (
+    compararSemver(appVersion, politica.minAppVersion) < 0 ||
+    (politica.forceUpdate && compararSemver(appVersion, politica.latestAppVersion) < 0)
+  ) {
+    return 'upgrade';
+  }
+  return 'ok';
 }
 
 export function requiereActualizacionApp(request: Request, pathname: string): boolean {
@@ -298,6 +305,17 @@ export async function handleApiV1(
         { requestId },
       );
       logJson('warn', 'api_v1_request', { ...logBase(), status: 400, code: 'VALIDATION_ERROR' });
+      return resp;
+    }
+    if (checkVersion === 'maintenance') {
+      const politica = obtenerPoliticaCliente();
+      const resp = jsonApiError(
+        'SERVICE_UNAVAILABLE',
+        politica.notice ??
+          'BecaTrack se encuentra en mantenimiento programado. Intenta nuevamente en unos minutos.',
+        { requestId },
+      );
+      logJson('info', 'api_v1_request', { ...logBase(), status: 503, code: 'SERVICE_UNAVAILABLE' });
       return resp;
     }
     if (checkVersion === 'upgrade') {

@@ -20,6 +20,35 @@ function agregarHoja(libro: Workbook, nombre: string, filas: Fila[], anchos: num
   for (const f of filas) hoja.addRow(f);
 }
 
+const MAX_PDF_FILES_TOTAL = 150;
+const MAX_PDF_BYTES_SINGLE = 4 * 1024 * 1024; // 4 MB por archivo
+const MAX_PDF_BYTES_TOTAL = 50 * 1024 * 1024; // 50 MB acumulados en lotes
+const MAX_PDF_BATCH_BYTES = Math.floor(3.5 * 1024 * 1024); // 3.5 MB por lote (< 4.5 MB Vercel)
+const MAX_PDF_BATCH_COUNT = 20;
+
+function dividirPdfEnLotes(files: File[]): File[][] {
+  const lotes: File[][] = [];
+  let loteActual: File[] = [];
+  let bytesActual = 0;
+
+  for (const file of files) {
+    const superaBytes =
+      loteActual.length > 0 && bytesActual + file.size > MAX_PDF_BATCH_BYTES;
+    const superaCantidad = loteActual.length >= MAX_PDF_BATCH_COUNT;
+    if (superaBytes || superaCantidad) {
+      lotes.push(loteActual);
+      loteActual = [];
+      bytesActual = 0;
+    }
+    loteActual.push(file);
+    bytesActual += file.size;
+  }
+  if (loteActual.length > 0) {
+    lotes.push(loteActual);
+  }
+  return lotes;
+}
+
 export default function PdfUploadPanel() {
   const [pdfPreview, setPdfPreview] = useState<{
     estudiantes: PdfPreviewStudent[];
@@ -28,6 +57,7 @@ export default function PdfUploadPanel() {
   } | null>(null);
   const [pdfPromo, setPdfPromo] = useState('2024');
   const [isPdfLoading, setIsPdfLoading] = useState(false);
+  const [batchProgress, setBatchProgress] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [pdfSuccess, setPdfSuccess] = useState('');
 
@@ -82,19 +112,64 @@ export default function PdfUploadPanel() {
 
   const handlePdfFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
+    const selected = Array.from(e.target.files);
+
+    if (selected.length > MAX_PDF_FILES_TOTAL) {
+      alert(`Máximo ${MAX_PDF_FILES_TOTAL} archivos PDF por carga.`);
+      return;
+    }
+    let totalBytes = 0;
+    for (const f of selected) {
+      if (f.size === 0 || f.size > MAX_PDF_BYTES_SINGLE) {
+        alert(`El archivo "${f.name}" supera el límite de 4 MB o está vacío.`);
+        return;
+      }
+      totalBytes += f.size;
+    }
+    if (totalBytes > MAX_PDF_BYTES_TOTAL) {
+      alert('El tamaño total de los PDFs supera el límite de 50 MB.');
+      return;
+    }
 
     setIsPdfLoading(true);
     setPdfSuccess('');
+    setBatchProgress('');
     try {
-      const formData = new FormData();
-      Array.from(e.target.files).forEach((f) => formData.append('files', f));
+      const lotes = dividirPdfEnLotes(selected);
+      const estudiantesMap = new Map<string, PdfPreviewStudent>();
+      const ignored: string[] = [];
+      const schedulesToInsert: PdfScheduleRow[] = [];
 
-      const preview = await previewSchedulesPdf(formData, pdfPromo);
-      setPdfPreview(preview);
+      for (let i = 0; i < lotes.length; i++) {
+        if (lotes.length > 1) {
+          setBatchProgress(`Analizando lote ${i + 1} de ${lotes.length}...`);
+        }
+        const formData = new FormData();
+        lotes[i].forEach((f) => formData.append('files', f));
+        const preview = await previewSchedulesPdf(formData, pdfPromo);
+
+        for (const est of preview.estudiantes) {
+          const prev = estudiantesMap.get(est.id);
+          if (prev) {
+            prev.materiasCount += est.materiasCount;
+          } else {
+            estudiantesMap.set(est.id, { ...est });
+          }
+        }
+        ignored.push(...preview.ignored);
+        schedulesToInsert.push(...preview.schedulesToInsert);
+      }
+
+      setPdfPreview({
+        estudiantes: Array.from(estudiantesMap.values()),
+        ignored,
+        schedulesToInsert,
+      });
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       alert('Error procesando PDFs: ' + msg);
     }
+    setBatchProgress('');
     setIsPdfLoading(false);
   };
 
@@ -171,7 +246,7 @@ export default function PdfUploadPanel() {
           className="cursor-pointer font-bold text-[#A3161A]"
         >
           {isPdfLoading
-            ? 'Analizando PDFs, por favor espera...'
+            ? batchProgress || 'Analizando PDFs, por favor espera...'
             : 'Haz clic aquí para seleccionar múltiples PDFs'}
         </label>
       </div>

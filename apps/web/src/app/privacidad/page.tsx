@@ -65,9 +65,9 @@ export default function PrivacidadPage() {
           <ul className="list-disc pl-5 space-y-1.5 text-[#595959]">
             <li>
               <strong className="text-[#262626]">Cámara:</strong> utilizada exclusivamente
-              para escanear códigos QR de asistencia (Directiva OP-A) o capturar soportes
-              documentales cuando el usuario decide adjuntarlos. No grabamos ni almacenamos
-              video continuo.
+              para escanear códigos QR dinámicos de asistencia en reuniones institucionales
+              por parte de Directiva OP-A. Los soportes documentales se adjuntan desde el
+              selector de archivos del dispositivo. No grabamos ni almacenamos video continuo.
             </li>
             <li>
               <strong className="text-[#262626]">Notificaciones push:</strong> usadas para

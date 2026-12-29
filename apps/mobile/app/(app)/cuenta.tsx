@@ -26,8 +26,8 @@ import {
 } from '../../src/lib/auth-store';
 import { getHomeRouteForRole } from '../../src/lib/deep-links';
 import {
-  getLastRegisteredPushToken,
   isRunningInExpoGo,
+  loadStoredPushToken,
   unregisterCurrentPushDevice,
 } from '../../src/lib/push-client';
 import { clearQueryCache } from '../../src/lib/query-client';
@@ -81,7 +81,7 @@ export default function CuentaScreen() {
 
   async function handleLogout() {
     setLoggingOut(true);
-    const pushToken = getLastRegisteredPushToken() ?? undefined;
+    const pushToken = (await loadStoredPushToken()) ?? undefined;
     try {
       await unregisterCurrentPushDevice();
       await apiV1.logout({

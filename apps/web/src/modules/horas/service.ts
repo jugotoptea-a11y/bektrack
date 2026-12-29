@@ -281,7 +281,7 @@ export async function registrarHorasService(
     notificarUsuariosPush([becario.usuarioId], {
       title: 'Nuevas horas sociales registradas',
       body: `${dependencia.nombre} registró ${parsed.data.horas} h en tu historial.`,
-      data: { tipo: 'registro_horas' },
+      data: creado?.id ? { tipo: 'horas', id: creado.id } : { tipo: 'horas' },
     });
   }
 

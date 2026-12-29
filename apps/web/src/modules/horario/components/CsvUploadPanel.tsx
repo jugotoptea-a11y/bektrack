@@ -33,6 +33,11 @@ export default function CsvUploadPanel() {
     if (!e.target.files || e.target.files.length === 0) return;
     const file = e.target.files[0];
 
+    if (file.size > 4 * 1024 * 1024) {
+      alert('El archivo CSV supera el límite máximo de 4 MB permitido por el servidor.');
+      return;
+    }
+
     setIsCsvLoading(true);
     setCsvSuccess('');
     try {

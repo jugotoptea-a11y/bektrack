@@ -1,6 +1,9 @@
 import { CABECERAS_DESCARGA_PRIVADA, requireApiUser } from '@/lib/api-guards';
 import { generarExcelEventoAsistenciaService } from '@/modules/asistencia/exportar';
 
+export const runtime = 'nodejs';
+export const maxDuration = 15;
+
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },

@@ -5,9 +5,15 @@ import {
   firmarTokenMovil,
   generarRefreshTokenOpaco,
   hashRefreshToken,
+  limpiarSesionesMovilesExpiradas,
   rotarSesionMovil,
   verificarTokenMovil,
 } from '@/lib/mobile-auth';
+import {
+  LimiteUploadIntentsError,
+  MAX_UPLOAD_INTENTS_PENDIENTES_POR_USUARIO,
+  verificarYLimpiarUploadIntentsUsuario,
+} from '@/lib/r2-quota';
 
 const SECRETO = 'secreto-pruebas-becatrack-2026';
 
@@ -228,5 +234,41 @@ describe('autenticación Bearer JWT y sesiones rotatorias (/api/v1/*)', () => {
     });
     expect(resReuso).toEqual({ ok: false, motivo: 'reuso' });
     expect(sesiones.get('s2')?.revocadoEn).not.toBeNull();
+  });
+
+  it('limpia sesiones expiradas y limita UploadIntentR2 pendientes por usuario (<= 3)', async () => {
+    let deletedSessions = 0;
+    const fakeSessionClient = {
+      sesionMovil: {
+        deleteMany: async () => {
+          deletedSessions = 2;
+          return { count: 2 };
+        },
+      },
+    };
+    expect(await limpiarSesionesMovilesExpiradas(fakeSessionClient as never)).toBe(2);
+    expect(deletedSessions).toBe(2);
+
+    const fakeTxOk = {
+      uploadIntentR2: {
+        updateMany: async () => ({ count: 0 }),
+        deleteMany: async () => ({ count: 0 }),
+        count: async () => MAX_UPLOAD_INTENTS_PENDIENTES_POR_USUARIO - 1,
+      },
+    };
+    await expect(
+      verificarYLimpiarUploadIntentsUsuario(fakeTxOk as never, 'u1'),
+    ).resolves.toBeUndefined();
+
+    const fakeTxLimit = {
+      uploadIntentR2: {
+        updateMany: async () => ({ count: 0 }),
+        deleteMany: async () => ({ count: 0 }),
+        count: async () => MAX_UPLOAD_INTENTS_PENDIENTES_POR_USUARIO,
+      },
+    };
+    await expect(
+      verificarYLimpiarUploadIntentsUsuario(fakeTxLimit as never, 'u1'),
+    ).rejects.toBeInstanceOf(LimiteUploadIntentsError);
   });
 });

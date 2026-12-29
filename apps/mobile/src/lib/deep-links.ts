@@ -8,22 +8,37 @@ export function getHomeRouteForRole(rol: Rol): string {
   return '/(app)/(becario)';
 }
 
+function normalizePushTipo(raw: string): string {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'registro_horas') return 'horas';
+  if (normalized === 'apoyo_staff') return 'staff';
+  return normalized;
+}
+
 /**
  * Traduce rutas o notificaciones push (`becatrack://...` o `{ tipo, id }`)
  * a una ruta segura dentro del grupo del rol autenticado.
+ * Acepta alias retrocompatibles (`registro_horas`, `apoyo_staff`, `solicitudId`).
  */
 export function resolveDeepLinkForRole(
   rol: Rol,
-  payload: { url?: string | null; tipo?: string | null; id?: string | null },
+  payload: {
+    url?: string | null;
+    tipo?: string | null;
+    id?: string | null;
+    solicitudId?: string | null;
+  },
 ): string | null {
+  const targetId = payload.id ?? payload.solicitudId ?? null;
+
   if (payload.tipo) {
-    const tipo = payload.tipo.toLowerCase();
+    const tipo = normalizePushTipo(payload.tipo);
     if (rol === 'BECARIO') {
       if (tipo === 'horas') return '/(app)/(becario)/horas';
       if (tipo === 'staff') return '/(app)/(becario)/apoyos-staff';
       if (tipo === 'disciplina' || tipo === 'acta') return '/(app)/(becario)/disciplina';
-      if (tipo === 'proyecto' && payload.id) {
-        return `/(app)/(becario)/proyectos/${encodeURIComponent(payload.id)}`;
+      if (tipo === 'proyecto' && targetId) {
+        return `/(app)/(becario)/proyectos/${encodeURIComponent(targetId)}`;
       }
       if (tipo === 'calendario' || tipo === 'evento') return '/(app)/(becario)/calendario';
     }
@@ -33,19 +48,19 @@ export function resolveDeepLinkForRole(
       if (tipo === 'calendario') return '/(app)/(dependencia)/calendario';
     }
     if (rol === 'ADMIN') {
-      if (tipo === 'escanear' && payload.id) {
-        return `/(app)/(admin)/escanear/${encodeURIComponent(payload.id)}`;
+      if (tipo === 'escanear' && targetId) {
+        return `/(app)/(admin)/escanear/${encodeURIComponent(targetId)}`;
       }
-      if (tipo === 'evento' && payload.id) {
-        return `/(app)/(admin)/eventos/${encodeURIComponent(payload.id)}`;
+      if (tipo === 'evento' && targetId) {
+        return `/(app)/(admin)/eventos/${encodeURIComponent(targetId)}`;
       }
-      if (tipo === 'staff' && payload.id) {
-        return `/(app)/(admin)/staff/${encodeURIComponent(payload.id)}`;
+      if (tipo === 'staff' && targetId) {
+        return `/(app)/(admin)/staff/${encodeURIComponent(targetId)}`;
       }
       if (tipo === 'staff') return '/(app)/(admin)/staff';
       if (tipo === 'disciplina') return '/(app)/(admin)/disciplina';
-      if (tipo === 'proyecto' && payload.id) {
-        return `/(app)/(admin)/proyectos/${encodeURIComponent(payload.id)}`;
+      if (tipo === 'proyecto' && targetId) {
+        return `/(app)/(admin)/proyectos/${encodeURIComponent(targetId)}`;
       }
     }
   }
@@ -101,6 +116,7 @@ export function subscribeNotificationDeepLinks(
       url: typeof data?.url === 'string' ? data.url : null,
       tipo: typeof data?.tipo === 'string' ? data.tipo : null,
       id: typeof data?.id === 'string' ? data.id : null,
+      solicitudId: typeof data?.solicitudId === 'string' ? data.solicitudId : null,
     });
     if (route) {
       navigate(route);

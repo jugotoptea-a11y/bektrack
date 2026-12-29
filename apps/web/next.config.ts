@@ -37,9 +37,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Los PDF de horario y los CSV superan el límite de 1 MB por defecto de los Server Actions
+  // Vercel Serverless impone un tope duro de 4.5 MB por cuerpo HTTP;
+  // fijar 4 MB en Server Actions deja margen para overhead multipart (PdfUploadPanel trocea en lotes <= 3.5 MB).
   experimental: {
-    serverActions: { bodySizeLimit: '10mb' },
+    serverActions: { bodySizeLimit: '4mb' },
     optimizePackageImports: ['lucide-react'],
   },
 };

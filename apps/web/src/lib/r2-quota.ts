@@ -6,6 +6,11 @@ import type { Prisma } from '@prisma/client';
 export const MAX_BYTES_EXCUSAS = 2 * 1024 * 1024 * 1024;
 export const MAX_BYTES_DISCIPLINA = MAX_BYTES_EXCUSAS;
 export const MAX_BYTES_PROYECTOS = Math.floor(7.5 * 1024 * 1024 * 1024);
+export const MAX_UPLOAD_INTENTS_PENDIENTES_POR_USUARIO = 3;
+
+const LIMPIEZA_INTENTS_INTERVALO_MS = 5 * 60_000;
+const RETENCION_INTENTS_INACTIVOS_MS = 24 * 60 * 60 * 1000;
+let ultimaLimpiezaIntentsMs = 0;
 
 export type ParticionCuota = 'EXCUSA' | 'ACTA' | 'PROYECTO';
 
@@ -18,6 +23,13 @@ export class CuotaR2ExcedidaError extends Error {
   constructor(mensaje: string) {
     super(mensaje);
     this.name = 'CuotaR2ExcedidaError';
+  }
+}
+
+export class LimiteUploadIntentsError extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = 'LimiteUploadIntentsError';
   }
 }
 
@@ -125,5 +137,51 @@ export async function reservarCuotaR2(
         ? 'Se alcanzó el límite de almacenamiento seguro para archivos de Disciplina (2 GB). Contacta a Directiva OP-A.'
         : 'Se alcanzó el límite de almacenamiento seguro para archivos de proyectos (7.5 GB). Contacta a Directiva OP-A.',
     );
+  }
+}
+
+/**
+ * Limpia intents expirados de forma oportunista y aplica el tope de
+ * `MAX_UPLOAD_INTENTS_PENDIENTES_POR_USUARIO` (<= 3) intents vigentes por usuario
+ * para impedir bloqueo deliberado o accidental de la cuota R2 (D12.9a).
+ */
+export async function verificarYLimpiarUploadIntentsUsuario(
+  tx: Pick<Prisma.TransactionClient, 'uploadIntentR2'>,
+  usuarioId: string,
+  ahora = new Date(),
+): Promise<void> {
+  const ahoraMs = ahora.getTime();
+  if (ahoraMs - ultimaLimpiezaIntentsMs >= LIMPIEZA_INTENTS_INTERVALO_MS) {
+    ultimaLimpiezaIntentsMs = ahoraMs;
+    if (typeof tx.uploadIntentR2?.updateMany === 'function') {
+      await tx.uploadIntentR2.updateMany({
+        where: { estado: 'PENDIENTE', expiraEn: { lte: ahora } },
+        data: { estado: 'EXPIRADO' },
+      });
+    }
+    if (typeof tx.uploadIntentR2?.deleteMany === 'function') {
+      const corte = new Date(ahoraMs - RETENCION_INTENTS_INACTIVOS_MS);
+      await tx.uploadIntentR2.deleteMany({
+        where: {
+          estado: { in: ['EXPIRADO', 'CANCELADO'] },
+          expiraEn: { lt: corte },
+        },
+      });
+    }
+  }
+
+  if (typeof tx.uploadIntentR2?.count === 'function') {
+    const pendientes = await tx.uploadIntentR2.count({
+      where: {
+        usuarioId,
+        estado: 'PENDIENTE',
+        expiraEn: { gt: ahora },
+      },
+    });
+    if (pendientes >= MAX_UPLOAD_INTENTS_PENDIENTES_POR_USUARIO) {
+      throw new LimiteUploadIntentsError(
+        'Tienes demasiadas cargas en curso. Completa o espera unos minutos a que expiren las anteriores.',
+      );
+    }
   }
 }

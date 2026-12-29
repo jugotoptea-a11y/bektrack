@@ -123,10 +123,12 @@ export async function getPromociones(): Promise<string[]> {
     .reverse();
 }
 
-const MAX_CSV_BYTES = 5 * 1024 * 1024; // 5 MB
+// Alineado con el tope duro de 4.5 MB por petición HTTP de Vercel Serverless
+// (deja ~0.5 MB de margen para multipart; PdfUploadPanel envía lotes de <= 3.5 MB).
+const MAX_CSV_BYTES = 4 * 1024 * 1024; // 4 MB
 const MAX_PDF_FILES = 150;
-const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB por PDF
-const MAX_PDF_TOTAL_BYTES = 50 * 1024 * 1024; // 50 MB total
+const MAX_PDF_BYTES = 4 * 1024 * 1024; // 4 MB por PDF
+const MAX_PDF_REQUEST_BYTES = 4 * 1024 * 1024; // 4 MB por petición HTTP
 
 export async function previewStudentsCsv(
   formData: FormData,
@@ -139,7 +141,7 @@ export async function previewStudentsCsv(
     throw new Error('El archivo debe tener extensión .csv');
   }
   if (file.size === 0 || file.size > MAX_CSV_BYTES) {
-    throw new Error('El archivo CSV debe pesar entre 1 byte y 5 MB.');
+    throw new Error('El archivo CSV debe pesar entre 1 byte y 4 MB.');
   }
 
   const text = await file.text();
@@ -475,12 +477,14 @@ export async function previewSchedulesPdf(
   let totalBytes = 0;
   for (const f of files) {
     if (f.size === 0 || f.size > MAX_PDF_BYTES) {
-      throw new Error(`El archivo "${f.name}" supera el límite de 5 MB o está vacío.`);
+      throw new Error(`El archivo "${f.name}" supera el límite de 4 MB o está vacío.`);
     }
     totalBytes += f.size;
   }
-  if (totalBytes > MAX_PDF_TOTAL_BYTES) {
-    throw new Error('El tamaño total de los PDFs supera el límite de 50 MB.');
+  if (totalBytes > MAX_PDF_REQUEST_BYTES) {
+    throw new Error(
+      'El lote de PDFs supera el límite de 4 MB por solicitud. Divide la carga o usa el panel web de lotes.',
+    );
   }
 
   const allStudents = await db.student.findMany({

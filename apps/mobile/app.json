@@ -25,7 +25,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "co.edu.cuc.becatrack",
       "infoPlist": {
-        "NSCameraUsageDescription": "BecaTrack utiliza la cámara para escanear códigos QR de asistencia y capturar soportes documentales."
+        "NSCameraUsageDescription": "BecaTrack utiliza la cámara exclusivamente para escanear códigos QR de asistencia en reuniones institucionales (Directiva OP-A)."
       }
     },
     "android": {
@@ -46,7 +46,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "BecaTrack utiliza la cámara para escanear códigos QR de asistencia y capturar soportes documentales."
+          "cameraPermission": "BecaTrack utiliza la cámara exclusivamente para escanear códigos QR de asistencia en reuniones institucionales (Directiva OP-A)."
         }
       ]
     ],

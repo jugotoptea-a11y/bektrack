@@ -79,6 +79,9 @@ beforeEach(() => {
   vi.stubEnv('MOBILE_JWT_SECRET', SECRETO);
   vi.stubEnv('MOBILE_MIN_APP_VERSION', '1.2.0');
   vi.stubEnv('MOBILE_LATEST_APP_VERSION', '1.3.0');
+  vi.stubEnv('MOBILE_FORCE_UPDATE', 'false');
+  vi.stubEnv('MOBILE_MAINTENANCE_MODE', 'false');
+  vi.stubEnv('MOBILE_NOTICE', '');
   vi.stubEnv('AUTH_URL', 'https://bktrack.tech');
   mocks.estado.mockResolvedValue({
     activo: true,
@@ -136,6 +139,44 @@ describe('API v1 — auth, CSRF, versión mínima, push y pusher', () => {
     );
     expect(resPolicy.status).toBe(200);
     expect((await resPolicy.json()).data.minAppVersion).toBe('1.2.0');
+  });
+
+  it('aplica MOBILE_FORCE_UPDATE (426 contra latestAppVersion) y MOBILE_MAINTENANCE_MODE (503)', async () => {
+    vi.stubEnv('MOBILE_FORCE_UPDATE', 'true');
+    const resForce = await meGet(
+      new Request('https://bktrack.tech/api/v1/auth/me', {
+        headers: { Authorization: bearer(), 'X-App-Version': '1.2.0' },
+      }),
+    );
+    expect(resForce.status).toBe(426);
+    expect((await resForce.json()).error.code).toBe('APP_UPDATE_REQUIRED');
+
+    const resLatest = await meGet(
+      new Request('https://bktrack.tech/api/v1/auth/me', {
+        headers: { Authorization: bearer(), 'X-App-Version': '1.3.0' },
+      }),
+    );
+    expect(resLatest.status).toBe(200);
+
+    vi.stubEnv('MOBILE_MAINTENANCE_MODE', 'true');
+    vi.stubEnv('MOBILE_NOTICE', 'Ventana de mantenimiento CUC.');
+    const resMaint = await meGet(
+      new Request('https://bktrack.tech/api/v1/auth/me', {
+        headers: { Authorization: bearer(), 'X-App-Version': '1.3.0' },
+      }),
+    );
+    expect(resMaint.status).toBe(503);
+    const maintBody = await resMaint.json();
+    expect(maintBody.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(maintBody.error.message).toContain('Ventana de mantenimiento CUC.');
+
+    const resPolicyMaint = await policyGet(
+      new Request('https://bktrack.tech/api/v1/meta/client-policy', {
+        headers: { 'X-App-Version': '1.3.0' },
+      }),
+    );
+    expect(resPolicyMaint.status).toBe(200);
+    expect((await resPolicyMaint.json()).data.maintenanceMode).toBe(true);
   });
 
   it('login acepta identificador "admin" sin formato email y mapea RATE_LIMITED a 429', async () => {

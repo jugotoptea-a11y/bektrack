@@ -60,3 +60,22 @@ export const PushTestResponseSchema = z.object({
   mensaje: z.string(),
 });
 export type PushTestResponse = z.infer<typeof PushTestResponseSchema>;
+
+export const PushNotificationTipoSchema = z.enum([
+  'horas',
+  'staff',
+  'disciplina',
+  'acta',
+  'proyecto',
+  'calendario',
+  'evento',
+  'escanear',
+]);
+export type PushNotificationTipo = z.infer<typeof PushNotificationTipoSchema>;
+
+export const PushNotificationDataSchema = z.object({
+  tipo: PushNotificationTipoSchema,
+  id: z.string().trim().min(1).max(128).optional(),
+  url: z.string().trim().min(1).max(512).optional(),
+});
+export type PushNotificationData = z.infer<typeof PushNotificationDataSchema>;

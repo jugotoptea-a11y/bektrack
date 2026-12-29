@@ -23,7 +23,7 @@ import {
 } from '../src/lib/auth-store';
 import { getHomeRouteForRole } from '../src/lib/deep-links';
 import {
-  getLastRegisteredPushToken,
+  loadStoredPushToken,
   registerPushDeviceIfSupported,
   unregisterCurrentPushDevice,
 } from '../src/lib/push-client';
@@ -58,7 +58,7 @@ export default function CambiarClaveScreen() {
     }
 
     setSubmitting(true);
-    const hadPushToken = getLastRegisteredPushToken();
+    const hadPushToken = await loadStoredPushToken();
     try {
       // SDD §10.3: desregistrar antes de cambiar clave para evitar 401 tras incrementar `tokenVersion`.
       if (hadPushToken) {
@@ -92,7 +92,7 @@ export default function CambiarClaveScreen() {
 
   async function handleLogout() {
     const current = getCachedSession();
-    const pushToken = getLastRegisteredPushToken() ?? undefined;
+    const pushToken = (await loadStoredPushToken()) ?? undefined;
     try {
       await unregisterCurrentPushDevice();
       await apiV1.logout({ refreshToken: current?.refreshToken, pushToken });

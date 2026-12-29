@@ -248,7 +248,7 @@ Requerimientos en [PRD.md](PRD.md) §2.10; diseño técnico completo (SQL litera
 - [x] *Checkpoint F7.3:* `npx prisma generate`, `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test` (`142/142`), `npm run build`.
 
 ### F7.4 — Despliegue en Neon y Verificación en Producción *(usuario)*
-- [ ] Ejecutar `pnpm --filter @becatrack/web exec prisma migrate status` (con `DIRECT_URL`) y `pnpm db:deploy` en Neon.
+- [x] Ejecutado `pnpm --filter @becatrack/web exec prisma migrate status && pnpm db:deploy` en Neon (**16/16 migraciones al día**, sin migraciones pendientes).
 - [ ] Confirmar que `"AsignacionDependencia_becario_activa_key"` sigue intacto y validar el caso de 6 llamados = 2 actas, carga/visualización/firma de PDF y descarga Excel en `/dashboard/disciplina`.
 
 ### F7.5 — Aislamiento Estricto por Periodo y Tabla de Registro de Horas *(Completado en `fc44af8`)*
@@ -260,13 +260,12 @@ Requerimientos en [PRD.md](PRD.md) §2.10; diseño técnico completo (SQL litera
 ## Puntos a Seguir — Cierre Pre-Release (Fases 8–12.5)
 
 > [!IMPORTANT]
-> **Estado actual en `dev`:** Fases 8–12 ya están implementadas en código en el monorepo `pnpm@9` (`packages/contracts` con 20 módulos, `apps/web` con 78 rutas `/api/v1/*` + PWA + `/privacidad` y `/soporte`, `apps/mobile` con los 3 roles). La auditoría de drift + `egm-review-loop` (2026-12-28) identificó **10 ajustes técnicos pre-release** consolidados abajo en **Fase 12.5 (`D12.1–D12.10`)**.
+> **Estado actual en `dev`:** Fases 8–12.5 ya están implementadas en código en el monorepo `pnpm@9` (`packages/contracts` con 20 módulos, `apps/web` con 78 rutas `/api/v1/*` + PWA + `/privacidad` y `/soporte`, `apps/mobile` con los 3 roles y los 10 ajustes pre-release `D12.1–D12.10` cerrados).
 
 **Orden estricto recomendado antes de publicar en producción y tiendas:**
 
-1. **Paso 1 — Ejecutar `Fase 12.5` (`D12.1–D12.10` — `ACTOR 1` y `ACTOR 2` en paralelo sin solapamiento):** resolver los 5 `Blocker` (deep-links push, OTA `expo-updates`/canales, `seed-store-review.ts`, permiso `CAMERA` y límites serverless `vercel.json`) más los 5 `Major`/higiene.
-2. **Paso 2 — Verificación local + `Gate 0` (`G0.1`, `G0.2`, `G0.4` — usuario):** correr `pnpm prisma:validate && pnpm typecheck && pnpm lint && pnpm test && pnpm build:web`; aplicar migraciones `#13–#16` en Neon (`G0.1`); purgar `src/assets/acta/firma-directora.png` del historial git (`G0.2`); configurar secretos en Vercel + regla lifecycle R2 24 h en `staging/` + CORS/PUT R2 (`G0.4`).
-3. **Paso 3 — Cutover Vercel, pruebas en campo y publicación EAS (usuario):** validar PR/Preview con `Root Directory = apps/web`, probar PWA + `/offline` y los 3 roles en móvil (teléfono y tablet), compilar EAS (`development` → `preview` → `production` `.aab`/`.ipa`), validar `426 APP_UPDATE_REQUIRED`, cambiar `Root Directory = apps/web` + **Ignored Build Step** al mergear `dev → main`.
+1. **Paso 1 — Verificación local + `Gate 0` (`G0.1`, `G0.2`, `G0.4` — usuario):** correr `pnpm install && pnpm prisma:validate && pnpm typecheck && pnpm lint && pnpm test && pnpm build:web`; aplicar migraciones `#13–#16` en Neon (`G0.1`); purgar `src/assets/acta/firma-directora.png` del historial git (`G0.2`); configurar secretos en Vercel + regla lifecycle R2 24 h en `staging/` + CORS/PUT R2 (`G0.4`).
+2. **Paso 2 — Cutover Vercel, pruebas en campo y publicación EAS (usuario):** validar PR/Preview con `Root Directory = apps/web`, probar PWA + `/offline` y los 3 roles en móvil (teléfono y tablet), ejecutar `seed-store-review.ts` sobre rama Neon de revisión, compilar EAS (`development` → `preview` → `production` `.aab`/`.ipa`), validar `426 APP_UPDATE_REQUIRED` y `503` mantenimiento, cambiar `Root Directory = apps/web` + **Ignored Build Step** al mergear `dev → main`.
 
 ---
 
@@ -280,10 +279,10 @@ Diseño técnico detallado (esquemas Prisma, sobre `/api/v1/*`, R2 prefirmado + 
 > - En ejecución paralela, ningún archivo se comparte entre actores: **`ACTOR 1`** es dueño exclusivo de `apps/web/**` y `docs/SDD.md`; **`ACTOR 2`** es dueño exclusivo de `packages/contracts/**` (en `Paso X.0`), `apps/mobile/**`, `README.md`, `docs/PRD.md`, `docs/ROADMAP.md`, `docs/MOBILE_RELEASE.md`, `CONTEXT.md` y `CHANGELOG.md`.
 
 ### Gate 0 — Prerrequisitos de Higiene, Despliegue Neon `#13–#16` y Secretos *(Prioridad 1 — usuario)*
-- [ ] **G0.1 — Estado Neon y migraciones `#13–#16`:** ejecutar `pnpm --filter @becatrack/web exec prisma migrate status` (`DIRECT_URL`) verificando estado de migraciones `#13`, `#14`, `#15` y `#16` (`20261229000100_mobile_auth_push_ratelimit`) y ejecutar `pnpm db:deploy` confirmando preservación de `"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`. Validar `/dashboard/disciplina` (6 llamados = 2 actas, carga/firma PDF, Excel) y CRM (`obtenerFichaBecario`). *(No retirar `Usuario.expoPushToken` del esquema hasta después de ejecutar `G0.1`.)*
+- [ ] **G0.1 — Estado Neon y migraciones `#13–#16` *(migraciones aplicadas: 16/16 al día en `us-east-2`; falta verificación de índices y smoke test)*:** `prisma migrate status` y `pnpm db:deploy` confirmaron `16 migrations found / Database schema is up to date` (incluyendo `#16` `20261229000100_mobile_auth_push_ratelimit`). Pendiente confirmar preservación de `"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"` y validar `/dashboard/disciplina` + CRM (`obtenerFichaBecario`).
 - [ ] **G0.2 — Purga git de firma expuesta:** ejecutar `git filter-repo --invert-paths --path src/assets/acta/firma-directora.png`, re-agregar `origin`, comprobar 0 ocurrencias en `git log --all`, force-push coordinado y validar webhook de Vercel.
 - [x] **G0.3 — Limpieza legacy:** eliminados `.github/workflows/deploy.yml` (EC2 legacy) y el archivo huérfano `apps/web/src/modules/horario/horario.css` *(`c:\Users\sebas\Downloads\crm-op\bektrack-mobile` ya no existe)*.
-- [ ] **G0.4 — Variables Vercel y lifecycle/CORS R2:** configurar en Vercel `AUTH_TRUST_HOST=true`, `AUTH_URL`, `MOBILE_JWT_SECRET` (≥ 32 chars), `QR_SIGNING_SECRET` (≥ 32 chars), `EXPO_ACCESS_TOKEN`, `MOBILE_MIN_APP_VERSION="1.0.0"`, `MOBILE_LATEST_APP_VERSION="1.0.0"`, verificar co-ubicación regional `cle1` ↔ Neon, y en Cloudflare R2 configurar la regla lifecycle de **24 h únicamente sobre `staging/`** + política CORS/PUT para subidas móviles.
+- [ ] **G0.4 — Variables Vercel y lifecycle/CORS R2:** configurar en Vercel `AUTH_TRUST_HOST=true`, `AUTH_URL`, `MOBILE_JWT_SECRET` (≥ 32 chars), `QR_SIGNING_SECRET` (≥ 32 chars), `EXPO_ACCESS_TOKEN`, `MOBILE_MIN_APP_VERSION="1.0.0"`, `MOBILE_LATEST_APP_VERSION="1.0.0"` *(co-ubicación Vercel `cle1` ↔ Neon `us-east-2` ya confirmada)*, y en Cloudflare R2 configurar la regla lifecycle de **24 h únicamente sobre `staging/`** + política CORS/PUT para subidas móviles.
 
 ---
 
@@ -389,31 +388,31 @@ Diseño técnico detallado (esquemas Prisma, sobre `/api/v1/*`, R2 prefirmado + 
 
 ---
 
-### Fase 12.5 — Correcciones Pre-Release de Auditoría Drift + Goldfish *(Prioridad Inmediata — Antes de Tiendas y Cutover)*
+### Fase 12.5 — Correcciones Pre-Release de Auditoría Drift + Goldfish *(Completada en código; pendiente Checkpoint usuario)*
 
 Diseño y contexto técnico en [SDD.md](SDD.md) §10.6. Reparto sin solapamiento:
 
 #### ACTOR 1 (`apps/web/**`, `docs/SDD.md`)
-- [ ] **D12.1a [Blocker] — Alinear payloads push en backend:** actualizar `apps/web/src/modules/horas/service.ts` (`tipo: 'horas'`) y `apps/web/src/modules/solicitudes-staff/service.ts` (`tipo: 'staff', id: solicitudId`) para coincidir con `@becatrack/contracts` y `apps/mobile/src/lib/deep-links.ts`.
-- [ ] **D12.3 [Blocker] — Corregir `apps/web/prisma/seed-store-review.ts`:** adoptar **Opción A recomendada** (entorno/rama Neon aislada, usar `login: 'admin'` preservando `"Usuario_admin_activo"`, activar `'2026-2'` si no hay periodo activo y sembrar fixtures demo mínimos: `Evento`, `SolicitudStaff`, `RegistroHoras`, `Proyecto`).
-- [ ] **D12.4a [Blocker] — Alinear texto de `CAMERA` en `/privacidad`:** actualizar `apps/web/src/app/privacidad/page.tsx` para reflejar el uso real de cámara (solo escáner QR `ADMIN`, o incluir captura documental si se implementa en `D12.4b`).
-- [ ] **D12.5 [Blocker] — Reconciliar límites serverless (`apps/web/vercel.json`, `next.config.ts`, `horario/actions.ts`):** cubrir rutas de exportación fuera de `/api/*` (`eventos/[id]/exportar`, `asistencia/[id]/exportar`), reconciliar topes de carga masiva de horario con el límite duro de `4.5 MB` de Vercel y documentar/verificar región `cle1` ↔ Neon.
-- [ ] **D12.6a [Major] — Resolver flags `MOBILE_FORCE_UPDATE` y `MOBILE_MAINTENANCE_MODE` en `apps/web/src/lib/api-v1.ts`:** implementar enforcement en `evaluarVersionApp()` (`503`/`426`) o retirarlos de `obtenerPoliticaCliente()` y `.env.example` (también corregir comentario `npm run db:seed` → `pnpm db:seed` en `apps/web/.env.example`).
-- [ ] **D12.9a [Major] — Endurecer cuota `UploadIntentR2` y retención:** limitar `UploadIntentR2` `PENDIENTE` por usuario (`<= 3`) en `disciplina/service.ts` y `proyectos/service.ts`, y añadir limpieza oportunista de filas expiradas en `UploadIntentR2`, `IntentoLogin` y `SesionMovil`.
-- [ ] **D12.10a [Major] — Limpiar 8 dependencias sin uso en `apps/web/package.json`:** retirar `three`, `@react-three/fiber`, `@react-three/drei`, `gsap`, `@gsap/react`, `lenis`, `motion` y `@types/three`, y eliminar residuos `next-env.d.ts` / `tsconfig.tsbuildinfo` en raíz.
+- [x] **D12.1a [Blocker] — Alinear payloads push en backend:** actualizados `apps/web/src/modules/horas/service.ts` (`tipo: 'horas'`) y `apps/web/src/modules/solicitudes-staff/service.ts` (`tipo: 'staff', id: solicitudId`) para coincidir con `@becatrack/contracts` y `apps/mobile/src/lib/deep-links.ts`.
+- [x] **D12.3 [Blocker] — Corregir `apps/web/prisma/seed-store-review.ts`:** adoptada **Opción A recomendada** (rama Neon aislada, login `'admin'` preservando `"Usuario_admin_activo"`, activación automática de `'2026-2'` si no hay periodo activo y fixtures demo idempotentes: `Evento`, `SolicitudStaff`, `RegistroHoras`, `Proyecto`).
+- [x] **D12.4a [Blocker] — Alinear texto de `CAMERA` en `/privacidad`:** actualizado `apps/web/src/app/privacidad/page.tsx` al uso real exclusivo de escáner QR `ADMIN`.
+- [x] **D12.5 [Blocker] — Reconciliar límites serverless (`apps/web/vercel.json`, `next.config.ts`, `horario/actions.ts`):** cubiertas rutas de exportación fuera de `/api/*` (`eventos/[id]/exportar`, `asistencia/[id]/exportar` con `maxDuration = 15`) y `horario/gestion` (`maxDuration = 60`), alineado `bodySizeLimit: '4mb'` y `MAX_CSV_BYTES`/`MAX_PDF_BYTES`/`MAX_PDF_REQUEST_BYTES` a `4 MB` (< `4.5 MB` Vercel) con partición automática en lotes `<= 3.5 MB` en `PdfUploadPanel.tsx`.
+- [x] **D12.6a [Major] — Resolver flags `MOBILE_FORCE_UPDATE` y `MOBILE_MAINTENANCE_MODE` en `apps/web/src/lib/api-v1.ts`:** implementado enforcement en `evaluarVersionApp()` (`503 SERVICE_UNAVAILABLE` en mantenimiento, `426 APP_UPDATE_REQUIRED` contra `latestAppVersion` cuando `forceUpdate === true`) y corregido comentario `pnpm db:seed` en `apps/web/.env.example`.
+- [x] **D12.9a [Major] — Endurecer cuota `UploadIntentR2` y retención:** limitado `UploadIntentR2` `PENDIENTE` por usuario (`<= 3`, `429 RATE_LIMITED`) en `disciplina/service.ts` y `proyectos/service.ts` vía `verificarYLimpiarUploadIntentsUsuario`, y añadida limpieza oportunista de filas expiradas en `UploadIntentR2`, `IntentoLogin` y `SesionMovil`.
+- [x] **D12.10a [Major] — Limpiar 8 dependencias sin uso en `apps/web/package.json`:** retirados `three`, `@react-three/fiber`, `@react-three/drei`, `gsap`, `@gsap/react`, `lenis`, `motion` y `@types/three` *(residuos `next-env.d.ts` / `tsconfig.tsbuildinfo` confirmados ausentes en raíz)*.
 
 #### ACTOR 2 (`packages/contracts/**`, `apps/mobile/**`, docs de producto/release)
-- [ ] **D12.1b [Blocker] — Soportar payloads push canónicos en móvil:** tipar el payload push en `packages/contracts/src/push.ts` y actualizar `apps/mobile/src/lib/deep-links.ts` (aceptando `id` y fallback `solicitudId`, más alias retrocompatibles).
-- [ ] **D12.2 [Blocker] — Resolver pipeline EAS Update (OTA):** instalar `expo-updates` en `apps/mobile/package.json` y añadir `channel` por perfil en `apps/mobile/eas.json` (o retirar `updates`/`runtimeVersion` de `apps/mobile/app.json` y docs).
-- [ ] **D12.4b [Blocker] — Alinear `CAMERA` en `apps/mobile/app.json`:** acotar `NSCameraUsageDescription` / `cameraPermission` a escaneo QR de asistencia (`ADMIN`), o añadir captura de imagen por cámara en `r2-upload.ts`.
-- [ ] **D12.6b [Major] — Alinear `apps/mobile` con `client-policy`:** consultar `GET /api/v1/meta/client-policy` en `app/_layout.tsx` si se conserva `maintenanceMode`/`forceUpdate`, o retirar los campos del contrato.
-- [ ] **D12.7 [Major] — Persistir push token para teléfonos compartidos:** guardar `lastRegisteredToken` en `SecureStore` en `apps/mobile/src/lib/push-client.ts` para garantizar desregistro tras reinicios en frío.
-- [ ] **D12.8 [Major] — Fail-fast `EXPO_PUBLIC_API_URL` en `apps/mobile/src/lib/api-client.ts`:** impedir fallback a `http://localhost:3000` cuando `EXPO_PUBLIC_APP_ENV` sea `preview` o `production`.
-- [ ] **D12.9b [Major] — Timeout en `uploadToPresignedR2`:** añadir control de timeout/cancelación en `apps/mobile/src/lib/r2-upload.ts`.
-- [ ] **D12.10b [Nit] — Limpieza móvil:** eliminar archivo vacío `apps/mobile/npm`, definir uso o retiro de `captureMobileError` en `apps/mobile/src/lib/crash-reporting.ts`, y planificar migración de `expo-file-system/legacy`.
+- [x] **D12.1b [Blocker] — Soportar payloads push canónicos en móvil:** tipado `PushNotificationDataSchema` en `packages/contracts/src/push.ts` y actualizado `apps/mobile/src/lib/deep-links.ts` (aceptando `id`, fallback `solicitudId` y alias retrocompatibles `registro_horas`/`apoyo_staff`).
+- [x] **D12.2 [Blocker] — Resolver pipeline EAS Update (OTA):** añadido `expo-updates` (`~29.0.20`, versión SDK 54) en `apps/mobile/package.json` y `channel` (`development`/`preview`/`production`) en `apps/mobile/eas.json`.
+- [x] **D12.4b [Blocker] — Alinear `CAMERA` en `apps/mobile/app.json`:** acotados `NSCameraUsageDescription` y `cameraPermission` exclusivamente al escáner QR de asistencia (`Directiva OP-A`).
+- [x] **D12.6b [Major] — Alinear `apps/mobile` con `client-policy`:** consulta de `GET /api/v1/meta/client-policy` al arranque en `app/_layout.tsx` con vista de mantenimiento + botón *Reintentar* y chequeo proactivo de `minAppVersion`/`forceUpdate`.
+- [x] **D12.7 [Major] — Persistir push token para teléfonos compartidos:** guardado y borrado en `SecureStore` (`loadStoredPushToken`/`unregisterCurrentPushDevice`) en `apps/mobile/src/lib/push-client.ts`, integrado en `cuenta.tsx` y `cambiar-clave.tsx`.
+- [x] **D12.8 [Major] — Fail-fast `EXPO_PUBLIC_API_URL` en `apps/mobile/src/lib/api-client.ts`:** bloqueado fallback `http://localhost:3000` y exigido `https://` cuando `EXPO_PUBLIC_APP_ENV` sea `preview` o `production`.
+- [x] **D12.9b [Major] — Timeout en `uploadToPresignedR2`:** migrado a `FileSystem.createUploadTask` con timeout cancelable (`60 s`) en `apps/mobile/src/lib/r2-upload.ts`.
+- [x] **D12.10b [Nit] — Limpieza móvil:** cableado `captureMobileError` en `api-client.ts` y `r2-upload.ts`, confirmado ausente `apps/mobile/npm`, y documentada la migración futura de `expo-file-system/legacy`.
 
-#### Checkpoint — Fase 12.5 *(usuario)*
-- [ ] Ejecutar `pnpm install` (si cambian dependencias), `pnpm prisma:validate && pnpm typecheck && pnpm lint && pnpm test && pnpm build:web`.
+#### Checkpoint — Fase 12.5 *(usuario — completado en verde)*
+- [x] Ejecutado `pnpm install && pnpm prisma:validate && pnpm typecheck && pnpm lint && pnpm test && pnpm build:web` (`prisma validate` OK, `typecheck` 3/3, `lint` 3/3 con 0 errores, `test` **183/183**: `12/12` en `@becatrack/contracts` + `171/171` en 21 suites de `@becatrack/web`, y `build:web` 62/62 páginas).
 
 ---
 

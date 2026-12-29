@@ -391,7 +391,7 @@ export async function aprobarSolicitudStaffService(
     notificarUsuariosPush(resultadoTx.data.usuarioIds, {
       title: 'Nuevo Apoyo Staff asignado',
       body: `Fuiste asignado a "${solInfo.nombreEvento}" (${solInfo.dependencia.nombre}).`,
-      data: { tipo: 'apoyo_staff', solicitudId },
+      data: { tipo: 'staff', id: solicitudId },
     });
   }
 

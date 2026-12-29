@@ -11,6 +11,7 @@ import {
   LogoutRequestSchema,
   PRISMA_ENUM_REGISTRY,
   PaginationQuerySchema,
+  PushNotificationDataSchema,
   RefreshRequestSchema,
   RegisterPushDeviceRequestSchema,
   QrLoteResponseSchema,
@@ -212,6 +213,24 @@ describe('@becatrack/contracts — Paso 8.0b', () => {
         plataforma: 'ANDROID',
       }).success,
     ).toBe(true);
+
+    expect(
+      PushNotificationDataSchema.safeParse({
+        tipo: 'horas',
+        id: 'reg_1',
+      }).success,
+    ).toBe(true);
+    expect(
+      PushNotificationDataSchema.safeParse({
+        tipo: 'staff',
+        id: 'sol_1',
+      }).success,
+    ).toBe(true);
+    expect(
+      PushNotificationDataSchema.safeParse({
+        tipo: 'registro_horas',
+      }).success,
+    ).toBe(false);
   });
 
   it('preserva reglas de permisos y rutas de apps/web', () => {

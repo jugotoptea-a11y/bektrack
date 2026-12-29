@@ -1,5 +1,12 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -16,7 +23,7 @@ import {
   loadSession,
   subscribeSession,
 } from '../src/lib/auth-store';
-import { configureApiClient } from '../src/lib/api-client';
+import { apiV1, configureApiClient, getAppVersion } from '../src/lib/api-client';
 import { initCrashReporting } from '../src/lib/crash-reporting';
 import {
   getHomeRouteForRole,
@@ -24,7 +31,21 @@ import {
 } from '../src/lib/deep-links';
 import { queryClient } from '../src/lib/query-client';
 import { registerPushDeviceIfSupported } from '../src/lib/push-client';
-import { colors } from '../src/theme/tokens';
+import { colors, radius, spacing, typography } from '../src/theme/tokens';
+
+function compareSemver(a: string, b: string): number {
+  const parse = (v: string): [number, number, number] | null => {
+    const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v.trim());
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (!pa || !pb) return 0;
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+  }
+  return 0;
+}
 
 function AuthGate() {
   const router = useRouter();
@@ -32,6 +53,36 @@ function AuthGate() {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<StoredSession | null>(null);
   const [updateRequired, setUpdateRequired] = useState(false);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceNotice, setMaintenanceNotice] = useState<string | null>(null);
+  const [checkingPolicy, setCheckingPolicy] = useState(false);
+
+  const checkClientPolicy = useCallback(async () => {
+    setCheckingPolicy(true);
+    try {
+      const { data: policy } = await apiV1.clientPolicy();
+      const currentVersion = getAppVersion();
+      if (policy.maintenanceMode) {
+        setMaintenanceMode(true);
+        setMaintenanceNotice(policy.notice ?? null);
+        return;
+      }
+      setMaintenanceMode(false);
+      setMaintenanceNotice(null);
+
+      const mustUpdate =
+        compareSemver(currentVersion, policy.minAppVersion) < 0 ||
+        (policy.forceUpdate &&
+          compareSemver(currentVersion, policy.latestAppVersion) < 0);
+      if (mustUpdate) {
+        setUpdateRequired(true);
+      }
+    } catch {
+      // Si no hay red al iniciar, no bloqueamos con pantalla de mantenimiento.
+    } finally {
+      setCheckingPolicy(false);
+    }
+  }, []);
 
   useEffect(() => {
     initCrashReporting();
@@ -60,7 +111,7 @@ function AuthGate() {
       },
     });
 
-    void loadSession().then((loaded) => {
+    void Promise.all([loadSession(), checkClientPolicy()]).then(([loaded]) => {
       setSession(loaded);
       setReady(true);
     });
@@ -69,10 +120,10 @@ function AuthGate() {
       unsubscribeSession();
       unsubscribeLinks();
     };
-  }, [router]);
+  }, [router, checkClientPolicy]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || maintenanceMode) return;
 
     const segmentList: readonly string[] = segments;
     const currentRoute = segmentList[0];
@@ -125,18 +176,51 @@ function AuthGate() {
     ) {
       router.replace(homeRoute as never);
     }
-  }, [ready, session, segments, updateRequired, router]);
+  }, [ready, session, segments, updateRequired, maintenanceMode, router]);
 
   useEffect(() => {
-    if (!ready || !session || session.user.debeCambiarClave || updateRequired) return;
+    if (!ready || !session || session.user.debeCambiarClave || updateRequired || maintenanceMode) {
+      return;
+    }
     void registerPushDeviceIfSupported();
-  }, [ready, session, updateRequired]);
+  }, [ready, session, updateRequired, maintenanceMode]);
 
   if (!ready) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.auburn} />
       </View>
+    );
+  }
+
+  if (maintenanceMode) {
+    return (
+      <SafeAreaView style={styles.maintenanceSafe}>
+        <View style={styles.maintenanceContainer}>
+          <View style={styles.maintenanceCard}>
+            <View style={styles.maintenanceBadge}>
+              <Text style={styles.maintenanceBadgeText}>MANTENIMIENTO</Text>
+            </View>
+            <Text style={styles.maintenanceTitle}>BecaTrack en mantenimiento</Text>
+            <Text style={styles.maintenanceBody}>
+              {maintenanceNotice ??
+                'Estamos realizando mejoras programadas en la plataforma. Intenta nuevamente en unos minutos.'}
+            </Text>
+            <Pressable
+              onPress={() => void checkClientPolicy()}
+              disabled={checkingPolicy}
+              accessibilityRole="button"
+              style={styles.maintenanceButton}
+            >
+              {checkingPolicy ? (
+                <ActivityIndicator color={colors.white} />
+              ) : (
+                <Text style={styles.maintenanceButtonText}>Reintentar</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -186,5 +270,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.background,
+  },
+  maintenanceSafe: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  maintenanceContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.xxl,
+  },
+  maintenanceCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    padding: spacing.xxl,
+    gap: spacing.md,
+  },
+  maintenanceBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.goldSoft,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+  },
+  maintenanceBadgeText: {
+    color: colors.foreground,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: typography.size.xs,
+  },
+  maintenanceTitle: {
+    color: colors.foreground,
+    fontFamily: typography.fontFamily.extraBold,
+    fontSize: typography.size.xl,
+  },
+  maintenanceBody: {
+    color: colors.muted,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.size.base,
+    lineHeight: 22,
+  },
+  maintenanceButton: {
+    backgroundColor: colors.auburn,
+    borderRadius: radius.md,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: spacing.sm,
+  },
+  maintenanceButtonText: {
+    color: colors.white,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: typography.size.base,
   },
 });

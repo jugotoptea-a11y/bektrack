@@ -12,6 +12,10 @@ export const REFRESH_TOKEN_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 días
 
 const JWT_ISSUER = 'becatrack';
 const JWT_AUDIENCE = 'becatrack-mobile';
+const LIMPIEZA_SESIONES_INTERVALO_MS = 10 * 60_000;
+const RETENCION_SESION_EXPIRADA_MS = 7 * 24 * 60 * 60 * 1000;
+const RETENCION_SESION_REVOCADA_MS = 30 * 24 * 60 * 60 * 1000;
+let ultimaLimpiezaSesionesMs = 0;
 
 export interface MobileUserPayload {
   id: string;
@@ -230,12 +234,38 @@ export async function crearSesionMovil(
     select: { id: true, familiaId: true },
   });
 
+  if (
+    client === db &&
+    ahoraMs - ultimaLimpiezaSesionesMs >= LIMPIEZA_SESIONES_INTERVALO_MS
+  ) {
+    ultimaLimpiezaSesionesMs = ahoraMs;
+    void limpiarSesionesMovilesExpiradas(client, ahoraMs).catch(() => {});
+  }
+
   return {
     sesionId: sesion.id,
     familiaId: sesion.familiaId,
     refreshToken: token,
     refreshExpiresAt,
   };
+}
+
+export async function limpiarSesionesMovilesExpiradas(
+  client: Pick<PrismaClient, 'sesionMovil'>,
+  ahoraMs = Date.now(),
+): Promise<number> {
+  if (typeof client.sesionMovil?.deleteMany !== 'function') return 0;
+  const corteExpiradas = new Date(ahoraMs - RETENCION_SESION_EXPIRADA_MS);
+  const corteRevocadas = new Date(ahoraMs - RETENCION_SESION_REVOCADA_MS);
+  const res = await client.sesionMovil.deleteMany({
+    where: {
+      OR: [
+        { expiraEn: { lt: corteExpiradas } },
+        { revocadoEn: { lt: corteRevocadas } },
+      ],
+    },
+  });
+  return res.count;
 }
 
 export type ResultadoRotacionSesion =

@@ -2,6 +2,7 @@ import { getAllStudentsWithSchedules } from '@/modules/horario/actions';
 import HorarioWorkspace from '@/modules/horario/components/HorarioWorkspace';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 export default async function HorarioGestionPage() {
   const allStudents = await getAllStudentsWithSchedules();

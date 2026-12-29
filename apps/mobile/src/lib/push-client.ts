@@ -1,7 +1,10 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { apiV1, getAppVersion } from './api-client';
+
+const KEY_PUSH_TOKEN = 'becatrack.push_token';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -20,6 +23,24 @@ export function isRunningInExpoGo(): boolean {
 
 export function getLastRegisteredPushToken(): string | null {
   return lastRegisteredToken;
+}
+
+/**
+ * Recupera el token push registrado incluso tras un reinicio en frío de la app
+ * para garantizar el desregistro en teléfonos compartidos (D12.7).
+ */
+export async function loadStoredPushToken(): Promise<string | null> {
+  if (lastRegisteredToken) return lastRegisteredToken;
+  try {
+    const stored = await SecureStore.getItemAsync(KEY_PUSH_TOKEN);
+    if (stored) {
+      lastRegisteredToken = stored;
+      return stored;
+    }
+  } catch {
+    // Si SecureStore no está disponible, continuamos sin bloquear.
+  }
+  return null;
 }
 
 /**
@@ -71,20 +92,31 @@ export async function registerPushDeviceIfSupported(): Promise<string | null> {
     });
 
     lastRegisteredToken = token;
+    try {
+      await SecureStore.setItemAsync(KEY_PUSH_TOKEN, token);
+    } catch {
+      // Mantiene el token en memoria si falla la persistencia local.
+    }
     return token;
   } catch {
     return null;
   }
 }
 
-export async function unregisterCurrentPushDevice(): Promise<void> {
-  const token = lastRegisteredToken;
+export async function unregisterCurrentPushDevice(): Promise<string | null> {
+  const token = await loadStoredPushToken();
   lastRegisteredToken = null;
-  if (!token) return;
+  try {
+    await SecureStore.deleteItemAsync(KEY_PUSH_TOKEN);
+  } catch {
+    // Ignorar fallo de limpieza local.
+  }
+  if (!token) return null;
 
   try {
     await apiV1.unregisterPushDevice(token);
   } catch {
     // El logout backend también puede limpiar el token si fue enviado.
   }
+  return token;
 }

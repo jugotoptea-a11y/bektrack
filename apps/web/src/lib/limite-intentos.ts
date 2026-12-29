@@ -9,6 +9,9 @@ import { db } from './db';
 export const MAX_FALLOS = 5;
 export const BLOQUEO_MS = 15 * 60_000;
 
+const LIMPIEZA_INTENTOS_INTERVALO_MS = 10 * 60_000;
+let ultimaLimpiezaIntentosMs = 0;
+
 export type ClienteIntentoLogin = Pick<PrismaClient, 'intentoLogin'> &
   Partial<Pick<PrismaClient, '$transaction'>>;
 
@@ -116,10 +119,33 @@ export async function registrarFallo(
   client: ClienteIntentoLogin = db,
 ): Promise<{ fallos: number; bloqueadoHasta: Date | null }> {
   const key = normalizarClave(clave);
-  if (typeof client.$transaction === 'function') {
-    return client.$transaction((tx) => registrarFalloEnTx(tx, key, ahora));
+  const resultado =
+    typeof client.$transaction === 'function'
+      ? await client.$transaction((tx) => registrarFalloEnTx(tx, key, ahora))
+      : await registrarFalloEnTx(client, key, ahora);
+
+  if (client === db && ahora - ultimaLimpiezaIntentosMs >= LIMPIEZA_INTENTOS_INTERVALO_MS) {
+    ultimaLimpiezaIntentosMs = ahora;
+    void limpiarIntentosExpirados(ahora, client).catch(() => {});
   }
-  return registrarFalloEnTx(client, key, ahora);
+  return resultado;
+}
+
+export async function limpiarIntentosExpirados(
+  ahora = Date.now(),
+  client: ClienteIntentoLogin = db,
+): Promise<number> {
+  const ahoraDate = new Date(ahora);
+  const limiteVentana = new Date(ahora - BLOQUEO_MS);
+  const res = await client.intentoLogin.deleteMany({
+    where: {
+      OR: [
+        { bloqueadoHasta: { lte: ahoraDate } },
+        { bloqueadoHasta: null, ventanaInicio: { lt: limiteVentana } },
+      ],
+    },
+  });
+  return res.count;
 }
 
 export async function limpiarFallos(

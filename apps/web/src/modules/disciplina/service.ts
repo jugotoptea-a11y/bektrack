@@ -39,9 +39,11 @@ import {
 } from '@/lib/r2';
 import {
   CuotaR2ExcedidaError,
+  LimiteUploadIntentsError,
   MAX_BYTES_DISCIPLINA,
   obtenerUsoDisciplinaR2,
   reservarCuotaR2,
+  verificarYLimpiarUploadIntentsUsuario,
 } from '@/lib/r2-quota';
 import { fail, ok, type ActorContext, type ServiceResult } from '@/lib/service-result';
 import { detalleEvento } from '@/modules/asistencia/queries';
@@ -475,6 +477,7 @@ export async function crearExcusaUploadIntentService(
   try {
     const intent = await db.$transaction(async (tx) => {
       await reservarCuotaR2(tx, 'EXCUSA', parsed.data.tamano);
+      await verificarYLimpiarUploadIntentsUsuario(tx, actor.id);
       return tx.uploadIntentR2.create({
         data: {
           usuarioId: actor.id,
@@ -493,6 +496,9 @@ export async function crearExcusaUploadIntentService(
   } catch (err) {
     if (err instanceof CuotaR2ExcedidaError) {
       return fail('QUOTA_EXCEEDED', err.message);
+    }
+    if (err instanceof LimiteUploadIntentsError) {
+      return fail('RATE_LIMITED', err.message);
     }
     throw err;
   }
@@ -1200,6 +1206,7 @@ export async function crearActaUploadIntentService(
       if (delta > 0) {
         await reservarCuotaR2(tx, 'ACTA', delta);
       }
+      await verificarYLimpiarUploadIntentsUsuario(tx, actor.id);
       return tx.uploadIntentR2.create({
         data: {
           usuarioId: actor.id,
@@ -1218,6 +1225,9 @@ export async function crearActaUploadIntentService(
   } catch (err) {
     if (err instanceof CuotaR2ExcedidaError) {
       return fail('QUOTA_EXCEEDED', err.message);
+    }
+    if (err instanceof LimiteUploadIntentsError) {
+      return fail('RATE_LIMITED', err.message);
     }
     throw err;
   }

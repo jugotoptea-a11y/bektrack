@@ -103,12 +103,29 @@ import {
   saveSessionFromAuth,
   updateStoredUser,
 } from './auth-store';
+import { captureMobileError } from './crash-reporting';
 import { clearQueryCache } from './query-client';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 export function getApiBaseUrl(): string {
+  const appEnv = process.env.EXPO_PUBLIC_APP_ENV?.trim().toLowerCase();
   const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
+
+  if (appEnv === 'preview' || appEnv === 'production') {
+    if (!configured) {
+      throw new Error(
+        `Configuración faltante: EXPO_PUBLIC_API_URL es obligatoria en el entorno ${appEnv}.`,
+      );
+    }
+    if (!configured.startsWith('https://')) {
+      throw new Error(
+        `Configuración inválida: EXPO_PUBLIC_API_URL debe usar https:// en el entorno ${appEnv}.`,
+      );
+    }
+    return configured.replace(/\/+$/, '');
+  }
+
   if (!configured) {
     return 'http://localhost:3000';
   }
@@ -327,6 +344,11 @@ export async function apiRequest<T>(
     );
   } catch (err) {
     const isAbort = err instanceof Error && err.name === 'AbortError';
+    captureMobileError(err, {
+      area: 'api-client:network',
+      rol: session?.user.rol,
+      extra: { method, path, isAbort },
+    });
     throw new ApiClientError({
       code: 'SERVICE_UNAVAILABLE',
       status: 503,
@@ -352,6 +374,19 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const error = toApiClientError(response.status, parsed);
+    if (error.status >= 500) {
+      captureMobileError(error, {
+        area: 'api-client:server',
+        rol: session?.user.rol,
+        extra: {
+          method,
+          path,
+          status: error.status,
+          code: error.code,
+          requestId: error.requestId ?? null,
+        },
+      });
+    }
     if (error.code === 'PASSWORD_CHANGE_REQUIRED') {
       if (session && !session.user.debeCambiarClave) {
         await updateStoredUser({ ...session.user, debeCambiarClave: true });
