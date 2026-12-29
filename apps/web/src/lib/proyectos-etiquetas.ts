@@ -1,12 +1,19 @@
-import type { EstadoEtapa, EstadoProyecto, EstadoTarea, RolProyecto } from '@prisma/client';
+import {
+  ETIQUETA_ESTADO_ETAPA,
+  ETIQUETA_ESTADO_PROYECTO,
+  ETIQUETA_ESTADO_TAREA,
+  ETIQUETA_ROL_PROYECTO,
+  type EstadoEtapa,
+  type EstadoProyecto,
+  type EstadoTarea,
+  type RolProyecto,
+} from '@becatrack/contracts';
 
-export const ETIQUETA_ESTADO_PROYECTO: Record<EstadoProyecto, string> = {
-  NO_INICIADO: 'No iniciado',
-  EN_PLANIFICACION: 'En planificación',
-  EN_EJECUCION: 'En ejecución',
-  PAUSADO: 'Pausado',
-  FINALIZADO: 'Finalizado',
-  CANCELADO: 'Cancelado',
+export {
+  ETIQUETA_ESTADO_ETAPA,
+  ETIQUETA_ESTADO_PROYECTO,
+  ETIQUETA_ESTADO_TAREA,
+  ETIQUETA_ROL_PROYECTO,
 };
 
 export const CLASE_ESTADO_PROYECTO: Record<EstadoProyecto, string> = {
@@ -18,20 +25,6 @@ export const CLASE_ESTADO_PROYECTO: Record<EstadoProyecto, string> = {
   CANCELADO: 'bg-red-50 text-[#A3161A] border-red-200',
 };
 
-export const ETIQUETA_ROL_PROYECTO: Record<RolProyecto, string> = {
-  LIDER: 'Líder',
-  COLIDER: 'Colíder',
-  EQUIPO_TRABAJO: 'Equipo de trabajo',
-};
-
-export const ETIQUETA_ESTADO_ETAPA: Record<EstadoEtapa, string> = {
-  PENDIENTE: 'Pendiente',
-  CARGADO: 'Cargado',
-  EN_REVISION: 'En revisión',
-  APROBADO: 'Aprobado',
-  RECHAZADO: 'Rechazado',
-};
-
 export const CLASE_ESTADO_ETAPA: Record<EstadoEtapa, string> = {
   PENDIENTE: 'bg-neutral-100 text-neutral-700 border-neutral-200',
   CARGADO: 'bg-blue-50 text-blue-800 border-blue-200',
@@ -40,17 +33,13 @@ export const CLASE_ESTADO_ETAPA: Record<EstadoEtapa, string> = {
   RECHAZADO: 'bg-red-50 text-[#A3161A] border-red-200',
 };
 
-export const ETIQUETA_ESTADO_TAREA: Record<EstadoTarea, string> = {
-  PENDIENTE: 'Pendiente',
-  EN_PROGRESO: 'En progreso',
-  COMPLETADA: 'Completada',
-};
-
 export const CLASE_ESTADO_TAREA: Record<EstadoTarea, string> = {
   PENDIENTE: 'bg-neutral-100 text-neutral-700 border-neutral-200',
   EN_PROGRESO: 'bg-amber-50 text-amber-800 border-amber-200',
   COMPLETADA: 'bg-emerald-50 text-[#078930] border-emerald-200',
 };
+
+export type { EstadoEtapa, EstadoProyecto, EstadoTarea, RolProyecto };
 
 export function formatoFechaCorta(fecha: Date): string {
   return fecha.toLocaleDateString('es-CO', {

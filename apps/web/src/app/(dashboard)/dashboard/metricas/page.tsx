@@ -9,11 +9,9 @@ import {
   Star,
   Users,
 } from 'lucide-react';
-import { db } from '@/lib/db';
 import { requireModule } from '@/lib/guards';
-import { filtroPeriodoPrisma, resolverPeriodoConsulta } from '@/lib/periodo';
 import { SelectorPeriodoBarra } from '@/components/ui/SelectorPeriodoBarra';
-import { hoyBogotaYmd } from '@/components/calendario/fechas';
+import { obtenerMetricasResumen } from '@/modules/metricas/queries';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,121 +20,56 @@ export default async function DashboardMetricasPage({
 }: {
   searchParams: Promise<{ periodo?: string }>;
 }) {
-  const usuario = await requireModule('dashboardMetricas');
+  await requireModule('dashboardMetricas');
   const { periodo: codigoSolicitado } = await searchParams;
-  const { visibles, seleccionado } = await resolverPeriodoConsulta(
-    usuario.rol,
-    codigoSolicitado,
-  );
-  const wherePeriodo = filtroPeriodoPrisma(seleccionado);
+  const metricas = await obtenerMetricasResumen(codigoSolicitado);
 
-  const [
-    becariosActivos,
-    becariosInactivos,
-    horasAgg,
-    dependenciasActivas,
-    solicitudesPendientes,
-    solicitudesAprobadas,
-    apoyosStaffAsignados,
-    evaluacionesAgg,
-    eventosTotal,
-    tareasPendientes,
-    proyectosActivos,
-    etapasRevision,
-    tareasVencidas,
-  ] = await Promise.all([
-    db.becario.count({ where: { usuario: { activo: true } } }),
-    db.becario.count({ where: { usuario: { activo: false } } }),
-    db.registroHoras.aggregate({
-      where: { estado: { not: 'RECHAZADO' }, ...wherePeriodo },
-      _sum: { horas: true },
-      _count: { id: true },
-    }),
-    db.dependencia.count({ where: { activa: true } }),
-    db.solicitudStaff.count({
-      where: { estado: 'PENDIENTE', ...wherePeriodo },
-    }),
-    db.solicitudStaff.count({
-      where: { estado: 'APROBADA', ...wherePeriodo },
-    }),
-    db.solicitudStaffBecario.count({
-      where: { solicitud: { estado: 'APROBADA', ...wherePeriodo } },
-    }),
-    db.solicitudStaffBecario.aggregate({
-      where: { calificacion: { not: null }, solicitud: wherePeriodo },
-      _avg: { calificacion: true },
-      _count: { calificacion: true },
-    }),
-    db.evento.count({ where: wherePeriodo }),
-    db.tarea.count({ where: { estado: { not: 'COMPLETADA' } } }),
-    db.proyecto.count({
-      where: {
-        archivado: false,
-        estado: { notIn: ['FINALIZADO', 'CANCELADO'] },
-        ...wherePeriodo,
-      },
-    }),
-    db.proyectoEtapa.count({
-      where: {
-        estado: 'EN_REVISION',
-        proyecto: { archivado: false, ...wherePeriodo },
-      },
-    }),
-    db.proyectoTarea.count({
-      where: {
-        estado: { not: 'COMPLETADA' },
-        proyecto: { archivado: false, ...wherePeriodo },
-        fechaLimite: { lt: new Date(`${hoyBogotaYmd()}T00:00:00-05:00`) },
-      },
-    }),
-  ]);
-
-  const totalHoras = Number(horasAgg._sum.horas ?? 0);
-  const promedioEval = evaluacionesAgg._avg.calificacion
-    ? evaluacionesAgg._avg.calificacion.toFixed(1)
-    : '—';
+  const promedioEval =
+    metricas.promedioEvaluacionStaff !== null
+      ? metricas.promedioEvaluacionStaff.toFixed(1)
+      : '—';
 
   const tarjetas = [
     {
       titulo: 'Proyectos activos',
-      valor: String(proyectosActivos),
-      detalle: `${etapasRevision} etapa(s) en revisión · ${tareasVencidas} tarea(s) vencida(s)`,
+      valor: String(metricas.proyectosActivos),
+      detalle: `${metricas.etapasRevision} etapa(s) en revisión · ${metricas.tareasVencidas} tarea(s) vencida(s)`,
       icono: <FolderKanban className="h-5 w-5 text-[#A3161A]" />,
     },
     {
       titulo: 'Becarios activos',
-      valor: String(becariosActivos),
-      detalle: `${becariosInactivos} inactivo(s)`,
+      valor: String(metricas.becariosActivos),
+      detalle: `${metricas.becariosInactivos} inactivo(s)`,
       icono: <Users className="h-5 w-5 text-[#A3161A]" />,
     },
     {
       titulo: 'Horas sociales registradas',
-      valor: `${totalHoras} h`,
-      detalle: `${horasAgg._count.id} registro(s) cargados`,
+      valor: `${metricas.totalHoras} h`,
+      detalle: `${metricas.registrosHorasCount} registro(s) cargados`,
       icono: <Clock className="h-5 w-5 text-[#078930]" />,
     },
     {
       titulo: 'Solicitudes Staff',
-      valor: `${solicitudesPendientes} pend.`,
-      detalle: `${solicitudesAprobadas} aprobada(s) · ${apoyosStaffAsignados} apoyo(s) asignados`,
+      valor: `${metricas.solicitudesPendientes} pend.`,
+      detalle: `${metricas.solicitudesAprobadas} aprobada(s) · ${metricas.apoyosStaffAsignados} apoyo(s) asignados`,
       icono: <CalendarCheck2 className="h-5 w-5 text-[#A3161A]" />,
     },
     {
       titulo: 'Promedio valoración Staff',
       valor: promedioEval === '—' ? '—' : `${promedioEval} / 5`,
-      detalle: `${evaluacionesAgg._count.calificacion} evaluación(es) de dependencias`,
+      detalle: `${metricas.evaluacionesStaffCount} evaluación(es) de dependencias`,
       icono: <Star className="h-5 w-5 text-[#C9A227]" />,
     },
     {
       titulo: 'Dependencias activas',
-      valor: String(dependenciasActivas),
+      valor: String(metricas.dependenciasActivas),
       detalle: 'Unidades habilitadas en la CUC',
       icono: <Building2 className="h-5 w-5 text-[#595959]" />,
     },
     {
       titulo: 'Reuniones / Eventos QR',
-      valor: String(eventosTotal),
-      detalle: `${tareasPendientes} tarea(s) internas pendientes`,
+      valor: String(metricas.eventosTotal),
+      detalle: `${metricas.tareasPendientes} tarea(s) internas pendientes`,
       icono: <QrCode className="h-5 w-5 text-[#A3161A]" />,
     },
   ];
@@ -151,14 +84,14 @@ export default async function DashboardMetricasPage({
           </h1>
           <p className="mt-1 text-sm text-[#595959]">
             Resumen ejecutivo en tiempo real del programa de becarios CUC
-            {seleccionado ? ` (${seleccionado.codigo})` : ''}. Base lista para incorporar
+            {metricas.periodo ? ` (${metricas.periodo.codigo})` : ''}. Base lista para incorporar
             gráficas, tendencias y reportes avanzados.
           </p>
         </div>
         <SelectorPeriodoBarra
           rutaBase="/dashboard/metricas"
-          visibles={visibles}
-          seleccionadoId={seleccionado?.id}
+          visibles={metricas.periodosVisibles}
+          seleccionadoId={metricas.periodo?.id}
         />
       </div>
 

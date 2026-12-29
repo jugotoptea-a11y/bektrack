@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { registrarEscaneo, type RespuestaEscaneo } from '../actions';
+import { registrarEscaneo } from '../actions';
+import type { RespuestaEscaneo } from '../procesar-escaneo';
 
 type Tipo = 'INICIO' | 'FIN';
 type Entrada = RespuestaEscaneo & { id: number; tipo: Tipo; hora: string };
