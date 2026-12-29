@@ -185,17 +185,19 @@ export default async function InicioPage({
       )}
 
       {resumenBecario && (
-        <div className="grid gap-4 lg:grid-cols-2 items-start">
-          <div className="space-y-4">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] items-center">
+          <div>
             {resumenBecario[1] ? (
               <MiQr documento={resumenBecario[1].documento} compacto />
             ) : (
-              <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959] h-full flex items-center justify-center">
+              <div className="rounded-2xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 text-sm text-[#595959] min-h-[220px] flex items-center justify-center text-center">
                 Tu cuenta aún no tiene una ficha de becario asociada.
               </div>
             )}
+          </div>
 
-            <div className="rounded-xl bg-white p-4 shadow-sm border border-[#CCCCCC]/70 space-y-3">
+          <div className="space-y-4">
+            <div className="rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#595959]">
                   Mi avance de Servicio Social
@@ -207,7 +209,7 @@ export default async function InicioPage({
                   </span>
                 )}
               </div>
-              <p className="text-xl font-extrabold text-[#262626] tabular-nums">
+              <p className="text-2xl font-extrabold text-[#262626] tabular-nums">
                 {resumenBecario[0]?.total ?? 0} / {resumenBecario[0]?.requeridas ?? 0} h (
                 {resumenBecario[0]?.porcentaje ?? 0}%)
               </p>
@@ -215,25 +217,25 @@ export default async function InicioPage({
                 <BarraProgreso porcentaje={resumenBecario[0].porcentaje} />
               )}
             </div>
-          </div>
 
-          <div className="rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-4">
-            <h2 className="text-base font-bold text-[#262626]">Accesos rápidos</h2>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href="/dashboard/conteo-horas"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#7A1013] transition-colors"
-              >
-                <Clock className="h-3.5 w-3.5" />
-                Ver detalle de horas
-              </Link>
-              <Link
-                href="/dashboard/eventos"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] transition-colors"
-              >
-                <CalendarCheck2 className="h-3.5 w-3.5" />
-                Ver calendario e historial
-              </Link>
+            <div className="rounded-xl bg-white p-5 shadow-sm border border-[#CCCCCC]/70 space-y-3">
+              <h2 className="text-base font-bold text-[#262626]">Accesos rápidos</h2>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/dashboard/conteo-horas"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3161A] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#7A1013] transition-colors"
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  Ver detalle de horas
+                </Link>
+                <Link
+                  href="/dashboard/eventos"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#CCCCCC] bg-white px-3.5 py-2 text-xs font-bold text-[#262626] hover:border-[#A3161A] hover:text-[#A3161A] transition-colors"
+                >
+                  <CalendarCheck2 className="h-3.5 w-3.5" />
+                  Ver calendario e historial
+                </Link>
+              </div>
             </div>
           </div>
         </div>

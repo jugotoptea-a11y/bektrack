@@ -63,7 +63,7 @@ function MiQrDinamicoCard() {
     }
   }, [qrQuery, serverNow]);
 
-  const qrSize = Math.min(220, Math.max(170, width - 120));
+  const qrSize = Math.min(320, Math.max(220, width - 96));
 
   return (
     <Card style={styles.qrCard}>

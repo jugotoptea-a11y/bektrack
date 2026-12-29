@@ -798,8 +798,11 @@ export function PanelDisciplinaAdmin({
         setAviso({ ok: true, mensaje: res.mensaje });
         setActaModalId(null);
         router.refresh();
-      } catch {
-        setErrorEmision('No se pudo guardar la emisión del acta.');
+      } catch (err) {
+        console.error('[disciplina] Error inesperado al emitir acta:', err);
+        setErrorEmision(
+          'No se pudo guardar la emisión del acta. Intenta nuevamente o revisa los logs del servidor.',
+        );
       }
     });
   }

@@ -1560,7 +1560,16 @@ export async function emitirActaWebService(
     }
 
     const deltaPre = Math.max(0, archivo.size - (actaPre.archivoTamano ?? 0));
-    const bytesUsados = await obtenerUsoDisciplinaR2(db);
+    let bytesUsados: number;
+    try {
+      bytesUsados = await obtenerUsoDisciplinaR2(db);
+    } catch (err) {
+      console.error('[disciplina] Error consultando cuota R2 antes de emitir acta:', err);
+      return fail(
+        'INTERNAL_ERROR',
+        'No se pudo verificar la cuota de almacenamiento antes de emitir el acta. Revisa que las migraciones de la base de datos estén aplicadas.',
+      );
+    }
     if (deltaPre > 0 && bytesUsados + deltaPre > MAX_BYTES_DISCIPLINA) {
       return fail(
         'QUOTA_EXCEEDED',
@@ -1681,7 +1690,11 @@ export async function emitirActaWebService(
     if (nuevaKey) await eliminarObjetoR2(nuevaKey);
     if (err instanceof CuotaR2ExcedidaError) return fail('QUOTA_EXCEEDED', err.message);
     if (err instanceof EmisionActaError) return fail('CONFLICT', err.message);
-    throw err;
+    console.error('[disciplina] Error inesperado en transacción de emisión de acta:', err);
+    return fail(
+      'INTERNAL_ERROR',
+      'Error interno al guardar la emisión del acta en la base de datos. Revisa los logs del servidor.',
+    );
   }
 
   if (anteriorKey && anteriorKey !== nuevaKey) {

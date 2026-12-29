@@ -17,7 +17,7 @@ export function MiQr({
   const [imagen, setImagen] = useState<string | null>(imagenInicial);
   const [error, setError] = useState<string | null>(null);
   const [segundos, setSegundos] = useState(RENOVACION_MS / 1000);
-  const qrSize = compacto ? 260 : 340;
+  const qrSize = compacto ? 340 : 400;
 
   useEffect(() => {
     let activo = true;
@@ -29,7 +29,7 @@ export function MiQr({
           obtenerTokenQr(),
           import('qrcode').then((m) => m.default),
         ]);
-        const url = await QRCode.toDataURL(token, { width: qrSize, margin: 2 });
+        const url = await QRCode.toDataURL(token, { width: qrSize, margin: 1 });
         if (activo && idActual === solicitudId) {
           setImagen(url);
           setError(null);
@@ -57,7 +57,9 @@ export function MiQr({
     <div className="flex flex-col items-center text-center">
       <div
         className={`w-full rounded-2xl border border-[#CCCCCC]/70 bg-white shadow-sm ${
-          compacto ? 'max-w-[280px] p-3' : 'max-w-[380px] p-4'
+          compacto
+            ? 'max-w-[360px] p-2.5 sm:p-3 lg:max-w-[320px]'
+            : 'max-w-[400px] p-3 sm:p-4'
         }`}
       >
         {imagen ? (
@@ -68,13 +70,13 @@ export function MiQr({
             width={qrSize}
             height={qrSize}
             className={`mx-auto aspect-square w-full h-auto ${
-              compacto ? 'max-w-[260px]' : 'max-w-[340px]'
+              compacto ? 'max-w-[340px] lg:max-w-[300px]' : 'max-w-[380px]'
             }`}
           />
         ) : (
           <div
             className={`mx-auto aspect-square w-full animate-pulse rounded-xl bg-[#F7F7F7] ${
-              compacto ? 'max-w-[260px]' : 'max-w-[340px]'
+              compacto ? 'max-w-[340px] lg:max-w-[300px]' : 'max-w-[380px]'
             }`}
           />
         )}
