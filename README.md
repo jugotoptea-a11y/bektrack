@@ -16,7 +16,6 @@
 | [docs/PRD.md](docs/PRD.md) | Requerimientos, casos de uso, roles y alcance |
 | [docs/SDD.md](docs/SDD.md) | Arquitectura y diseño técnico detallado |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Fases y tareas grandes (Bloque A, Bloque B y Fases 8–12) |
-| [docs/MOBILE_RELEASE.md](docs/MOBILE_RELEASE.md) | Guía operativa EAS, Google Play, Apple App Store, push y compliance |
 
 ---
 
@@ -161,7 +160,7 @@ El repositorio está organizado como un monorepo `pnpm@9` (`pnpm-workspace.yaml`
 
 ### Pruebas móviles por LAN o túnel (Expo)
 
-La API `/api/v1/*` completa de Olas 1–3 y la app móvil Expo para los 3 roles (`BECARIO`, `DEPENDENCIA`, `ADMIN`) están implementadas en `apps/web/src/app/api/v1/**` y `apps/mobile/app/**` *(ver [docs/MOBILE_RELEASE.md](docs/MOBILE_RELEASE.md) para builds EAS y publicación en tiendas)*:
+La API `/api/v1/*` completa de Olas 1–3 y la app móvil Expo para los 3 roles (`BECARIO`, `DEPENDENCIA`, `ADMIN`) están implementadas en `apps/web/src/app/api/v1/**` y `apps/mobile/app/**` *(ver [docs/SDD.md](docs/SDD.md) §10.7 para builds EAS y publicación en tiendas)*:
 1. Levanta el backend web escuchando en tu red local (`pnpm dev:web` en `http://<TU_IP_LAN>:3000`).
 2. Configura `EXPO_PUBLIC_API_URL=http://<TU_IP_LAN>:3000` (o la URL HTTPS de un túnel seguro como `cloudflared` / `ngrok` si pruebas fuera de la misma red Wi-Fi) e inicia con `pnpm dev:mobile`.
 3. Para notificaciones push remotas (FCM v1 / APNs), utiliza un **EAS Development Build** (`apps/mobile/eas.json` perfil `development`), ya que Expo Go omite el registro remoto de push en SDK 54.
@@ -265,7 +264,7 @@ bektrack/
 │     ├─ next.config.ts             # cabeceras HTTP, transpilePackages, serverExternalPackages y bodySizeLimit 10MB
 │     ├─ vercel.json                # regiones (`cle1`) y `maxDuration: 15` en `/api/**`
 │     └─ vitest.config.ts           # configuración del runner de pruebas unitarias
-├─ docs/                            # PRD.md, SDD.md, ROADMAP.md, MOBILE_RELEASE.md e img/
+├─ docs/                            # PRD.md, SDD.md, ROADMAP.md e img/
 ├─ eslint.boundaries.mjs            # fronteras de importación entre contracts, web y mobile
 ├─ pnpm-workspace.yaml              # definición de workspaces pnpm@9
 ├─ .npmrc                           # node-linker=isolated, shamefully-hoist=false
