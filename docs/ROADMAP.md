@@ -49,7 +49,7 @@ Para el estado diario ver [CONTEXT.md](../CONTEXT.md); para detalle técnico ver
 - [x] **R1.3 — Helper de autenticación API (`src/lib/api-guards.ts`):**
   - Creado `src/lib/api-guards.ts` (`requireApiUser` + `CABECERAS_DESCARGA_PRIVADA`) y aplicado en los 5 endpoints (`excusas/soporte` con `Content-Disposition: attachment`, `proyectos/archivos`, `proyectos/exportar`, `eventos/[id]/exportar`, `pusher/autorizar`).
 - [x] **H1.1 — Seguridad y Authz Backend (Auditoría 2026-12-26):**
-  - Revalidación de `obtenerEstadoUsuario` en acciones/ramas `ADMIN` de `proyectos/{actions,tareas}.ts` sin `redirect()` (`sesionAdmin()`), `.max(2048)` en `validarUrlExterna`, bypass de caché local en Vercel (`process.env.VERCEL !== '1'`) en `src/lib/estado-usuario.ts` y fix de `requireMobileUser` (`!dependencia?.activa` dentro de `bektrack`; evolución del repo hermano móvil queda pendiente por no existir aún). `src/lib/limite-intentos.ts` permanece en memoria (aceptado para despliegue de un contenedor EC2; pendiente store compartido si escala a multi-instancia/Vercel).
+  - Revalidación de `obtenerEstadoUsuario` en acciones/ramas `ADMIN` de `proyectos/{actions,tareas}.ts` sin `redirect()` (`sesionAdmin()`), `.max(2048)` en `validarUrlExterna`, bypass de caché local en Vercel (`process.env.VERCEL !== '1'`) en `src/lib/estado-usuario.ts` y fix de `requireMobileUser` (`!dependencia?.activa`). *(Nota histórica: `limite-intentos.ts` permaneció en memoria en `b004e16` y fue migrado a PostgreSQL `IntentoLogin` en Fase 8 `F8.2`.)*
 - [x] **H1.2 — Integridad, Concurrencia y Cascadas (Disciplina, Staff, Dependencias, CRM, Asistencia):**
   - `disciplina/actions.ts`: `verificarMagicBytes`, exclusión mutua y pertenencia de `eventoId`/`jornadaStaffId` en `radicarExcusa`; `pg_advisory_xact_lock` en `reconciliarActasEnTx`; transiciones atómicas (`updateMany`) en `revisarExcusa`, `levantarLlamado` y `marcarActaFirmada`; `{ timeout: 20_000 }` y captura `P2002` en cierres de asistencia/Staff.
   - Staff y Dependencias: diff incremental que preserva evaluaciones + validación de `jornadaId`/becarios activos en `aprobarSolicitudStaff`; bloqueo de rechazo sobre evaluadas y borrado físico sobre `APROBADA`; `_count.solicitudesStaff` en `eliminarPerfil`; filtro `Student` por documentos relevantes en `solicitudes-staff/queries.ts`; `.max(100)` en `evaluacion.ts`; `.max(MAX_FILAS)` + `{ timeout: 20_000 }` en `importar.ts`; `cambiarClave` hasheando `.trim()`; aviso de clave al recrear usuario en `guardarDependencia`.
@@ -149,7 +149,7 @@ Requerimientos en [PRD.md](PRD.md) §2.9; diseño técnico histórico en [SDD.md
 - [x] **F5.2b — UI de Disciplina:** completado en `f4de11c` *(reemplazado por UI tabular Excel + PDF R2 en Fase 7)*.
 - [x] **F5.3b — UI de CRM:** `ultimoPromedio` y UI de promedios retirados; `ModalHitosBecario.tsx` reemplazado posteriormente por `ModalFichaBecario.tsx` en Fase 6.
 - [x] **F5.4 — Ajustes puntuales UI:** subtítulo de Inicio, botón QR en `conteo-horas`, `Solicitudes Staff` 40%/60%, `MiQr` compacto `1366×768`, `ModalRegistroHoras.tsx` y tipografía en `proyectos/` completados en `f4de11c`.
-- [x] **F5.5 — Reconstrucción de `Horario y Disponibilidad`:** los 7 componentes migrados a Tailwind v4 en `f4de11c` *(queda eliminar el archivo huérfano `src/modules/horario/horario.css` en `Gate 0` `G0.3`)*.
+- [x] **F5.5 — Reconstrucción de `Horario y Disponibilidad`:** los 7 componentes migrados a Tailwind v4 en `f4de11c` *(el archivo huérfano `horario.css` ya fue eliminado en `Gate 0` `G0.3`)*.
 - [x] **F5.6b — Pruebas de permisos:** handlers y ownership cubiertos en `f4de11c` y actualizados en Fase 7.
 
 ### F5.7 — Cierre unificado e integración en `dev` *(Completado en `f4de11c` / mergeado en `main` en `f227950`; ítems de `PlantillaActa`/`pdf-lib`/`ModalHitosBecario` superados por Fases 6–7)*
@@ -160,7 +160,7 @@ Detalle histórico en [SDD.md](SDD.md) §7.5:
 - [x] **F5.7.2 — Backend Disciplina, Staff, R2 & PDF** *(fix 12h AM/PM y `sanitizarNombreArchivo` aplicados en `f4de11c`; `plantillas.ts`/`acta-pdf.ts`/`preview` retirados en Fase 7)*.
 - [x] **F5.7.3 — UI completa de Disciplina** *(aplicado en `f4de11c`; reemplazado por UI tabular Excel + PDF R2 en Fase 7)*.
 - [x] **F5.7.4 — Pulidos UI** *(aplicado en `f4de11c`)*.
-- [x] **F5.7.5 — Cierre de Horario** *(aplicado en `f4de11c`; queda retirar `horario.css` huérfano en `G0.3`)*.
+- [x] **F5.7.5 — Cierre de Horario** *(aplicado en `f4de11c`; `horario.css` ya retirado en `G0.3`)*.
 - [x] **F5.7.6 — Cobertura real de pruebas** *(aplicado en `f4de11c` y actualizado en Fase 7)*.
 - [ ] **F5.7.7 — Verificación manual, limpieza de historial de firma y migración #13 (usuario):** consolidado en **`Gate 0`** (`G0.1` migraciones `#13–#16` en Neon y `G0.2` purga git de `src/assets/acta/firma-directora.png`).
 
@@ -174,7 +174,7 @@ Diseño técnico completo en [SDD.md](SDD.md) §8. **Infraestructura real:** Ver
 > **Cómo empezar a programar:** inicia estrictamente por **`F6.1`** (desbloquea producción de inmediato), sigue con **`F6.2`** (fix CSS de 5 minutos), luego **`F6.3`**, **`F6.4`** y finalmente **`F6.5`**. Ejecuta el checkpoint manual al terminar cada fase (`npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` cuando aplique).
 
 ### F6.1 — Producción Vercel + Neon: `Digest: 962156571` e Hitos CRM *(Consolidado en `Gate 0` — `PlantillaActa` y `ACTA_FIRMA_R2_KEY` fueron retirados en Fase 7)*
-- [ ] Revisar **Vercel → Logs** del deploy en producción y ejecutar el despliegue conjunto de migraciones pendientes (`#13–#16`) vía `DIRECT_URL` + `npm run db:deploy` en **`Gate 0` (`G0.1`)**, verificando `AUTH_TRUST_HOST=true`, `AUTH_URL` y la preservación de `"AsignacionDependencia_becario_activa_key"`.
+- [ ] Revisar **Vercel → Logs** del deploy en producción y ejecutar el despliegue conjunto de migraciones pendientes (`#13–#16`) vía `DIRECT_URL` + `pnpm db:deploy` en **`Gate 0` (`G0.1`)**, verificando `AUTH_TRUST_HOST=true`, `AUTH_URL` y la preservación de `"AsignacionDependencia_becario_activa_key"`.
 - [ ] *Checkpoint F6.1:* abrir `/dashboard/disciplina` como `ADMIN` y `BECARIO` sin error 500; comprobar que `obtenerFichaBecario` / hitos cargan sin fallo en CRM.
 
 ### F6.2 — Proyectos: Eliminar Scrollbar Vertical en Pestañas *(Incidencia 4 — implementado en `d5da468`)*
@@ -248,21 +248,25 @@ Requerimientos en [PRD.md](PRD.md) §2.10; diseño técnico completo (SQL litera
 - [x] *Checkpoint F7.3:* `npx prisma generate`, `npx prisma validate`, `npx tsc --noEmit`, `npm run lint`, `npm test` (`142/142`), `npm run build`.
 
 ### F7.4 — Despliegue en Neon y Verificación en Producción *(usuario)*
-- [ ] Ejecutar `npx prisma migrate status` (con `DIRECT_URL`) y `npm run db:deploy` en Neon.
+- [ ] Ejecutar `pnpm --filter @becatrack/web exec prisma migrate status` (con `DIRECT_URL`) y `pnpm db:deploy` en Neon.
 - [ ] Confirmar que `"AsignacionDependencia_becario_activa_key"` sigue intacto y validar el caso de 6 llamados = 2 actas, carga/visualización/firma de PDF y descarga Excel en `/dashboard/disciplina`.
+
+### F7.5 — Aislamiento Estricto por Periodo y Tabla de Registro de Horas *(Completado en `fc44af8`)*
+- [x] Migración #15 `apps/web/prisma/migrations/20261228000200_periodos_backfill_legacy/migration.sql` y aislamiento estricto transversal por `periodoId` en todos los módulos del dashboard.
+- [x] Tabla administrativa filtrable `apps/web/src/app/(dashboard)/dashboard/registro-horas/TablaRegistroHoras.tsx`.
 
 ---
 
-## Puntos a Seguir — Cierre de Fase 8 (Acciones del Usuario)
+## Puntos a Seguir — Cierre Pre-Release (Fases 8–12.5)
 
 > [!IMPORTANT]
-> **Estado actual en `dev`:** ya quedaron aplicados en el repositorio los cambios de **`G0.3`** (retiro de `deploy.yml` y `horario.css`), **`Paso 8.0a`** (corte físico a `apps/web/`, manifiestos `pnpm@9` de raíz, `packages/contracts/` y `apps/mobile/`, `eslint.boundaries.mjs` y `ci.yml`) y **`F8.7`** (retiro de `contracts-bridge.ts`, cableado `@becatrack/contracts`, unificación de `permissions.ts`, correcciones en `apps/mobile/` y `setActor` completo en `/api/v1/*`).
+> **Estado actual en `dev`:** Fases 8–12 ya están implementadas en código en el monorepo `pnpm@9` (`packages/contracts` con 20 módulos, `apps/web` con 78 rutas `/api/v1/*` + PWA + `/privacidad` y `/soporte`, `apps/mobile` con los 3 roles). La auditoría de drift + `egm-review-loop` (2026-12-28) identificó **10 ajustes técnicos pre-release** consolidados abajo en **Fase 12.5 (`D12.1–D12.10`)**.
 
-**Orden estricto recomendado para cerrar Fase 8 y desbloquear Fase 9:**
+**Orden estricto recomendado antes de publicar en producción y tiendas:**
 
-1. **Paso 1 — `Gate 0` restante (`G0.1`, `G0.2`, `G0.4` — usuario):** aplicar migraciones `#13–#16` en Neon (`G0.1`), purgar `src/assets/acta/firma-directora.png` del historial git (`G0.2`), y configurar secretos en Vercel + regla lifecycle R2 de 24 h en `staging/` (`G0.4`).
-2. **Paso 2 — Cutover Vercel y pruebas manuales de cierre Fase 8 (usuario):** validar PR/Preview con `Root Directory = apps/web`, probar instalación PWA + `/offline` y login/cambio de clave móvil vía LAN/túnel, cambiar `Root Directory = apps/web` + **Ignored Build Step** al mergear `dev → main`.
-3. **Paso 3 — Arrancar Fase 9 (Ola 1 — Demo `BECARIO` + Escáner QR `ADMIN`):** ejecutar `Paso 9.0` (`ACTOR 2` congela contratos de asistencia, horas, staff, disciplina, proyectos y archivos en `packages/contracts`) → merge a `main` → trabajo paralelo `ACTOR 1` (`F9.1–F9.2`) y `ACTOR 2` (`F9.3–F9.4`).
+1. **Paso 1 — Ejecutar `Fase 12.5` (`D12.1–D12.10` — `ACTOR 1` y `ACTOR 2` en paralelo sin solapamiento):** resolver los 5 `Blocker` (deep-links push, OTA `expo-updates`/canales, `seed-store-review.ts`, permiso `CAMERA` y límites serverless `vercel.json`) más los 5 `Major`/higiene.
+2. **Paso 2 — Verificación local + `Gate 0` (`G0.1`, `G0.2`, `G0.4` — usuario):** correr `pnpm prisma:validate && pnpm typecheck && pnpm lint && pnpm test && pnpm build:web`; aplicar migraciones `#13–#16` en Neon (`G0.1`); purgar `src/assets/acta/firma-directora.png` del historial git (`G0.2`); configurar secretos en Vercel + regla lifecycle R2 24 h en `staging/` + CORS/PUT R2 (`G0.4`).
+3. **Paso 3 — Cutover Vercel, pruebas en campo y publicación EAS (usuario):** validar PR/Preview con `Root Directory = apps/web`, probar PWA + `/offline` y los 3 roles en móvil (teléfono y tablet), compilar EAS (`development` → `preview` → `production` `.aab`/`.ipa`), validar `426 APP_UPDATE_REQUIRED`, cambiar `Root Directory = apps/web` + **Ignored Build Step** al mergear `dev → main`.
 
 ---
 
@@ -276,35 +280,35 @@ Diseño técnico detallado (esquemas Prisma, sobre `/api/v1/*`, R2 prefirmado + 
 > - En ejecución paralela, ningún archivo se comparte entre actores: **`ACTOR 1`** es dueño exclusivo de `apps/web/**` y `docs/SDD.md`; **`ACTOR 2`** es dueño exclusivo de `packages/contracts/**` (en `Paso X.0`), `apps/mobile/**`, `README.md`, `docs/PRD.md`, `docs/ROADMAP.md`, `docs/MOBILE_RELEASE.md`, `CONTEXT.md` y `CHANGELOG.md`.
 
 ### Gate 0 — Prerrequisitos de Higiene, Despliegue Neon `#13–#16` y Secretos *(Prioridad 1 — usuario)*
-- [ ] **G0.1 — Estado Neon y migraciones `#13–#16`:** ejecutar `npx prisma migrate status` (`DIRECT_URL`) verificando estado de migraciones `#13`, `#14`, `#15` y `#16` (`20261229000100_mobile_auth_push_ratelimit`) y ejecutar `npm run db:deploy` confirmando preservación de `"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`. Validar `/dashboard/disciplina` (6 llamados = 2 actas, carga/firma PDF, Excel) y CRM (`obtenerFichaBecario`).
+- [ ] **G0.1 — Estado Neon y migraciones `#13–#16`:** ejecutar `pnpm --filter @becatrack/web exec prisma migrate status` (`DIRECT_URL`) verificando estado de migraciones `#13`, `#14`, `#15` y `#16` (`20261229000100_mobile_auth_push_ratelimit`) y ejecutar `pnpm db:deploy` confirmando preservación de `"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`. Validar `/dashboard/disciplina` (6 llamados = 2 actas, carga/firma PDF, Excel) y CRM (`obtenerFichaBecario`). *(No retirar `Usuario.expoPushToken` del esquema hasta después de ejecutar `G0.1`.)*
 - [ ] **G0.2 — Purga git de firma expuesta:** ejecutar `git filter-repo --invert-paths --path src/assets/acta/firma-directora.png`, re-agregar `origin`, comprobar 0 ocurrencias en `git log --all`, force-push coordinado y validar webhook de Vercel.
 - [x] **G0.3 — Limpieza legacy:** eliminados `.github/workflows/deploy.yml` (EC2 legacy) y el archivo huérfano `apps/web/src/modules/horario/horario.css` *(`c:\Users\sebas\Downloads\crm-op\bektrack-mobile` ya no existe)*.
-- [ ] **G0.4 — Variables Vercel y lifecycle R2:** configurar en Vercel `AUTH_TRUST_HOST=true`, `AUTH_URL`, `MOBILE_JWT_SECRET` (≥ 32 chars), `QR_SIGNING_SECRET` (≥ 32 chars), `EXPO_ACCESS_TOKEN`, `MOBILE_MIN_APP_VERSION="1.0.0"`, `MOBILE_LATEST_APP_VERSION="1.0.0"`, y en Cloudflare R2 la regla lifecycle de **24 h únicamente sobre `staging/`**.
+- [ ] **G0.4 — Variables Vercel y lifecycle/CORS R2:** configurar en Vercel `AUTH_TRUST_HOST=true`, `AUTH_URL`, `MOBILE_JWT_SECRET` (≥ 32 chars), `QR_SIGNING_SECRET` (≥ 32 chars), `EXPO_ACCESS_TOKEN`, `MOBILE_MIN_APP_VERSION="1.0.0"`, `MOBILE_LATEST_APP_VERSION="1.0.0"`, verificar co-ubicación regional `cle1` ↔ Neon, y en Cloudflare R2 configurar la regla lifecycle de **24 h únicamente sobre `staging/`** + política CORS/PUT para subidas móviles.
 
 ---
 
-### Fase 8 — Monorepo `pnpm@9`, `@becatrack/contracts`, Seguridad Móvil y Primitivas de Plataforma *(Código y reconciliación `F8.7` completos en `dev`; pendientes `pnpm install`, `Gate 0` externo, cutover Vercel y checkpoint del usuario)*
+### Fase 8 — Monorepo `pnpm@9`, `@becatrack/contracts`, Seguridad Móvil y Primitivas de Plataforma *(Código, `pnpm-lock.yaml` y reconciliación `F8.7` completos en `dev`; pendientes `Gate 0` externo y cutover Vercel)*
 
-#### Paso 8.0a — Corte Estructural Único a Monorepo *(Archivos del repositorio listos; pendiente `pnpm install` + cutover Vercel)*
+#### Paso 8.0a — Corte Estructural Único a Monorepo *(Completado en repositorio; pendiente cutover Vercel)*
 - [x] Reubicar Next.js (`src/`, `prisma/`, `public/`, `tests/`, `next.config.ts`, `tsconfig.json`, `vitest.config.ts`, `eslint.config.mjs`, `.env.example`, etc.) en `apps/web/` (`"name": "@becatrack/web"`, añadido `"typecheck": "tsc --noEmit"`, `"prisma:validate": "prisma validate"`, `"@becatrack/contracts": "workspace:*"`), retirar `package-lock.json` y generar `pnpm-lock.yaml` vía `pnpm install`.
 - [x] Crear en raíz: `package.json` (`dev:web`, `dev:mobile`, `lint`, `typecheck`, `test`, `build:web`), `pnpm-workspace.yaml`, `.npmrc` (`node-linker=isolated`, `shamefully-hoist=false`), `eslint.boundaries.mjs` cableado en `apps/web/eslint.config.mjs`, `packages/contracts/eslint.config.mjs` y `apps/mobile/eslint.config.mjs` (aislando el alcance de TypeScript y ESLint entre `apps/web`, `packages/contracts` y `apps/mobile`).
 - [x] Crear manifiestos faltantes en `packages/contracts/` (`package.json` con `zod@3.24.2` puro, `tsconfig.json`, `vitest.config.ts` para ejecutar `tests/contracts.test.ts`, `eslint.config.mjs`) y `apps/mobile/` (`package.json` Expo SDK 54 + `react@19.1.0` + dependencias fijadas en [SDD.md](SDD.md) §10.4, `tsconfig.json`, `app.json` con `"version": "1.0.0"`, `metro.config.js` monorepo, `eslint.config.mjs`).
 - [x] Actualizar `apps/web/next.config.ts` (`outputFileTracingRoot: path.join(__dirname, '../..')`, `transpilePackages: ['@becatrack/contracts']`), `apps/web/vitest.config.ts`, `.gitignore` y `.github/workflows/ci.yml` (`[dev, main]`, `pnpm@9`, jobs `prisma-guard`/`contracts`/`web`/`mobile` + guard CI anti-`DROP INDEX` para `AsignacionDependencia_becario_activa_key`, `ProyectoMiembro` y `Usuario_admin_activo`).
 - [ ] Cutover seguro Vercel: validar PR en proyecto Preview temporal con `Root Directory = apps/web` y, al mergear a `main`, cambiar atómicamente `Root Directory = apps/web` + **Ignored Build Step** (`git diff HEAD^ HEAD --quiet -- apps/web packages/contracts`) y borrar el proyecto temporal.
 
-#### Paso 8.0b — Congelación de Contratos Fase 8 *(Completado por `ACTOR 2` en `e519e6c` / mergeado en `8c6dc50`)*
-- [x] Crear `packages/contracts/src/{enums,errors,common,permissions,auth,push,meta}.ts`, `packages/contracts/tests/contracts.test.ts` y exportar en `packages/contracts/src/index.ts` (los **16** enums de Prisma sin `@prisma/client`; `LoginRequestSchema` con `z.string().trim().min(1)` sin `.email()` para aceptar `'admin'`; `ChangePasswordResponseSchema.session?` para rotación opcional tras `tokenVersion`). *(Falta cablear `package.json`/`tsconfig.json`/`vitest` en `Paso 8.0a` y alinear `SemverLikeSchema`/`.max(512)` en `F8.7.1`.)*
+#### Paso 8.0b — Congelación de Contratos Fase 8 *(Completado por `ACTOR 2` en `e519e6c` / mergeado en `8c6dc50`, cableado y alineado en `Paso 8.0a` y `F8.7.1`)*
+- [x] Crear `packages/contracts/src/{enums,errors,common,permissions,auth,push,meta}.ts`, `packages/contracts/tests/contracts.test.ts` y exportar en `packages/contracts/src/index.ts` (los **16** enums de Prisma sin `@prisma/client`; `LoginRequestSchema` con `z.string().trim().min(1)` sin `.email()` para aceptar `'admin'`; `ChangePasswordResponseSchema.session?` para rotación opcional tras `tokenVersion`).
 
-#### ACTOR 1 — Esquema #16, Seguridad/Push/R2, Primitivas `/api/v1/*`, PWA y SDD *(Completado en `557e485` / mergeado en `8c6dc50` en layout raíz)*
+#### ACTOR 1 — Esquema #16, Seguridad/Push/R2, Primitivas `/api/v1/*`, PWA y SDD *(Completado en `557e485` / reubicado en `apps/web/` en `Paso 8.0a` y reconciliado en `F8.7.2`)*
 - [x] **F8.1 — Migración #16 y `db.ts`:** añadidos en `prisma/schema.prisma` `Usuario.tokenVersion`, 4 enums nuevos (`ProveedorPush`, `PlataformaMovil`, `EstadoUploadIntent`, `ParticionCuotaR2`) y 4 modelos nuevos (`SesionMovil`, `DispositivoPush`, `IntentoLogin`, `UploadIntentR2`, todos `onDelete: Cascade`); creada `prisma/migrations/20261229000100_mobile_auth_push_ratelimit/migration.sql` con backfill idempotente de `Usuario.expoPushToken`; actualizado `src/lib/db.ts` (`CURRENT_SCHEMA_VERSION = 'v14-mobile-auth-push'`, singleton cacheado también en producción).
 - [x] **F8.2 — Auth, rate limit async, CSRF y token QR v2:** migrado `src/lib/limite-intentos.ts` a `db.intentoLogin` (`async`) + `src/lib/acceso.ts` (`await` + `verificarAccesoConContexto`); ampliado `src/lib/estado-usuario.ts` (`tokenVersion`, `debeCambiarClave`, `becarioId`, `dependenciaId`); actualizado `src/lib/mobile-auth.ts` (Access JWT 15 min `MOBILE_JWT_SECRET` + Refresh opaco 30 d rotatorio en `SesionMovil`); añadido `requireApiActor` + CSRF en `src/lib/api-guards.ts`; actualizado `src/modules/asistencia/token.ts` (v2 con `nbfMs`, `QR_SIGNING_SECRET`, lote de 8 tokens y `no_vigente` en `procesar-escaneo.ts`).
-- [x] **F8.3 — Infraestructura `/api/v1/*`, R2 prefirmado, Push y `cuenta/service.ts`:** creados `src/lib/{service-result,logger,post-response,api-v1,push-transport,pusher-auth,contracts-bridge}.ts` y `src/modules/cuenta/service.ts` (delegado desde `cuenta/actions.ts`, con revocación en `crm`/`dependencias`); ampliados `src/lib/r2.ts` (`HEAD`, `Range`, `CopyObject`, URLs prefirmadas GET/PUT SigV4), `src/lib/r2-quota.ts` (`UploadIntentR2` + `obtenerUsoProyectosR2`) y `src/lib/expo-push.ts`. *(Retiro de `contracts-bridge.ts` y unificación de `permissions.ts` pasan a `F8.7.2` tras `Paso 8.0a`.)*
+- [x] **F8.3 — Infraestructura `/api/v1/*`, R2 prefirmado, Push y `cuenta/service.ts`:** creados `src/lib/{service-result,logger,post-response,api-v1,push-transport,pusher-auth}.ts` y `src/modules/cuenta/service.ts` (delegado desde `cuenta/actions.ts`, con revocación en `crm`/`dependencias`); ampliados `src/lib/r2.ts` (`HEAD`, `Range`, `CopyObject`, URLs prefirmadas GET/PUT SigV4), `src/lib/r2-quota.ts` (`UploadIntentR2` + `obtenerUsoProyectosR2`) y `src/lib/expo-push.ts` *(bridge temporal retirado y `permissions.ts` unificado en `F8.7.2`)*.
 - [x] **F8.4 — Endpoints base `/api/v1/*`, retiro `/api/mobile/*`, pruebas y SDD:** creadas las 10 rutas `src/app/api/v1/{auth/{login,refresh,logout,me},cuenta/password,push/{dispositivos,prueba},realtime/pusher/auth,health,meta/client-policy}/route.ts`; eliminadas las 5 rutas `src/app/api/mobile/**`; creadas `tests/api-v1-auth-push.test.ts` y `tests/contracts-parity.test.ts`; actualizados `.env.example`, suites afectadas y `docs/SDD.md`.
-- [x] **F8.4b — Integración PWA instalable *(sin dependencias npm)*:** creados `src/app/manifest.ts`, `public/sw.js` (`network-only` en `/api/*`, `/dashboard/*` y cross-origin/R2), `src/app/offline/page.tsx`, `src/components/pwa/PwaRegister.tsx` e íconos `public/icons/{icon-192,icon-512,icon-maskable-512}.png`; montado `PwaRegister` + `viewport.themeColor` en `src/app/layout.tsx` y añadidas cabeceras `/sw.js` en `next.config.ts`. *(Se reubican en `apps/web/` durante `Paso 8.0a`.)*
+- [x] **F8.4b — Integración PWA instalable *(sin dependencias npm, en `apps/web/`)*:** creados `apps/web/src/app/manifest.ts`, `apps/web/public/sw.js` (`network-only` en `/api/*`, `/dashboard/*` y cross-origin/R2), `apps/web/src/app/offline/page.tsx`, `apps/web/src/components/pwa/PwaRegister.tsx` e íconos `apps/web/public/icons/{icon-192,icon-512,icon-maskable-512}.png`; montado `PwaRegister` + `viewport.themeColor` en `apps/web/src/app/layout.tsx` y añadidas cabeceras `/sw.js` en `apps/web/next.config.ts`.
 
-#### ACTOR 2 — Shell Base `apps/mobile` y Documentación Base *(Completado en `e519e6c` / mergeado en `8c6dc50`)*
-- [x] **F8.5 — Fundamentos cliente móvil:** creados `apps/mobile/src/theme/tokens.ts`, `apps/mobile/src/lib/{api-client,auth-store,query-client,push-client}.ts`, `apps/mobile/app/{_layout,login,cambiar-clave,actualizacion-requerida}.tsx`, `apps/mobile/app/(app)/{_layout,cuenta}.tsx` y `apps/mobile/eas.json`. *(Ajustes post-merge de tipos/versión/desregistro push pasan a `F8.7.3`.)*
-- [x] **F8.6 — Documentación:** actualizados `README.md`, `docs/PRD.md`, `docs/SDD.md`, `docs/ROADMAP.md`, `CONTEXT.md` y `CHANGELOG.md` + auditoría `2026-12-28_DRIFT_REPORT.md`.
+#### ACTOR 2 — Shell Base `apps/mobile` y Documentación Base *(Completado en `e519e6c` / reconciliado en `F8.7.3`)*
+- [x] **F8.5 — Fundamentos cliente móvil:** creados `apps/mobile/src/theme/tokens.ts`, `apps/mobile/src/lib/{api-client,auth-store,query-client,push-client}.ts`, `apps/mobile/app/{_layout,login,cambiar-clave,actualizacion-requerida}.tsx`, `apps/mobile/app/(app)/{_layout,cuenta}.tsx` y `apps/mobile/eas.json`.
+- [x] **F8.6 — Documentación:** actualizados `README.md`, `docs/PRD.md`, `docs/SDD.md`, `docs/ROADMAP.md`, `CONTEXT.md` y `CHANGELOG.md`.
 
 #### F8.7 — Reconciliación Post-Merge `ACTOR 1` ↔ `ACTOR 2` y Retiro de `contracts-bridge.ts` *(Completado)*
 - [x] **F8.7.1 — Alinear esquemas en `packages/contracts/src/auth.ts`:** aplicado `SemverLikeSchema` en `LoginRequestSchema.appVersion` y `RefreshRequestSchema.appVersion`, añadido `.max(512)` a `RefreshRequestSchema.refreshToken` y `LogoutRequestSchema.{refreshToken,pushToken}`, y actualizado `packages/contracts/tests/contracts.test.ts`.
@@ -312,76 +316,104 @@ Diseño técnico detallado (esquemas Prisma, sobre `/api/v1/*`, R2 prefirmado + 
 - [x] **F8.7.3 — Ajustes de integración en `apps/mobile`:**
   - En `apps/mobile/src/lib/api-client.ts`: tipados `registerPushDevice` como `apiRequest<PushDevice>` y `unregisterPushDevice` como `apiRequest<{ ok: true; desactivados: number }>`, y actualizado el fallback `getAppVersion()` a `'1.0.0'`.
   - En `apps/mobile/app/cambiar-clave.tsx`: `unregisterCurrentPushDevice()` ahora se ejecuta **antes** de invocar `apiV1.changePassword()` (restaurando el registro si la solicitud falla o si se recibe sesión rotada) para evitar el `401` tras incrementarse `tokenVersion`.
-- [x] **F8.7.4 — Trazabilidad completa en logs `/api/v1/*` (`apps/web`):** añadido `setActor(...)` en los 6 endpoints restantes (`auth/login`, `auth/refresh`, `auth/me`, `cuenta/password`, `push/prueba`, `realtime/pusher/auth`).
+- [x] **F8.7.4 — Trazabilidad en endpoints autenticados `/api/v1/*` (`apps/web`):** añadido `setActor(...)` en los 6 endpoints autenticados restantes (`auth/login`, `auth/refresh`, `auth/me`, `cuenta/password`, `push/prueba`, `realtime/pusher/auth`); `meta/client-policy` permanece público sin `setActor`.
 
 #### Integración y Checkpoint Final — Fase 8 *(Ejecutado por el usuario)*
 - [x] Verificación completa del monorepo en verde: `pnpm install` (`pnpm-lock.yaml`), `pnpm prisma:validate`, `pnpm --filter @becatrack/web exec prisma generate`, `pnpm typecheck` (`3/3`), `pnpm lint` (`3/3`, 0 errores), `pnpm test` (**169/169**: `9/9` en `@becatrack/contracts` + `160/160` en `@becatrack/web`) y `pnpm build:web` (`29/29` páginas).
-- [ ] Verificar instalación PWA + `/offline` en `apps/web`, probar `GET /api/v1/health`, `GET /api/v1/meta/client-policy` y login/cambio de clave desde `apps/mobile` vía LAN/túnel, y mergear `dev → main` antes de abrir **Fase 9 (`Paso 9.0`)**. *(`2026-12-28_DRIFT_REPORT.md` ya fue eliminado al completarse `F8.7`.)*
+- [ ] Verificar instalación PWA + `/offline` en `apps/web`, probar `GET /api/v1/health`, `GET /api/v1/meta/client-policy` y login/cambio de clave desde `apps/mobile` vía LAN/túnel, y mergear `dev → main` tras cerrar `Fase 12.5`.
 
 ---
 
 ### Fase 9 — Ola 1: Extracción `service.ts` Core + App Móvil Demo (`BECARIO` Completo + `ADMIN` QR en Vivo)
 
-#### Paso 9.0 — Congelación de Contratos Fase 9 *(Secuencial `ACTOR 2` en `main`)*
-- [ ] Crear `packages/contracts/src/{asistencia,horas,staff,disciplina,proyectos,archivos}.ts`; actualizar `packages/contracts/src/index.ts` y `packages/contracts/tests/contracts.test.ts`.
+#### Paso 9.0 — Congelación de Contratos Fase 9 *(Completado)*
+- [x] Crear `packages/contracts/src/{asistencia,horas,staff,disciplina,proyectos,archivos}.ts`; actualizar `packages/contracts/src/index.ts` y `packages/contracts/tests/contracts.test.ts`.
 
-#### ACTOR 1 — Servicios Core Ola 1 y Endpoints `/api/v1/*` *(Paralelo tras 9.0)*
-- [ ] **F9.1 — Extracción `service.ts`:** crear `apps/web/src/modules/asistencia/service.ts` (lote QR 8 tokens + CRUD eventos + calendario por rol con IDs), `horas/service.ts` (resumen becario), `solicitudes-staff/service.ts` (turnos becario), `disciplina/service.ts` (becario + excusas 2-step R2 + `firmarActaBecario`) y `proyectos/service.ts` (becario + evidencias 2-step R2 + tareas propias); actualizar `asistencia/{procesar-escaneo,queries,actions}.ts`, `disciplina/actions.ts` y `proyectos/{actions,tareas}.ts` como adaptadores delgados web.
-- [ ] **F9.2 — Rutas `/api/v1/*` Ola 1, pruebas y SDD:** crear `apps/web/src/app/api/v1/becario/{inicio,horas,apoyos-staff,disciplina}/route.ts`, `asistencia/{qr-lote,escanear}/route.ts`, `eventos/route.ts`, `eventos/[id]/route.ts`, `eventos/activos/route.ts`, `calendario/route.ts`, `disciplina/excusas/{upload-intent,upload-commit}/route.ts`, `disciplina/actas/[id]/firmar/route.ts`, `proyectos/route.ts`, `proyectos/[id]/route.ts`, `proyectos/[id]/evidencias/{upload-intent,upload-commit,enlace}/route.ts`, `proyectos/[id]/etapas/[etapaId]/enviar-revision/route.ts`, `proyectos/tareas/[id]/route.ts`, `archivos/[tipo]/[id]/url-descarga/route.ts`; crear `apps/web/tests/api-v1-ola1.test.ts` y actualizar `docs/SDD.md` (§10.2).
+#### ACTOR 1 — Servicios Core Ola 1 y Endpoints `/api/v1/*` *(Completado)*
+- [x] **F9.1 — Extracción `service.ts`:** crear `apps/web/src/modules/asistencia/service.ts` (lote QR 8 tokens + CRUD eventos + calendario por rol con IDs), `horas/service.ts` (resumen becario), `solicitudes-staff/service.ts` (turnos becario), `disciplina/service.ts` (becario + excusas 2-step R2 + `firmarActaBecario`) y `proyectos/service.ts` (becario + evidencias 2-step R2 + tareas propias); actualizar `asistencia/{procesar-escaneo,queries,actions}.ts`, `disciplina/actions.ts` y `proyectos/{actions,tareas}.ts` como adaptadores delgados web.
+- [x] **F9.2 — Rutas `/api/v1/*` Ola 1, pruebas y SDD:** crear `apps/web/src/app/api/v1/becario/{inicio,horas,apoyos-staff,disciplina}/route.ts`, `asistencia/{qr-lote,escanear}/route.ts`, `eventos/route.ts`, `eventos/[id]/route.ts`, `eventos/activos/route.ts`, `calendario/route.ts`, `disciplina/excusas/{upload-intent,upload-commit}/route.ts`, `disciplina/actas/[id]/firmar/route.ts`, `proyectos/route.ts`, `proyectos/[id]/route.ts`, `proyectos/[id]/evidencias/{upload-intent,upload-commit,enlace}/route.ts`, `proyectos/[id]/etapas/[etapaId]/enviar-revision/route.ts`, `proyectos/tareas/[id]/route.ts`, `archivos/[tipo]/[id]/url-descarga/route.ts`; crear `apps/web/tests/api-v1-ola1.test.ts` y actualizar `docs/SDD.md` (§10.5).
 
-#### ACTOR 2 — Pantallas `BECARIO`, Escáner QR `ADMIN` y EAS Dev Build *(Paralelo tras 9.0)*
-- [ ] **F9.3 — Helpers nativos y vistas `BECARIO`:** crear `apps/mobile/src/lib/{media-compress,r2-upload,pusher-client,deep-links}.ts`, `apps/mobile/app/(app)/(becario)/{_layout,index,calendario,apoyos-staff,horas,disciplina}.tsx` y `apps/mobile/app/(app)/(becario)/proyectos/{index,[id]}.tsx`.
-- [ ] **F9.4 — Escáner QR `ADMIN` y docs:** crear `apps/mobile/app/(app)/(admin)/_layout.tsx` y `apps/mobile/app/(app)/(admin)/escanear/{index,[eventoId]}.tsx` (Pusher acotado a foco + `AppState`); actualizar `apps/mobile/app/(app)/_layout.tsx`, `apps/mobile/app.json` (`becatrack://` + permisos cámara), `CONTEXT.md`, `CHANGELOG.md` y `docs/ROADMAP.md`.
+#### ACTOR 2 — Pantallas `BECARIO`, Escáner QR `ADMIN` y EAS Dev Build *(Completado en código)*
+- [x] **F9.3 — Helpers nativos y vistas `BECARIO`:** crear `apps/mobile/src/lib/{media-compress,r2-upload,pusher-client,deep-links,dates}.ts`, `apps/mobile/src/components/{icons,ui}.tsx`, `apps/mobile/app/(app)/(becario)/{_layout,index,calendario,apoyos-staff,horas,disciplina}.tsx` y `apps/mobile/app/(app)/(becario)/proyectos/{index,[id]}.tsx`.
+- [x] **F9.4 — Escáner QR `ADMIN` y docs:** crear `apps/mobile/app/(app)/(admin)/_layout.tsx` y `apps/mobile/app/(app)/(admin)/escanear/{index,[eventoId]}.tsx` (Pusher acotado a foco + `AppState`); actualizar `apps/mobile/app/(app)/_layout.tsx`, `apps/mobile/app.json` (`becatrack://` + permisos cámara), `CONTEXT.md`, `CHANGELOG.md` y `docs/ROADMAP.md`.
 
-#### Integración y Checkpoint — Fase 9
-- [ ] Gate completo monorepo + demo funcional en Expo Go + primer **EAS Development Build APK** validando push reales vía `POST /api/v1/push/prueba` sobre FCM v1.
+#### Integración y Checkpoint — Fase 9 *(usuario)*
+- [ ] Gate completo monorepo (`pnpm prisma:validate && pnpm typecheck && pnpm lint && pnpm test && pnpm build:web`) + demo funcional en Expo Go + primer **EAS Development Build APK** validando push reales vía `POST /api/v1/push/prueba` sobre FCM v1.
 
 ---
 
 ### Fase 10 — Ola 2: Extracción `service.ts` (Dependencias, Staff, Horas y Cierre Jornada) + Módulo `DEPENDENCIA` + APK Preview
 
-#### Paso 10.0 — Congelación de Contratos Fase 10 *(Secuencial `ACTOR 2` en `main`)*
-- [ ] Crear `packages/contracts/src/dependencias.ts`; ampliar `packages/contracts/src/{horas,staff,disciplina,index}.ts` y `packages/contracts/tests/contracts.test.ts`.
+#### Paso 10.0 — Congelación de Contratos Fase 10 *(Completado)*
+- [x] Crear `packages/contracts/src/dependencias.ts`; ampliar `packages/contracts/src/{horas,staff,disciplina,index}.ts` y `packages/contracts/tests/contracts.test.ts`.
 
-#### ACTOR 1 — Servicios Ola 2, Push de Negocio y `/api/v1/*` *(Paralelo tras 10.0)*
-- [ ] **F10.1 — Extracción `service.ts`:** crear `apps/web/src/modules/dependencias/service.ts` (CRUD, `alternarActiva`, `cambiarClave` incl. masivo `null` con `TextEncoder` y revocación `SesionMovil`, `eliminarPerfil`, asignar/quitar/trasladar; mantiene `dependencias/importar.ts` web-only); ampliar `horas/service.ts` (`registrarHoras`, `eliminarRegistroHoras`, `obtenerConteoHorasAdmin`), `solicitudes-staff/service.ts` (crear/aprobar/rechazar/eliminar/valoraciones) y `disciplina/service.ts` (`cerrarJornadaStaffService` preservando `reconciliarActasEnTx` y `bloquearActas`); delegar desde `horas/actions.ts`, `solicitudes-staff/actions.ts`, `disciplina/actions.ts` y `dependencias/actions.ts` migrando push a `notificarUsuariosPush`.
-- [ ] **F10.2 — Rutas `/api/v1/*` Ola 2, pruebas y SDD:** crear `apps/web/src/app/api/v1/dependencia/inicio/route.ts`, `horas/registros/route.ts`, `horas/registros/[id]/route.ts`, `horas/conteo/route.ts`, `staff/solicitudes/route.ts`, `staff/solicitudes/[id]/route.ts`, `staff/solicitudes/[id]/{aprobar,rechazar,valoraciones}/route.ts`, `staff/jornadas/[id]/cerrar/route.ts`, `dependencias/route.ts`, `dependencias/[id]/route.ts`, `dependencias/[id]/asignaciones/route.ts`, `dependencias/[id]/asignaciones/[becarioId]/route.ts`, `dependencias/asignaciones/trasladar/route.ts`; crear `apps/web/tests/api-v1-ola2.test.ts`; actualizar `tests/{cierre-tecnico,dependencias}.test.ts` y `docs/SDD.md` (§10.3).
+#### ACTOR 1 — Servicios Ola 2, Push de Negocio y `/api/v1/*` *(Completado)*
+- [x] **F10.1 — Extracción `service.ts`:** crear `apps/web/src/modules/dependencias/service.ts` (CRUD, `alternarActiva`, `cambiarClave` incl. masivo `null` con `TextEncoder` y revocación `SesionMovil`, `eliminarPerfil`, asignar/quitar/trasladar; mantiene `dependencias/importar.ts` web-only); ampliar `horas/service.ts` (`registrarHoras`, `eliminarRegistroHoras`, `obtenerConteoHorasAdmin`), `solicitudes-staff/service.ts` (crear/aprobar/rechazar/eliminar/valoraciones) y `disciplina/service.ts` (`cerrarJornadaStaffService` preservando `reconciliarActasEnTx` y `bloquearActas`); delegar desde `horas/actions.ts`, `solicitudes-staff/actions.ts`, `disciplina/actions.ts` y `dependencias/actions.ts` migrando push a `notificarUsuariosPush`.
+- [x] **F10.2 — Rutas `/api/v1/*` Ola 2, pruebas y SDD:** crear `apps/web/src/app/api/v1/dependencia/inicio/route.ts`, `horas/registros/route.ts`, `horas/registros/[id]/route.ts`, `horas/conteo/route.ts`, `staff/solicitudes/route.ts`, `staff/solicitudes/[id]/route.ts`, `staff/solicitudes/[id]/{aprobar,rechazar,valoraciones}/route.ts`, `staff/jornadas/[id]/cerrar/route.ts`, `dependencias/route.ts`, `dependencias/[id]/route.ts`, `dependencias/[id]/asignaciones/route.ts`, `dependencias/[id]/asignaciones/[becarioId]/route.ts`, `dependencias/asignaciones/trasladar/route.ts`; crear `apps/web/tests/api-v1-ola2.test.ts` y actualizar `docs/SDD.md` (§10.5).
 
-#### ACTOR 2 — UI `DEPENDENCIA`, Staff/Horas `ADMIN`, Sentry y APK Preview *(Paralelo tras 10.0)*
-- [ ] **F10.3 — Vistas `DEPENDENCIA` y `ADMIN` operativo:** crear `apps/mobile/src/lib/crash-reporting.ts` (`@sentry/react-native`), `apps/mobile/app/(app)/(dependencia)/{_layout,index,registro-horas,solicitudes-staff,calendario}.tsx`, `apps/mobile/app/(app)/(admin)/staff/{index,[id]}.tsx` y `apps/mobile/app/(app)/(admin)/horas/index.tsx`; actualizar `apps/mobile/app/(app)/_layout.tsx`, `apps/mobile/app/(app)/(admin)/_layout.tsx`, `apps/mobile/app.json`, `CONTEXT.md`, `CHANGELOG.md` y `docs/ROADMAP.md`.
+#### ACTOR 2 — UI `DEPENDENCIA`, Staff/Horas `ADMIN` y Telemetría *(Completado en código)*
+- [x] **F10.3 — Vistas `DEPENDENCIA` y `ADMIN` operativo:** crear `apps/mobile/src/lib/crash-reporting.ts`, `apps/mobile/app/(app)/(dependencia)/{_layout,index,registro-horas,solicitudes-staff,calendario}.tsx`, `apps/mobile/app/(app)/(admin)/staff/{index,[id]}.tsx` y `apps/mobile/app/(app)/(admin)/horas/index.tsx`; actualizar `apps/mobile/app/(app)/_layout.tsx`, `apps/mobile/app/(app)/(admin)/_layout.tsx`, `apps/mobile/app.json`, `CONTEXT.md`, `CHANGELOG.md` y `docs/ROADMAP.md`.
 
-#### Integración y Checkpoint — Fase 10
+#### Integración y Checkpoint — Fase 10 *(usuario)*
 - [ ] Gate completo monorepo + compilar **APK `preview`** vía EAS y probar en campo con los 3 roles.
 
 ---
 
 ### Fase 11 — Ola 3: Extracción `service.ts` Admin Restante + Paridad Móvil `ADMIN`
 
-#### Paso 11.0 — Congelación de Contratos Fase 11 *(Secuencial `ACTOR 2` en `main`)*
-- [ ] Crear `packages/contracts/src/{crm,periodos,tareas,metricas,horario,semaforo}.ts`; ampliar `packages/contracts/src/{disciplina,proyectos,index}.ts` y `packages/contracts/tests/contracts.test.ts`.
+#### Paso 11.0 — Congelación de Contratos Fase 11 *(Completado)*
+- [x] Crear `packages/contracts/src/{crm,periodos,tareas,metricas,horario,semaforo}.ts`; ampliar `packages/contracts/src/{disciplina,proyectos,index}.ts` y `packages/contracts/tests/contracts.test.ts`.
 
-#### ACTOR 1 — Servicios Admin Restantes, Builders Excel y `/api/v1/*` *(Paralelo tras 11.0)*
-- [ ] **F11.1 — Extracción `service.ts` y queries:** crear `apps/web/src/modules/crm/service.ts` (`editarBecario` revoca `SesionMovil` si recibe `nuevaClave` y usa `TextEncoder`), `periodos/service.ts`, `tareas/service.ts`, `metricas/queries.ts` (13 agregaciones extraídas de `metricas/page.tsx`), `horario/queries.ts` (solo lectura; `horario/actions.ts` queda web-only), `proyectos/exportar.ts` y `asistencia/exportar.ts`; completar ramas Admin de `disciplina/service.ts` y `proyectos/service.ts`; delegar desde `disciplina/actions.ts`, `proyectos/{actions,tareas}.ts`, `crm/actions.ts`, `periodos/actions.ts`, `tareas/actions.ts`, `metricas/page.tsx`, `api/proyectos/exportar/route.ts` y `dashboard/eventos/[id]/exportar/route.ts`; reutilizar `@becatrack/contracts` en `proyectos-etiquetas.ts` y `tareas/semaforo.ts`.
-- [ ] **F11.2 — Rutas `/api/v1/*` Ola 3, pruebas y SDD:** crear `apps/web/src/app/api/v1/admin/inicio/route.ts`, `eventos/[id]/cerrar-asistencia/route.ts`, `disciplina/admin/route.ts`, `disciplina/excusas/[id]/revisar/route.ts`, `disciplina/llamados/route.ts`, `disciplina/llamados/[id]/levantar/route.ts`, `disciplina/actas/{upload-intent,upload-commit}/route.ts`, `disciplina/actas/[id]/{visibilidad,marcar-firmada,revocar}/route.ts`, `proyectos/[id]/{gestion,miembros,etapas}/route.ts`, `proyectos/[id]/etapas/reordenar/route.ts`, `proyectos/[id]/etapas/[etapaId]/revisar/route.ts`, `proyectos/[id]/tareas/route.ts`, `proyectos/carga/route.ts`, `crm/becarios/route.ts`, `crm/becarios/[id]/route.ts`, `crm/becarios/[id]/{seguimientos,horas-requeridas,servicio-periodo}/route.ts`, `periodos/route.ts`, `periodos/[id]/route.ts`, `tareas/route.ts`, `tareas/[id]/route.ts`, `metricas/route.ts`, `horario/disponibilidad/route.ts`, `exportar/{proyectos,disciplina}/route.ts` y `exportar/eventos/[id]/route.ts`; ampliar `api/v1/proyectos/route.ts` (`POST`) y `api/v1/proyectos/tareas/[id]/route.ts` (`DELETE`); crear `apps/web/tests/api-v1-ola3.test.ts` y actualizar `docs/SDD.md` (§10.4).
+#### ACTOR 1 — Servicios Admin Restantes, Builders Excel y `/api/v1/*` *(Completado)*
+- [x] **F11.1 — Extracción `service.ts` y queries:** crear `apps/web/src/modules/crm/service.ts` (`editarBecario` revoca `SesionMovil` si recibe `nuevaClave` y usa `TextEncoder`), `periodos/service.ts`, `tareas/service.ts`, `metricas/queries.ts` (13 agregaciones extraídas de `metricas/page.tsx`), `horario/queries.ts` (solo lectura; `horario/actions.ts` queda web-only), `proyectos/exportar.ts` y `asistencia/exportar.ts`; completar ramas Admin de `disciplina/service.ts` y `proyectos/service.ts`; delegar desde `disciplina/actions.ts`, `proyectos/{actions,tareas}.ts`, `crm/actions.ts`, `periodos/actions.ts`, `tareas/actions.ts`, `metricas/page.tsx`, `api/proyectos/exportar/route.ts` y `dashboard/eventos/[id]/exportar/route.ts`; reutilizar `@becatrack/contracts` en `proyectos-etiquetas.ts` y `tareas/semaforo.ts`.
+- [x] **F11.2 — Rutas `/api/v1/*` Ola 3, pruebas y SDD:** crear `apps/web/src/app/api/v1/admin/inicio/route.ts`, `eventos/[id]/cerrar-asistencia/route.ts`, `disciplina/admin/route.ts`, `disciplina/excusas/[id]/revisar/route.ts`, `disciplina/llamados/route.ts`, `disciplina/llamados/[id]/levantar/route.ts`, `disciplina/actas/{upload-intent,upload-commit}/route.ts`, `disciplina/actas/[id]/{visibilidad,marcar-firmada,revocar}/route.ts`, `proyectos/[id]/{gestion,miembros,etapas}/route.ts`, `proyectos/[id]/etapas/reordenar/route.ts`, `proyectos/[id]/etapas/[etapaId]/revisar/route.ts`, `proyectos/[id]/tareas/route.ts`, `proyectos/carga/route.ts`, `crm/becarios/route.ts`, `crm/becarios/[id]/route.ts`, `crm/becarios/[id]/{seguimientos,horas-requeridas,servicio-periodo}/route.ts`, `periodos/route.ts`, `periodos/[id]/route.ts`, `tareas/route.ts`, `tareas/[id]/route.ts`, `metricas/route.ts`, `horario/disponibilidad/route.ts`, `exportar/{proyectos,disciplina}/route.ts` y `exportar/eventos/[id]/route.ts`; ampliar `api/v1/proyectos/route.ts` (`POST`) y `api/v1/proyectos/tareas/[id]/route.ts` (`DELETE`); crear `apps/web/tests/api-v1-ola3.test.ts` y actualizar `docs/SDD.md` (§10.5).
 
-#### ACTOR 2 — UI `ADMIN` Completa, Share Sheet y Cierre Documental *(Paralelo tras 11.0)*
-- [ ] **F11.3 — Vistas `ADMIN` y exportaciones móviles:** crear `apps/mobile/src/lib/share-export.ts`, `apps/mobile/app/(app)/(admin)/{index,mas}.tsx`, `eventos/{index,[id]}.tsx`, `disciplina/index.tsx`, `proyectos/{index,[id]}.tsx`, `crm/{index,[id]}.tsx`, `dependencias/index.tsx`, `periodos/index.tsx`, `tareas/index.tsx`, `metricas/index.tsx` y `horario/index.tsx` (solo consulta con aviso web-only para carga masiva); actualizar `apps/mobile/app/(app)/_layout.tsx`, `apps/mobile/app/(app)/(admin)/_layout.tsx`, `docs/PRD.md` (§2.11), `docs/ROADMAP.md`, `CONTEXT.md` y `CHANGELOG.md`.
+#### ACTOR 2 — UI `ADMIN` Completa, Share Sheet y Cierre Documental *(Completado en código)*
+- [x] **F11.3 — Vistas `ADMIN` y exportaciones móviles:** crear `apps/mobile/src/lib/share-export.ts`, `apps/mobile/app/(app)/(admin)/{index,mas}.tsx`, `eventos/{index,[id]}.tsx`, `disciplina/index.tsx`, `proyectos/{index,[id]}.tsx`, `crm/{index,[id]}.tsx`, `dependencias/index.tsx`, `periodos/index.tsx`, `tareas/index.tsx`, `metricas/index.tsx` y `horario/index.tsx` (solo consulta con aviso web-only para carga masiva); actualizar `apps/mobile/app/_layout.tsx`, `apps/mobile/app/(app)/_layout.tsx`, `apps/mobile/app/(app)/(admin)/_layout.tsx`, `docs/PRD.md` (§2.11), `docs/ROADMAP.md`, `CONTEXT.md` y `CHANGELOG.md`.
 
-#### Integración y Checkpoint — Fase 11
+#### Integración y Checkpoint — Fase 11 *(usuario)*
 - [ ] Gate completo monorepo + validación manual en teléfono y tablet (`< 768 px` y `>= 768 px`).
 
 ---
 
 ### Fase 12 — Publicación en Tiendas Oficiales (Google Play y Apple App Store)
 
-#### ACTOR 1 — Compliance Técnico, Páginas Legales y Telemetría Producción
-- [ ] **F12.1:** crear `apps/web/src/app/privacidad/page.tsx`, `apps/web/src/app/soporte/page.tsx` (Guideline 5.1.1(v)) y `apps/web/prisma/seed-store-review.ts` (3 cuentas demo); actualizar `apps/web/src/app/api/v1/meta/client-policy/route.ts`, `apps/web/src/app/api/v1/health/route.ts` (uso R2 `ADMIN` vía `obtenerUsoDisciplinaR2` + `obtenerUsoProyectosR2`) y `docs/SDD.md` (§10.5).
+#### ACTOR 1 — Compliance Técnico, Páginas Legales y Telemetría Producción *(Completado; ajuste `seed-store-review.ts` en `Fase 12.5` `D12.3`)*
+- [x] **F12.1:** crear `apps/web/src/app/privacidad/page.tsx`, `apps/web/src/app/soporte/page.tsx` (Guideline 5.1.1(v)) y `apps/web/prisma/seed-store-review.ts` *(requiere fix `D12.3` antes de usarse en revisión)*; enlazar `/privacidad` y `/soporte` en el pie de `apps/web/src/app/page.tsx`; actualizar `apps/web/src/app/api/v1/meta/client-policy/route.ts`, `apps/web/src/app/api/v1/health/route.ts` (uso R2 `ADMIN` vía `obtenerUsoDisciplinaR2` + `obtenerUsoProyectosR2`) y `docs/SDD.md` (§10.5).
 
-#### ACTOR 2 — Release Engineering EAS, Google Play y App Store
-- [ ] **F12.2:** crear `docs/MOBILE_RELEASE.md` y `apps/mobile/assets/{icon,adaptive-icon,splash-icon}.png`; actualizar `apps/mobile/app.json` (IDs finales, permisos, OTA `updates`), `apps/mobile/app/(app)/cuenta.tsx` (enlaces `/privacidad`, `/soporte` y aviso institucional), `CONTEXT.md`, `CHANGELOG.md` y `docs/ROADMAP.md`.
+#### ACTOR 2 — Release Engineering EAS, Google Play y App Store *(Completado en código y docs; ajustes OTA/`CAMERA` en `Fase 12.5`)*
+- [x] **F12.2:** crear `docs/MOBILE_RELEASE.md` y validar `apps/mobile/assets/{icon,adaptive-icon,splash-icon}.png`; actualizar `apps/mobile/app.json` (IDs finales, permisos cámara, OTA `updates` + `runtimeVersion: appVersion`), `apps/mobile/app/(app)/cuenta.tsx` (enlaces `/privacidad`, `/soporte` y aviso institucional), `CONTEXT.md`, `CHANGELOG.md` y `docs/ROADMAP.md`.
 
-#### Integración y Checkpoint — Fase 12
+#### Integración y Checkpoint — Fase 12 *(usuario)*
 - [ ] Builds `production` `.aab` y `.ipa` vía EAS, push FCM v1/APNs verificado en ambos OS, prueba cerrada completada y `426` validado con `client-policy` accesible.
+
+---
+
+### Fase 12.5 — Correcciones Pre-Release de Auditoría Drift + Goldfish *(Prioridad Inmediata — Antes de Tiendas y Cutover)*
+
+Diseño y contexto técnico en [SDD.md](SDD.md) §10.6. Reparto sin solapamiento:
+
+#### ACTOR 1 (`apps/web/**`, `docs/SDD.md`)
+- [ ] **D12.1a [Blocker] — Alinear payloads push en backend:** actualizar `apps/web/src/modules/horas/service.ts` (`tipo: 'horas'`) y `apps/web/src/modules/solicitudes-staff/service.ts` (`tipo: 'staff', id: solicitudId`) para coincidir con `@becatrack/contracts` y `apps/mobile/src/lib/deep-links.ts`.
+- [ ] **D12.3 [Blocker] — Corregir `apps/web/prisma/seed-store-review.ts`:** adoptar **Opción A recomendada** (entorno/rama Neon aislada, usar `login: 'admin'` preservando `"Usuario_admin_activo"`, activar `'2026-2'` si no hay periodo activo y sembrar fixtures demo mínimos: `Evento`, `SolicitudStaff`, `RegistroHoras`, `Proyecto`).
+- [ ] **D12.4a [Blocker] — Alinear texto de `CAMERA` en `/privacidad`:** actualizar `apps/web/src/app/privacidad/page.tsx` para reflejar el uso real de cámara (solo escáner QR `ADMIN`, o incluir captura documental si se implementa en `D12.4b`).
+- [ ] **D12.5 [Blocker] — Reconciliar límites serverless (`apps/web/vercel.json`, `next.config.ts`, `horario/actions.ts`):** cubrir rutas de exportación fuera de `/api/*` (`eventos/[id]/exportar`, `asistencia/[id]/exportar`), reconciliar topes de carga masiva de horario con el límite duro de `4.5 MB` de Vercel y documentar/verificar región `cle1` ↔ Neon.
+- [ ] **D12.6a [Major] — Resolver flags `MOBILE_FORCE_UPDATE` y `MOBILE_MAINTENANCE_MODE` en `apps/web/src/lib/api-v1.ts`:** implementar enforcement en `evaluarVersionApp()` (`503`/`426`) o retirarlos de `obtenerPoliticaCliente()` y `.env.example` (también corregir comentario `npm run db:seed` → `pnpm db:seed` en `apps/web/.env.example`).
+- [ ] **D12.9a [Major] — Endurecer cuota `UploadIntentR2` y retención:** limitar `UploadIntentR2` `PENDIENTE` por usuario (`<= 3`) en `disciplina/service.ts` y `proyectos/service.ts`, y añadir limpieza oportunista de filas expiradas en `UploadIntentR2`, `IntentoLogin` y `SesionMovil`.
+- [ ] **D12.10a [Major] — Limpiar 8 dependencias sin uso en `apps/web/package.json`:** retirar `three`, `@react-three/fiber`, `@react-three/drei`, `gsap`, `@gsap/react`, `lenis`, `motion` y `@types/three`, y eliminar residuos `next-env.d.ts` / `tsconfig.tsbuildinfo` en raíz.
+
+#### ACTOR 2 (`packages/contracts/**`, `apps/mobile/**`, docs de producto/release)
+- [ ] **D12.1b [Blocker] — Soportar payloads push canónicos en móvil:** tipar el payload push en `packages/contracts/src/push.ts` y actualizar `apps/mobile/src/lib/deep-links.ts` (aceptando `id` y fallback `solicitudId`, más alias retrocompatibles).
+- [ ] **D12.2 [Blocker] — Resolver pipeline EAS Update (OTA):** instalar `expo-updates` en `apps/mobile/package.json` y añadir `channel` por perfil en `apps/mobile/eas.json` (o retirar `updates`/`runtimeVersion` de `apps/mobile/app.json` y docs).
+- [ ] **D12.4b [Blocker] — Alinear `CAMERA` en `apps/mobile/app.json`:** acotar `NSCameraUsageDescription` / `cameraPermission` a escaneo QR de asistencia (`ADMIN`), o añadir captura de imagen por cámara en `r2-upload.ts`.
+- [ ] **D12.6b [Major] — Alinear `apps/mobile` con `client-policy`:** consultar `GET /api/v1/meta/client-policy` en `app/_layout.tsx` si se conserva `maintenanceMode`/`forceUpdate`, o retirar los campos del contrato.
+- [ ] **D12.7 [Major] — Persistir push token para teléfonos compartidos:** guardar `lastRegisteredToken` en `SecureStore` en `apps/mobile/src/lib/push-client.ts` para garantizar desregistro tras reinicios en frío.
+- [ ] **D12.8 [Major] — Fail-fast `EXPO_PUBLIC_API_URL` en `apps/mobile/src/lib/api-client.ts`:** impedir fallback a `http://localhost:3000` cuando `EXPO_PUBLIC_APP_ENV` sea `preview` o `production`.
+- [ ] **D12.9b [Major] — Timeout en `uploadToPresignedR2`:** añadir control de timeout/cancelación en `apps/mobile/src/lib/r2-upload.ts`.
+- [ ] **D12.10b [Nit] — Limpieza móvil:** eliminar archivo vacío `apps/mobile/npm`, definir uso o retiro de `captureMobileError` en `apps/mobile/src/lib/crash-reporting.ts`, y planificar migración de `expo-file-system/legacy`.
+
+#### Checkpoint — Fase 12.5 *(usuario)*
+- [ ] Ejecutar `pnpm install` (si cambian dependencias), `pnpm prisma:validate && pnpm typecheck && pnpm lint && pnpm test && pnpm build:web`.
 
 ---
 

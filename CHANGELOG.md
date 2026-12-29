@@ -6,7 +6,17 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 
 ## [Completado recientemente]
 
-### Fase 8 (sin commit aún en `dev`) — Corte monorepo `pnpm@9` (`Paso 8.0a`), limpieza `G0.3` y reconciliación `F8.7`
+### Fases 9–12 (sin commit aún en `dev`) — Olas 1–3 (`/api/v1/*`, `service.ts`, App Móvil 3 Roles) y Compliance/Release de Tiendas
+- **Contratos (`packages/contracts` — `Pasos 9.0–11.0`):** creados los 13 módulos de dominio (`asistencia`, `horas`, `staff`, `disciplina`, `proyectos`, `archivos`, `dependencias`, `crm`, `periodos`, `tareas`, `semaforo`, `metricas`, `horario`), exportados en `src/index.ts` y cubiertos en `tests/contracts.test.ts`.
+- **Servicios `service.ts` y API `/api/v1/*` (`apps/web` — `F9.1–F9.2`, `F10.1–F10.2`, `F11.1–F11.2`):** extraída la lógica de negocio a `modules/{asistencia,horas,solicitudes-staff,disciplina,proyectos,dependencias,crm,periodos,tareas}/service.ts`, `modules/{metricas,horario}/queries.ts`, `modules/{proyectos,asistencia}/exportar.ts` y `lib/archivos-privados.ts`; creados todos los endpoints `/api/v1/*` de Olas 1–3 y las suites `tests/api-v1-ola{1,2,3}.test.ts` (manteniendo Web-Only la ingesta masiva de horarios y el importador masivo de dependencias).
+- **Cliente Móvil Expo (`apps/mobile` — `F9.3–F9.4`, `F10.3`, `F11.3`):**
+  - Ampliado `src/lib/api-client.ts` y creados `src/lib/{media-compress,r2-upload,pusher-client,deep-links,crash-reporting,share-export,dates}.ts` más los componentes CUC `src/components/{icons,ui}.tsx`.
+  - **Ola 1 (`BECARIO` + QR `ADMIN`):** grupo `(becario)` completo (Inicio con lote QR rotatorio de 8 tokens, Calendario, Apoyos Staff, Horas, Disciplina con excusas 2-step R2 y firma digital de actas PDF, Proyectos y detalle) y escáner QR en vivo de `ADMIN` (`(admin)/escanear/{index,[eventoId]}.tsx`) con `CameraView`, háptica y Pusher acotado a foco + `AppState`.
+  - **Ola 2 (`DEPENDENCIA` + Staff/Horas `ADMIN`):** grupo `(dependencia)` completo (Inicio KPIs, Registro de horas con atajo *Hoy*, Solicitudes Staff multijornada + valoración 1–5, Calendario de Staff) y `(admin)/{staff/{index,[id]},horas/index}.tsx`.
+  - **Ola 3 (Paridad `ADMIN`):** `(admin)/{_layout,index,mas}.tsx`, `eventos/{index,[id]}.tsx`, `disciplina/index.tsx`, `proyectos/{index,[id]}.tsx`, `crm/{index,[id]}.tsx`, `dependencias/index.tsx`, `periodos/index.tsx`, `tareas/index.tsx`, `metricas/index.tsx` y `horario/index.tsx` (consulta + aviso Web-Only); enrutamiento automático por rol en `app/_layout.tsx`, `app/(app)/_layout.tsx`, `app/login.tsx` y `app/cambiar-clave.tsx`.
+- **Fase 12 (Tiendas y Compliance — `F12.1–F12.2`):** páginas públicas `apps/web/src/app/{privacidad,soporte}/page.tsx` enlazadas en `apps/web/src/app/page.tsx` y `apps/mobile/app/(app)/cuenta.tsx`; `apps/web/prisma/seed-store-review.ts` *(ajuste `D12.3` planificado en `Fase 12.5` antes de revisión)*; `apps/mobile/app.json` con plugin/permisos `expo-camera`, `runtimeVersion: appVersion` y `updates`; guía `docs/MOBILE_RELEASE.md` y documentación canónica sincronizada tras auditoría drift + `egm-review-loop` (2026-12-28, con plan `Fase 12.5` `D12.1–D12.10` en `docs/SDD.md` §10.6 y `docs/ROADMAP.md`).
+
+### Fase 8 (`c374b2f`) — Corte monorepo `pnpm@9` (`Paso 8.0a`), limpieza `G0.3` y reconciliación `F8.7`
 - **Limpieza `G0.3`:** eliminados `.github/workflows/deploy.yml` (EC2 legacy) y `apps/web/src/modules/horario/horario.css` (archivo huérfano sin imports).
 - **Corte estructural monorepo `pnpm@9` (`Paso 8.0a` — archivos del repositorio):**
   - Reubicado Next.js en `apps/web/` (`@becatrack/web`, `package.json`, `next.config.ts` con `outputFileTracingRoot` + `transpilePackages: ['@becatrack/contracts']`, `eslint.config.mjs` con fronteras y `vitest.config.ts` con alias `@becatrack/contracts`) y retirado `package-lock.json`.
@@ -17,8 +27,8 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
   - Alineados `SemverLikeSchema` y `.max(512)` en `packages/contracts/src/auth.ts` y ampliado `packages/contracts/tests/contracts.test.ts`.
   - Retirado `apps/web/src/lib/contracts-bridge.ts`, cableado `@becatrack/contracts` en los 14 archivos consumidores de `apps/web/`, unificado `apps/web/src/lib/permissions.ts` como re-exportación directa desde `@becatrack/contracts`, y ampliada la cobertura de `apps/web/tests/contracts-parity.test.ts`.
   - Corregido `apps/mobile/src/lib/api-client.ts` (tipos `PushDevice` y `{ ok: true; desactivados: number }`, fallback `getAppVersion()` a `'1.0.0'`) y `apps/mobile/app/cambiar-clave.tsx` (`unregisterCurrentPushDevice()` antes de `changePassword()`, con restauración en error/sesión rotada).
-  - Añadido `setActor(...)` en los 6 endpoints `/api/v1/*` restantes (`auth/login`, `auth/refresh`, `auth/me`, `cuenta/password`, `push/prueba`, `realtime/pusher/auth`).
-  - Eliminado `2026-12-28_DRIFT_REPORT.md` tras adoptar todos sus puntos en la documentación canónica (`AGENTS.md` §4).
+  - Añadido `setActor(...)` en los 6 endpoints autenticados restantes (`auth/login`, `auth/refresh`, `auth/me`, `cuenta/password`, `push/prueba`, `realtime/pusher/auth`); `meta/client-policy` permanece público.
+  - Adoptados los hallazgos de auditoría documental y eliminados los archivos temporales de reporte (`AGENTS.md` §4).
 - **Verificación monorepo completada:** `pnpm install` (`pnpm-lock.yaml`), `pnpm prisma:validate`, `pnpm typecheck` (`3/3`), `pnpm lint` (`3/3`, 0 errores), `pnpm test` (**169/169**: `9/9` en `@becatrack/contracts` + `160/160` en `@becatrack/web`) y `pnpm build:web` en verde (incluye fix de `.refine` redundante post-`.transform` para `zod@3.24.2` en `apps/web/src/modules/solicitudes-staff/actions.ts`).
 - **Pendiente del usuario:** `Gate 0` (`G0.1` Neon `#13–#16`, `G0.2` purga firma git, `G0.4` secretos Vercel + lifecycle R2 `staging/`), pruebas manuales PWA/móvil, cutover Vercel (`Root Directory = apps/web`) y merge `dev → main`.
 
@@ -50,7 +60,7 @@ Historial corto de cambios terminados en `jugotoptea-a11y/bektrack` (basado en e
 ### Fase 5 (`b9ce98e`, `f4de11c`, `f227950` — mergeada en `main`; `PlantillaActa`/`pdf-lib` retirados posteriormente en Fase 7)
 - Mergeados `ACTOR1` (`86477cc`) y `ACTOR2` (`001c22e`) en `dev` sobre `main` (`08347b3`), más cierre `F5.7` (`f4de11c`) mergeado en `main` (`f227950`):
   - **Esquema y migración #13:** `prisma/migrations/20261227000100_actas_plantillas/migration.sql` (`PlantillaActa`, `ActaLlamado`, columnas de emisión/snapshot/revocación en `ActaCompromiso`, posteriormente reemplazada por migración #14 en Fase 7).
-  - **Frontend / UX:** rediseño de `disciplina/` (3 pestañas y modales), retiro de promedios en `crm/`, `ModalRegistroHoras.tsx`, layout 40%/60% en `solicitudes-staff/`, `MiQr` a la izquierda en Inicio, limpieza de `conteo-horas/`, y migración de los 7 componentes de `horario/` a Tailwind v4 *(nota: `src/modules/horario/horario.css` quedó como archivo huérfano en disco y se retira en `Gate 0` `G0.3`)*.
+  - **Frontend / UX:** rediseño de `disciplina/` (3 pestañas y modales), retiro de promedios en `crm/`, `ModalRegistroHoras.tsx`, layout 40%/60% en `solicitudes-staff/`, `MiQr` a la izquierda en Inicio, limpieza de `conteo-horas/`, y migración de los 7 componentes de `horario/` a Tailwind v4 *(el archivo huérfano `horario.css` fue retirado posteriormente en `Gate 0` `G0.3`)*.
 
 ### `b615e44` — Fase 4 mergeada en `main` (Ajustes UX, operativos y `AsignacionDependencia` temporal)
 - Implementadas y mergeadas en `main` **Etapas 1–4 + pulidos menores** (**14/14 suites, 113/113 pruebas en verde**):

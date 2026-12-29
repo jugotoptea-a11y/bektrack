@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/jugotoptea-a11y/bektrack/actions/workflows/ci.yml/badge.svg)
 
-**BECATRACK** es la plataforma de gestión de becarios de la **Universidad de la Costa (CUC)** construida en **Next.js 15 (App Router) + React 19 + TypeScript + Prisma 6 + Auth.js v5** sobre **PostgreSQL 16 (Neon)** y almacenamiento privado en **Cloudflare R2**, desplegada en **Vercel** con tres roles (**ADMIN**, **BECARIO**, **DEPENDENCIA**), diseño inspirado en **Atomic CRM** bajo el **Manual Normativo de Marca CUC**, y en evolución hacia un **monorepo `pnpm@9`** (`apps/web` PWA instalable + `apps/mobile` Expo SDK 54 + `packages/contracts` Zod puro).
+**BECATRACK** es la plataforma de gestión de becarios de la **Universidad de la Costa (CUC)** construida en **Next.js 15 (App Router) + React 19 + TypeScript + Prisma 6 + Auth.js v5** sobre **PostgreSQL 16 (Neon)** y almacenamiento privado en **Cloudflare R2**, desplegada en **Vercel** con tres roles (**ADMIN**, **BECARIO**, **DEPENDENCIA**), diseño inspirado en **Atomic CRM** bajo el **Manual Normativo de Marca CUC**, organizada en un **monorepo `pnpm@9`** (`apps/web` PWA instalable + `apps/mobile` Expo SDK 54 + `packages/contracts` Zod puro).
 
 🌐 **Documentación operativa:**
 - **Producción actual:** **Vercel + Neon + Cloudflare R2** *(monorepo `pnpm@9` con `Root Directory = apps/web` en Vercel)*.
@@ -15,7 +15,8 @@
 | [CHANGELOG.md](CHANGELOG.md) | Historial corto de lo que ya se terminó |
 | [docs/PRD.md](docs/PRD.md) | Requerimientos, casos de uso, roles y alcance |
 | [docs/SDD.md](docs/SDD.md) | Arquitectura y diseño técnico detallado |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Fases y tareas grandes (Bloque A, Bloque B y futuro) |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Fases y tareas grandes (Bloque A, Bloque B y Fases 8–12) |
+| [docs/MOBILE_RELEASE.md](docs/MOBILE_RELEASE.md) | Guía operativa EAS, Google Play, Apple App Store, push y compliance |
 
 ---
 
@@ -38,15 +39,15 @@
 
 #### Portada Institucional (`/`)
 Landing page pública renderizada en el servidor (**React Server Components**) bajo el **Manual Normativo de Marca CUC**:
-* **Tipografía auto-hospedada (`next/font/local`):** Carga `RedHatDisplay-Variable.woff2` (`400..800`) desde el propio repositorio en `src/app/layout.tsx`, eliminando peticiones externas a Google Fonts durante el build en CI/CD y garantizando **CLS (Cumulative Layout Shift) = 0**.
-* **Tokens de diseño institucionales (`src/app/globals.css`):** Variables CSS nativas sobre **Tailwind CSS v4** (`--cuc-auburn: #a3161a`, `--cuc-satin-gold: #c9a227`, `--cuc-gold: #fcd116`, `--cuc-forest-green: #078930`).
+* **Tipografía auto-hospedada (`next/font/local`):** Carga `RedHatDisplay-Variable.woff2` (`400..800`) desde el propio repositorio en `apps/web/src/app/layout.tsx`, eliminando peticiones externas a Google Fonts durante el build en CI/CD y garantizando **CLS (Cumulative Layout Shift) = 0**.
+* **Tokens de diseño institucionales (`apps/web/src/app/globals.css`):** Variables CSS nativas sobre **Tailwind CSS v4** (`--cuc-auburn: #a3161a`, `--cuc-satin-gold: #c9a227`, `--cuc-gold: #fcd116`, `--cuc-forest-green: #078930`).
 
 ![Landing Page Institucional BECATRACK](docs/img/01-landing.jpg)
 
 
 #### Autenticación Multicapa y Protección Anti-Fuerza Bruta (`/login`)
-El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.ts`, `src/lib/acceso.ts` y `src/lib/limite-intentos.ts`:
-* **Rate Limiting Persistente en PostgreSQL (`MAX_FALLOS = 5`, `BLOQUEO_MS = 15 min`):** Persiste los intentos fallidos en la tabla `IntentoLogin` (`src/lib/limite-intentos.ts`, operaciones `async` transaccionales aptas para despliegues serverless multi-instancia en Vercel), bloqueando temporalmente el identificador tras 5 fallos consecutivos y limpiando ventanas expiradas automáticamente.
+El flujo de inicio de sesión implementa defensa en profundidad entre `apps/web/src/auth.ts`, `apps/web/src/lib/acceso.ts` y `apps/web/src/lib/limite-intentos.ts`:
+* **Rate Limiting Persistente en PostgreSQL (`MAX_FALLOS = 5`, `BLOQUEO_MS = 15 min`):** Persiste los intentos fallidos en la tabla `IntentoLogin` (`apps/web/src/lib/limite-intentos.ts`, operaciones `async` transaccionales aptas para despliegues serverless multi-instancia en Vercel), bloqueando temporalmente el identificador tras 5 fallos consecutivos y limpiando ventanas expiradas automáticamente.
 * **Mitigación de enumeración y ataques de tiempo:** `buscarUsuario()` agrupa los hashes únicos de `bcryptjs` y los evalúa en paralelo antes de filtrar candidatos, manteniendo una sesión **JWT firmada de 8 horas** con `AUTH_SECRET`.
 * **Resolución polimórfica de credenciales:** Permite acceso unificado para el administrador único (`login === 'admin'`, garantizado por índice parcial `Usuario_admin_activo` en PostgreSQL), becarios (`Usuario.email`) y las 70 dependencias activas (`Dependencia.email`).
 
@@ -56,8 +57,8 @@ El flujo de inicio de sesión implementa defensa en profundidad entre `src/auth.
 
 #### Panel Principal del Administrador y Guardas RBAC (`/dashboard`)
 Doble barrera de autorización (**Edge Middleware + Server Guards**):
-1. **Capa Edge (`src/middleware.ts` + `src/auth.config.ts`):** Intercepta toda ruta `/dashboard/:path*`, traduce el `pathname` al módulo mediante `moduloDeRuta()` y verifica `puede(rol, modulo)` antes de renderizar.
-2. **Capa Servidor (`src/lib/guards.ts` + `src/lib/estado-usuario.ts`):** Cada página y Server Action invoca `requireModule(modulo)`, que valida en vivo el estado de la cuenta (`activo`, `debeCambiarClave`, `dependenciaActiva`) con deduplicación de promesas en vuelo (`enVuelo`) y caché local de 60 segundos **solo fuera de Vercel** (`process.env.VERCEL !== '1'`; en serverless consulta BD directamente).
+1. **Capa Edge (`apps/web/src/middleware.ts` + `apps/web/src/auth.config.ts`):** Intercepta toda ruta `/dashboard/:path*`, traduce el `pathname` al módulo mediante `moduloDeRuta()` y verifica `puede(rol, modulo)` antes de renderizar.
+2. **Capa Servidor (`apps/web/src/lib/guards.ts` + `apps/web/src/lib/estado-usuario.ts`):** Cada página y Server Action invoca `requireModule(modulo)`, que valida en vivo el estado de la cuenta (`activo`, `debeCambiarClave`, `dependenciaActiva`) con deduplicación de promesas en vuelo (`enVuelo`) y caché local de 60 segundos **solo fuera de Vercel** (`process.env.VERCEL !== '1'`; en serverless consulta BD directamente).
 
 
 ![Panel Principal Administrador](docs/img/03-dashboard-admin.jpg)
@@ -68,21 +69,21 @@ Doble barrera de autorización (**Edge Middleware + Server Guards**):
 
 
 #### Motor de Horario y Disponibilidad (`/dashboard/horario`)
-Subsistemas de ingesta documental y consulta de intersección de intervalos en `src/modules/horario/actions.ts`:
+Subsistemas de ingesta documental y consulta de intersección de intervalos en `apps/web/src/modules/horario/actions.ts`:
 * **Indexación numérica de intervalos (`hora_inicio_min`, `hora_fin_min`):** Cada bloque académico se normaliza a minutos desde la medianoche (ej. `06:30` → `390`, `08:30` → `510`) y se indexa mediante el índice compuesto B-Tree `@@index([dia, hora_inicio_min, hora_fin_min])` en PostgreSQL (`Schedule`), permitiendo evaluar colisiones de horario $\mathcal{O}(\log N)$ con la condición `hora_inicio_min < finSolicitado AND hora_fin_min > inicioSolicitado`.
-* **Ingesta masiva CSV y parsing de PDFs (`csv-parse` + `pdf-parse`):** Soporta cargas con topes explícitos en `src/modules/horario/actions.ts` (`5 MB` por CSV, hasta `150` PDFs / `5 MB` c/u / `50 MB` total, validación de cabecera `%PDF-`), *chunking* de 200 en `applyStudentsCsv`, prioridad de cruce exacto por `ID_Estudiante` (rechaza empates ambiguos por nombre), validación `horaFinMin > horaInicioMin` y reemplazo acotado por `(studentId, periodo)`.
+* **Ingesta masiva CSV y parsing de PDFs (`csv-parse` + `pdf-parse`):** Soporta cargas con topes explícitos en `apps/web/src/modules/horario/actions.ts` (`5 MB` por CSV, hasta `150` PDFs / `5 MB` c/u / `50 MB` total, validación de cabecera `%PDF-`), *chunking* de 200 en `applyStudentsCsv`, prioridad de cruce exacto por `ID_Estudiante` (rechaza empates ambiguos por nombre), validación `horaFinMin > horaInicioMin` y reemplazo acotado por `(studentId, periodo)`.
 
 ![Horario y Disponibilidad de Becarios CUC](docs/img/04-horario-disponibilidad.jpg)
 
 #### Asistencia con Código QR Dinámico Firmado con HMAC-SHA256 (`/dashboard/eventos`)
-Implementación de credenciales efímeras anti-suplantación en `src/modules/asistencia/token.ts` y `resumen.ts`:
+Implementación de credenciales efímeras anti-suplantación en `apps/web/src/modules/asistencia/token.ts` y `resumen.ts`:
 * **Firma criptográfica v2 y ventana de validez (`VIGENCIA_TOKEN_MS = 60 s`):** El código QR del becario no expone el documento; serializa `<becarioId>.<nbfMs>.<expMs>.<hmac>` firmado con `QR_SIGNING_SECRET` (tolerancia de reloj `5 s`, generación en lote de 8 tokens escalonados vía `emitirLoteTokensQr` y verificación de respaldo legacy de 3 partes con `AUTH_SECRET`) y validado con comparación en tiempo constante (`crypto.timingSafeEqual`), rechazando tokens alterados (`motivo: 'firma'`), prematuros (`motivo: 'no_vigente'`) o expirados (`motivo: 'vencido'`).
 * **Idempotencia e integridad referencial:** La restricción única compuesta `@@unique([eventoId, becarioId, tipo])` garantiza a nivel de motor PostgreSQL que cada becario registre como máximo un evento `INICIO` y un evento `FIN` por reunión (y `procesarEscaneoQr` rechaza eventos `CANCELADA`), calculando automáticamente el estado (`COMPLETA`, `PARCIAL`, `AUSENTE`), las horas redondeadas a media hora (`horasEntre()`) y el reporte descargable en `.xlsx` vía `ExcelJS` (`/dashboard/eventos/[id]/exportar`).
 
 ![Módulo de Asistencia y Escáner QR](docs/img/05-asistencia-qr.png)
 
 #### Solicitudes de Apoyo Staff Multijornada (`/dashboard/solicitudes-staff`)
-Flujo transaccional entre las 70 dependencias CUC y la coordinación de becas (`src/modules/solicitudes-staff/`):
+Flujo transaccional entre las 70 dependencias CUC y la coordinación de becas (`apps/web/src/modules/solicitudes-staff/`):
 * **Modelado maestro-detalle por jornadas (`SolicitudStaff` → `SolicitudStaffJornada` → `SolicitudStaffBecario`):** Permite que una dependencia estructure múltiples bloques de fecha y hora en una misma solicitud y que el administrador asigne becarios verificados desde el motor de disponibilidad bajo la restricción `@@unique([solicitudId, jornadaId, becarioId])`.
 
 ```mermaid
@@ -109,19 +110,19 @@ sequenceDiagram
 
 ### 1.3. Navegación RBAC, Eliminación de Consultas N+1 y Motor de Semáforo de Tareas
 
-#### Menú Lateral Dinámico Filtrado por Rol (`src/components/layout/Sidebar.tsx`)
-El componente `Sidebar` y su contenedor cliente `SidebarShell.tsx` proyectan en tiempo de renderizado únicamente las rutas autorizadas en la fuente única de verdad `PERMISOS[rol]` (`src/lib/permissions.ts`):
+#### Menú Lateral Dinámico Filtrado por Rol (`apps/web/src/components/layout/Sidebar.tsx`)
+El componente `Sidebar` y su contenedor cliente `SidebarShell.tsx` proyectan en tiempo de renderizado únicamente las rutas autorizadas en la fuente única de verdad `PERMISOS[rol]` (`apps/web/src/lib/permissions.ts`):
 * **`ADMIN` (12 módulos, agrupados en *Seguimiento*, *Operación* y *Administración*):** `dashboardMetricas` (`Métricas`), `crm`, `horario`, `eventos`, `conteoHoras`, `registroHoras`, `dependencias`, `solicitudesStaff`, `disciplina`, `periodos`, `proyectos` y `tareas`.
 * **`BECARIO` (5 módulos):** `conteoHoras`, `eventos`, `apoyosStaff`, `disciplina` y `proyectos`.
 * **`DEPENDENCIA` (3 módulos):** `registroHoras` (acotado por `AsignacionDependencia`), `solicitudesStaff` y `eventos` (*Calendario de Staff* en solo lectura).
-* **Agregación sin N+1 en Conteo de Horas (`src/modules/horas/queries.ts`):** En lugar de ejecutar $3 \times N$ consultas por cada becario del padrón, `resumenHorasListado()` ejecuta exactamente **3 consultas en paralelo (`Promise.all`)** usando `db.registroHoras.groupBy({ by: ['becarioId'], _sum: { horas: true } })` y `db.solicitudStaffBecario.groupBy({ by: ['becarioId'], _count: { id: true } })` sobre solicitudes `APROBADA`, cruzando los totales en memoria con mapas Hash $\mathcal{O}(1)$ (sin sumar `AsignacionStaff` legacy).
+* **Agregación sin N+1 en Conteo de Horas (`apps/web/src/modules/horas/queries.ts`):** En lugar de ejecutar $3 \times N$ consultas por cada becario del padrón, `resumenHorasListado()` ejecuta exactamente **3 consultas en paralelo (`Promise.all`)** usando `db.registroHoras.groupBy({ by: ['becarioId'], _sum: { horas: true } })` y `db.solicitudStaffBecario.groupBy({ by: ['becarioId'], _count: { id: true } })` sobre solicitudes `APROBADA`, cruzando los totales en memoria con mapas Hash $\mathcal{O}(1)$ (sin sumar `AsignacionStaff` legacy).
 
 <p align="center">
   <img src="docs/img/07-sidebar-rbac.png" alt="Sidebar Institucional RBAC" width="280" />
 </p>
 
 #### Tablero de Tareas con Algoritmo de Semáforo Determinista (`/dashboard/tareas`)
-Función pura y testeada unitariamente en `src/modules/tareas/semaforo.ts` (`colorSemaforo(fechaLimite, estado, hoy)`):
+Función pura y testeada unitariamente en `apps/web/src/modules/tareas/semaforo.ts` (`colorSemaforo(fechaLimite, estado, hoy)`):
 * **Regla de evaluación temporal ($\Delta t = \lceil (\text{fechaLimite} - \text{hoy}) / 86\,400\,000 \rceil$):**
   * 🟢 **Verde (`#078930` — Forest Green CUC):** `estado === 'COMPLETADA'` o $\Delta t > 3$ días restantes.
   * 🟡 **Amarillo (`#FCD116` — Gold CUC):** Tarea activa con $0 \le \Delta t \le 3$ días hasta el vencimiento.
@@ -154,20 +155,20 @@ pnpm dev:web
 El repositorio está organizado como un monorepo `pnpm@9` (`pnpm-workspace.yaml` + `.npmrc` aislado + `eslint.boundaries.mjs`):
 * `apps/web` (`@becatrack/web`): único backend + app web Next.js 15 + **PWA instalable** en Vercel (`Root Directory = apps/web`).
 * `apps/mobile` (`@becatrack/mobile`): app móvil nativa **Expo SDK 54** (Expo Router, `StyleSheet` nativo con tokens CUC, `SecureStore`, `@tanstack/react-query`, `expo-notifications`).
-* `packages/contracts` (`@becatrack/contracts`): esquemas y tipos puros con **`zod@3.24.2`** (16 enums, errores `/api/v1/*`, auth, push, permisos y políticas de versión), sin Prisma, Node ni Tailwind.
+* `packages/contracts` (`@becatrack/contracts`): **20 módulos** de esquemas y tipos puros con **`zod@3.24.2`** (`enums`, `errors`, `common`, `permissions`, `auth`, `push`, `meta`, `asistencia`, `horas`, `staff`, `disciplina`, `proyectos`, `archivos`, `dependencias`, `crm`, `periodos`, `tareas`, `semaforo`, `metricas`, `horario`), sin Prisma, Node ni Tailwind.
 
 > **PWA instalable (Fase 8, `ACTOR 1` — en `apps/web/`):** incluye `apps/web/src/app/manifest.ts`, `apps/web/src/app/offline/page.tsx`, `apps/web/src/components/pwa/PwaRegister.tsx`, íconos `apps/web/public/icons/*` y `apps/web/public/sw.js` estrictamente **`network-only`** para `/api/*`, `/dashboard/*` y URLs prefirmadas de R2 (sin cachear datos autenticados ni PII).
 
 ### Pruebas móviles por LAN o túnel (Expo)
 
-Las 10 rutas base de la API `/api/v1/*` están implementadas en `apps/web/src/app/api/v1/**` *(y las 5 rutas legacy `api/mobile/**` fueron retiradas)*:
+La API `/api/v1/*` completa de Olas 1–3 y la app móvil Expo para los 3 roles (`BECARIO`, `DEPENDENCIA`, `ADMIN`) están implementadas en `apps/web/src/app/api/v1/**` y `apps/mobile/app/**` *(ver [docs/MOBILE_RELEASE.md](docs/MOBILE_RELEASE.md) para builds EAS y publicación en tiendas)*:
 1. Levanta el backend web escuchando en tu red local (`pnpm dev:web` en `http://<TU_IP_LAN>:3000`).
 2. Configura `EXPO_PUBLIC_API_URL=http://<TU_IP_LAN>:3000` (o la URL HTTPS de un túnel seguro como `cloudflared` / `ngrok` si pruebas fuera de la misma red Wi-Fi) e inicia con `pnpm dev:mobile`.
 3. Para notificaciones push remotas (FCM v1 / APNs), utiliza un **EAS Development Build** (`apps/mobile/eas.json` perfil `development`), ya que Expo Go omite el registro remoto de push en SDK 54.
 
 ### Cuentas y carga de datos
 
-Para ejecutar `npm run db:seed`, configura `DATABASE_URL` con la base de destino, `HORARIO_DATABASE_URL` con la fuente de horario-app y `BECATRACK_ADMIN_PASSWORD` con la clave del administrador. La carga puede repetirse. Informa cuántos becarios necesitan corregir su correo. Sus fichas y horarios se conservan.
+Para ejecutar `pnpm db:seed`, configura `DATABASE_URL` con la base de destino, `HORARIO_DATABASE_URL` con la fuente de horario-app y `BECATRACK_ADMIN_PASSWORD` con la clave del administrador. La carga puede repetirse. Informa cuántos becarios necesitan corregir su correo. Sus fichas y horarios se conservan.
 
 | Rol | Usuario | Contraseña |
 | --- | --- | --- |
@@ -188,7 +189,7 @@ pnpm build:web        # prisma generate && next build en apps/web
 pnpm db:deploy        # Aplica migraciones pendientes usando DIRECT_URL en Neon
 ```
 
-* **Producción:** **Vercel** ejecuta el build y sirve `Next.js 15` (App Router, Server Actions y Route Handlers). Las migraciones de Prisma se aplican manualmente con `DIRECT_URL` (`npx prisma migrate status` y `npm run db:deploy`) preservando índices parciales (`"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`).
+* **Producción:** **Vercel** ejecuta el build y sirve `Next.js 15` (App Router, Server Actions y Route Handlers). Las migraciones de Prisma se aplican manualmente con `DIRECT_URL` (`pnpm --filter @becatrack/web exec prisma migrate status` y `pnpm db:deploy`) preservando índices parciales (`"AsignacionDependencia_becario_activa_key"`, `"ProyectoMiembro"` y `"Usuario_admin_activo"`).
 * **Almacenamiento privado:** **Cloudflare R2** almacena soportes de excusas, actas PDF y evidencias de proyectos (en Fases 8–12 con subidas/descargas prefirmadas SigV4 y `staging/` con lifecycle de 24 h).
 * **Variables clave en Vercel:** `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `AUTH_URL`, credenciales `R2_*`, `PUSHER_*` y (Fases 8+) `MOBILE_JWT_SECRET`, `QR_SIGNING_SECRET`, `EXPO_ACCESS_TOKEN`.
 
@@ -229,14 +230,15 @@ bektrack/
 │  ├─ workflows/ci.yml              # CI monorepo pnpm@9 (prisma-guard, contracts, web, mobile)
 │  └─ CODEOWNERS
 ├─ packages/
-│  └─ contracts/                    # @becatrack/contracts (Zod puro, 16 enums, auth, push, meta, permisos + tests)
+│  └─ contracts/                    # @becatrack/contracts (Zod puro: 20 módulos de dominio/auth/push/meta/permisos + tests)
 ├─ apps/
-│  ├─ mobile/                       # @becatrack/mobile (Expo SDK 54, Expo Router, tokens CUC, api-client, auth-store, push-client)
+│  ├─ mobile/                       # @becatrack/mobile (Expo SDK 54, Expo Router, tokens CUC, api-client, auth-store, push-client, media-compress, r2-upload, pusher-client, deep-links, crash-reporting, share-export, dates)
 │  └─ web/                          # @becatrack/web (Next.js 15 App Router + PWA + API /api/v1/*)
 │     ├─ prisma/
 │     │  ├─ schema.prisma           # modelo relacional PostgreSQL 16 (31 modelos y 16 enums)
 │     │  ├─ migrations/             # 16 migraciones SQL incrementales versionadas (#13–#16 por verificar/aplicar en Neon)
-│     │  └─ seed.ts                 # sincronización idempotente de padrón, horarios y dependencias
+│     │  ├─ seed.ts                 # sincronización idempotente de padrón, horarios y dependencias
+│     │  └─ seed-store-review.ts    # cuentas demo para revisión de tiendas (ver Fase 12.5 D12.3)
 │     ├─ public/                    # estáticos: logo institucional CUC / Opción Atlántico, sw.js e íconos PWA (public/icons/*)
 │     ├─ src/
 │     │  ├─ app/
@@ -244,23 +246,26 @@ bektrack/
 │     │  │  ├─ globals.css          # Tailwind v4 y tokens del Manual de Marca CUC (#A3161A)
 │     │  │  ├─ manifest.ts          # Web App Manifest (PWA instalable)
 │     │  │  ├─ offline/             # página de respaldo sin conexión (/offline)
+│     │  │  ├─ privacidad/          # política de privacidad pública (/privacidad)
+│     │  │  ├─ soporte/             # soporte institucional y gestión de cuenta (/soporte)
 │     │  │  ├─ page.tsx             # landing page pública
 │     │  │  ├─ login/               # formulario de acceso + Server Action
-│     │  │  ├─ api/                 # NextAuth, API móvil /api/v1/* (10 rutas), soportes R2, actas PDF/Excel, archivos/exportación proyectos y Pusher
+│     │  │  ├─ api/                 # NextAuth, API /api/v1/* (78 rutas), soportes R2, actas PDF/Excel, archivos/exportación proyectos y Pusher
 │     │  │  └─ (dashboard)/
 │     │  │     ├─ layout.tsx        # Sidebar + verificación de sesión en servidor
 │     │  │     └─ dashboard/        # paneles por rol (metricas, crm, horario, eventos, apoyos-staff, conteo-horas, registro-horas, dependencias, solicitudes-staff, disciplina, periodos, proyectos, tareas, cuenta)
 │     │  ├─ components/             # calendario/, proyectos/, pwa/PwaRegister.tsx, ui/, layout/
 │     │  ├─ modules/                # lógica de negocio, consultas, servicios y Server Actions por módulo
-│     │  ├─ lib/                    # db.ts (v14-mobile-auth-push), permissions.ts (re-exporta @becatrack/contracts), guards.ts, api-guards.ts, api-v1.ts, service-result.ts, mobile-auth.ts, acceso.ts, estado-usuario.ts, limite-intentos.ts, logger.ts, post-response.ts, fechas.ts, proyecto-fechas.ts, periodo.ts, excel-seguro.ts, tabla-orden.ts, r2.ts, r2-quota.ts, pusher.ts, pusher-auth.ts, expo-push.ts, push-transport.ts, proyectos-etiquetas.ts
+│     │  ├─ lib/                    # db.ts (v14-mobile-auth-push), permissions.ts (re-exporta @becatrack/contracts), guards.ts, api-guards.ts, api-v1.ts, archivos-privados.ts, service-result.ts, mobile-auth.ts, acceso.ts, estado-usuario.ts, limite-intentos.ts, logger.ts, post-response.ts, fechas.ts, proyecto-fechas.ts, periodo.ts, excel-seguro.ts, tabla-orden.ts, r2.ts, r2-quota.ts, pusher.ts, pusher-auth.ts, expo-push.ts, push-transport.ts, proyectos-etiquetas.ts
 │     │  ├─ auth.config.ts          # configuración Auth.js compatible con Edge
 │     │  ├─ auth.ts                 # proveedor Credentials con Prisma y bcrypt
 │     │  └─ middleware.ts           # protección Edge en /dashboard/:path*
-│     ├─ tests/                     # 18 suites de pruebas unitarias Vitest
+│     ├─ tests/                     # 21 suites de pruebas unitarias Vitest
 │     ├─ .env.example               # plantilla de variables de entorno
 │     ├─ next.config.ts             # cabeceras HTTP, transpilePackages, serverExternalPackages y bodySizeLimit 10MB
+│     ├─ vercel.json                # regiones (`cle1`) y `maxDuration: 15` en `/api/**`
 │     └─ vitest.config.ts           # configuración del runner de pruebas unitarias
-├─ docs/                            # PRD.md, SDD.md, ROADMAP.md e img/
+├─ docs/                            # PRD.md, SDD.md, ROADMAP.md, MOBILE_RELEASE.md e img/
 ├─ eslint.boundaries.mjs            # fronteras de importación entre contracts, web y mobile
 ├─ pnpm-workspace.yaml              # definición de workspaces pnpm@9
 ├─ .npmrc                           # node-linker=isolated, shamefully-hoist=false
@@ -296,9 +301,9 @@ El esquema relacional sobre PostgreSQL 16 + Prisma 6 cuenta con **31 modelos**, 
 
 ### 6.2. Cobertura de Pruebas Unitarias (`Vitest`) y Cabeceras de Seguridad HTTP
 
-La suite automatizada consta de **18 archivos de prueba** en `apps/web/tests/` (incluyendo `permissions`, `limite-intentos`, `dependencias`, `semaforo`, `asistencia`, `cierre-tecnico`, `auditoria-hallazgos`, `tabla-orden`, `proyectos`, `disciplina-actas`, `api-v1-auth-push` y `contracts-parity`) más `packages/contracts/tests/contracts.test.ts`, ejecutados vía `pnpm test` y en el pipeline `CI` (`.github/workflows/ci.yml`).
+La suite automatizada consta de **21 archivos de prueba** en `apps/web/tests/` (incluyendo `permissions`, `limite-intentos`, `dependencias`, `semaforo`, `asistencia`, `cierre-tecnico`, `auditoria-hallazgos`, `tabla-orden`, `proyectos`, `disciplina-actas`, `api-v1-auth-push`, `api-v1-ola1`, `api-v1-ola2`, `api-v1-ola3` y `contracts-parity`) más `packages/contracts/tests/contracts.test.ts`, ejecutados vía `pnpm test` y en el pipeline `CI` (`.github/workflows/ci.yml`).
 
-Adicionalmente, `next.config.ts` inyecta cabeceras de endurecimiento HTTP:
+Adicionalmente, `apps/web/next.config.ts` inyecta cabeceras de endurecimiento HTTP:
 * En `/sw.js`: `Content-Type: application/javascript; charset=utf-8`, `Cache-Control: no-cache, no-store, must-revalidate` y `Service-Worker-Allowed: /`.
 * En todas las rutas (`/:path*`):
   * `X-Frame-Options: DENY` (mitigación de Clickjacking)

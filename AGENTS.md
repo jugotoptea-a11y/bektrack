@@ -47,4 +47,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 5. Safety, Secrets & Destructive Actions
 
 - Never hardcode, print, expose, or stage secrets, API keys, tokens, credentials, or real `.env*` files (placeholder templates such as `.env.example` excluded).
-- Require explicit user confirmation before destructive operations, including database migrations, data mutations, file deletions outside task scope, or changes to `.env`, runtime, or CI configuration.
+- Only inspect or modify real `.env*` files when explicitly requested by the user, and never print or expose secret values in responses or logs.
+- Require explicit user confirmation before destructive operations, including database migrations, data mutations, file deletions outside task scope, or changes to runtime or CI configuration.
