@@ -82,8 +82,20 @@ export default function Landing() {
 
       {/* Pie institucional */}
       <footer className="w-full border-t border-white/15 py-5 px-6 text-center text-xs text-white/75">
-        <div className="max-w-6xl mx-auto flex items-center justify-center">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
           <span>© 2026 Universidad de la Costa (CUC) · BECATRACK</span>
+          <Link
+            href="/privacidad"
+            className="underline-offset-4 hover:text-white hover:underline transition-colors"
+          >
+            Política de privacidad
+          </Link>
+          <Link
+            href="/soporte"
+            className="underline-offset-4 hover:text-white hover:underline transition-colors"
+          >
+            Soporte institucional
+          </Link>
         </div>
       </footer>
     </main>
